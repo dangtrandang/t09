@@ -1,0 +1,16 @@
+leadership_tags:
+  enum: [HUMANE, PRAGMATIC, RUTHLESS, CAUTIOUS, AGGRESSIVE, DELEGATED]
+  pending_field: leadership_tags_pending
+  mapping:
+    timeout_autonomy: [DELEGATED]
+    commander_fight: [AGGRESSIVE]
+    commander_retreat: [CAUTIOUS]
+    commander_negotiate: [PRAGMATIC]
+    commander_countermeasure: [PRAGMATIC]
+    commander_protect_civilians: [HUMANE]
+    commander_pay_tribute: [PRAGMATIC]
+    commander_punitive_force: [RUTHLESS, AGGRESSIVE]
+    commander_cautious_withdrawal: [CAUTIOUS]
+    approve: reinforce_decision_tags
+    reprimand: adjust_directive_bias_only
+    dismiss: no_change

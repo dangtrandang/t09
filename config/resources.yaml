@@ -1,0 +1,54 @@
+time:
+  game_day_real_hours: 24
+  heartbeat_hour_gmt7: 6
+  field_timeout_hours: 12
+  strategic_timeout_hours: 24
+
+starting_resources:
+  water: 50
+  food: 50
+  power: 55
+  defense: 25
+
+caps:
+  water_max: 100
+  food_max: 100
+  power_max: 100
+  base_defense_max: 40 # Cộng thêm defense_max_bonus từ solar_grid (Lv1 +15 => 55)
+
+daily_base_drain:
+  water: 10
+  food: 10
+  power: 8
+  defense: 0 # defense không tự tụt/hồi thụ động
+
+hibernation:
+  floor: 10
+  wake_threshold: 20
+  flags: [water_stasis, power_stasis, food_stasis]
+  aggregate_flag: is_hibernating # derived any(stasis flags)
+  hysteresis:
+    water_stasis: { on_at_or_below: 10, off_at_or_above: 20, lock: [water_consuming_production, water_consuming_recovery] }
+    power_stasis: { on_at_or_below: 10, off_at_or_above: 20, lock: [power_consuming_buildings, building_upgrade, building_expansion] }
+    food_stasis: { on_at_or_below: 10, off_at_or_above: 20, stamina_cap: 60, lock: [dispatch_tier_3, dispatch_tier_4] }
+
+fortify_base:
+  cost:
+    items:
+      scrap_metal: 3
+    power: 4
+  defense_gain: 8
+
+starter_inventory:
+  clean_water: 2
+  canned_food: 2
+  herbal_medkit: 1
+  scrap_metal: 6
+  cloth: 4
+  repair_kit: 1
+
+starter_scavenger:
+  hp: 100
+  stamina: 100
+  radiation: 0
+  morale: 75

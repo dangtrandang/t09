@@ -1,0 +1,41 @@
+threat_ratings:
+  mutant_beast: 36
+  mutant_flora: 34
+  roaming_raiders: 40
+
+severity_multiplier_step: 0.35 # severity 1 -> 1.0, 2 -> 1.35, 3 -> 1.70
+base_defender_hp_floor: 15   # Bắt buộc: Scavenger thủ nhà không bao giờ chết
+defender_min_eligible_hp: 31 # hp > 30
+
+tactics:
+  FIGHT:
+    label: "Đánh trực diện"
+    force_mult: 1.15
+    risk_mult: 1.10
+  COUNTERMEASURE:
+    label: "Vật tư khắc chế"
+    force_mult: 1.35
+    risk_mult: 0.60
+    costs:
+      mutant_beast:    { items: { scrap_metal: 2 }, power: 3 }
+      mutant_flora:    { items: { clean_water: 1 }, power: 2 }
+      roaming_raiders: { items: { battery_cell: 1 }, power: 0 }
+  RETREAT_FORTIFY:
+    label: "Cố thủ / Rút lui"
+    force_mult: 0.75
+    risk_mult: 0.45
+  NEGOTIATE:
+    label: "Đàm phán nộp cống"
+    force_mult: 1.00
+    risk_mult: 0.00
+
+rewards_on_victory:
+  mutant_beast:
+    items: { mutant_tissue: [1, 2] }
+    gear_drop_chance: 0.15
+  mutant_flora:
+    items: { mutant_herb: [1, 2] }
+    gear_drop_chance: 0.05
+  roaming_raiders:
+    items: { battery_cell: [1, 1], map_fragment: [0, 1] }
+    gear_drop_chance: 0.30

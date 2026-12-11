@@ -1,0 +1,49 @@
+recipes:
+  craft_herbal_medkit:
+    workbench_tier: 1
+    output_item: "herbal_medkit"
+    output_qty: 1
+    ingredients: { cloth: 3, scrap_metal: 1 }
+    power_cost: 0 # Bắt buộc 0 power để chống soft-lock hồi HP khi hết điện
+
+  craft_repair_kit:
+    workbench_tier: 1
+    output_item: "repair_kit"
+    output_qty: 1
+    ingredients: { scrap_metal: 3, cloth: 2 }
+    power_cost: 2
+
+  craft_stim_coffee:
+    workbench_tier: 1
+    output_item: "stim_coffee"
+    output_qty: 1
+    ingredients: { canned_food: 1, clean_water: 1 }
+    power_cost: 1
+
+  craft_bio_medkit:
+    workbench_tier: 1
+    output_item: "herbal_medkit"
+    output_qty: 2
+    ingredients: { mutant_tissue: 1, cloth: 2 }
+    power_cost: 1
+
+  craft_rad_away_bio:
+    workbench_tier: 2
+    output_item: "rad_away"
+    output_qty: 1
+    ingredients: { mutant_herb: 2, clean_water: 1 }
+    power_cost: 2
+
+  craft_filter_mask:
+    workbench_tier: 2
+    output_item: "filter_mask"
+    output_qty: 1
+    ingredients: { scrap_metal: 4, cloth: 4, electronic_parts: 2 }
+    power_cost: 5
+
+  craft_rad_suit:
+    workbench_tier: 3
+    output_item: "rad_suit"
+    output_qty: 1
+    ingredients: { alloy_plate: 4, cloth: 4, electronic_parts: 3, filter_mask: 1 }
+    power_cost: 10

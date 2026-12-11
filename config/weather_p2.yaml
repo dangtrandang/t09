@@ -1,0 +1,190 @@
+weather_codes:
+  CLEAR_SIGNAL:
+    name: "Sóng Trời Trong"
+    esp_bulletin: "Bầu trời quang, sóng ngắn rõ nét. Tín hiệu từ thành phố cảng ổn định."
+    web_bulletin: "Lớp bụi cao tầng lắng xuống sau đêm lặng gió. Trạm Radio thu tín hiệu ổn định, các tổ thám hiểm dễ quan sát địa hình hơn."
+    modifiers:
+      power_delta: 2
+      water_delta: 0
+      food_delta: 0
+      stamina_cap_delta: 0
+      rad_per_leg_delta: 0
+      loot_bonus_pct: 0
+      expedition_time_pct: -5
+      threat_bias: { mutant_beast: 0, mutant_flora: 0, roaming_raiders: 0 }
+      combat_modifiers: { beastPowerPct: 0, floraRadPct: 0, raiderAggroPct: 0 }
+
+  SOLAR_FLARE:
+    name: "Bão Mặt Trời Nhẹ"
+    esp_bulletin: "Nắng gắt bất thường, pin mặt trời tăng mạnh nhưng dễ mất sức."
+    web_bulletin: "Chỉ số bức xạ nhiệt tăng đột biến vào ban trưa. Lưới pin mặt trời nạp vượt mức, nhưng thú hoang ngoài bãi rác trở nên hung hăng."
+    modifiers:
+      power_delta: 4
+      water_delta: -1
+      food_delta: 0
+      stamina_cap_delta: -15
+      rad_per_leg_delta: 2
+      loot_bonus_pct: 0
+      expedition_time_pct: 0
+      threat_bias: { mutant_beast: 8, mutant_flora: 0, roaming_raiders: 0 }
+      combat_modifiers: { beastPowerPct: 12, floraRadPct: 0, raiderAggroPct: 0 }
+
+  TOXIC_FOG:
+    name: "Sương Độc Tầng Thấp"
+    esp_bulletin: "Sương xám phủ kín cửa xả. Bào tử nấm phát tán mạnh."
+    web_bulletin: "Lớp sương mù đặc quánh mùi hóa chất trôi từ vùng công nghiệp cũ về cảng, kích thích rêu và nấm biến dị sinh sôi quanh đường ống."
+    modifiers:
+      power_delta: 0
+      water_delta: -1
+      food_delta: 0
+      stamina_cap_delta: 0
+      rad_per_leg_delta: 4
+      loot_bonus_pct: 0
+      expedition_time_pct: 10
+      threat_bias: { mutant_beast: 0, mutant_flora: 12, roaming_raiders: 0 }
+      combat_modifiers: { beastPowerPct: 0, floraRadPct: 18, raiderAggroPct: 0 }
+
+  ACID_RAIN:
+    name: "Mưa Axit Nhẹ"
+    esp_bulletin: "Mưa xám ăn mòn mái tôn, dễ bám bẩn đường ống lọc nước."
+    web_bulletin: "Cơn mưa mang tro bụi từ tầng mây thấp gây rỉ sét nhanh và đẩy bào tử thực vật vào sâu trong các khe hở công trình."
+    modifiers:
+      power_delta: -2
+      water_delta: 0
+      food_delta: -1
+      stamina_cap_delta: -5
+      rad_per_leg_delta: 3
+      loot_bonus_pct: 0
+      expedition_time_pct: 10
+      threat_bias: { mutant_beast: 0, mutant_flora: 10, roaming_raiders: 0 }
+      combat_modifiers: { beastPowerPct: 0, floraRadPct: 15, raiderAggroPct: 0 }
+
+  SCAVENGER_BOOM:
+    name: "Ngày Vụ Thu Bội"
+    esp_bulletin: "Gió lặng, nhiều khoang container cũ lộ ra sau đợt sạt lở."
+    web_bulletin: "Nước sông rút nhẹ làm lộ ra nhiều bãi phế liệu và cửa hàng bị niêm phong từ Ngày Tắt Lưới. Cơ hội gom đồ hiếm tăng cao."
+    modifiers:
+      power_delta: 0
+      water_delta: 0
+      food_delta: 0
+      stamina_cap_delta: 0
+      rad_per_leg_delta: 0
+      loot_bonus_pct: 18
+      expedition_time_pct: 0
+      threat_bias: { mutant_beast: 2, mutant_flora: 0, roaming_raiders: 4 }
+      combat_modifiers: { beastPowerPct: 0, floraRadPct: 0, raiderAggroPct: 0 }
+
+  RAIDER_ALERT:
+    name: "Báo Động Phiến Quân"
+    esp_bulletin: "Bắt được tần số lạ gần cầu cảng. Toán vũ trang đang tuần tra."
+    web_bulletin: "Trạm Radio chặn được liên lạc mã hóa sơ sài của các nhóm cướp dọc trục đường lớn. Chúng đang tìm nguồn pin và lương thực."
+    modifiers:
+      power_delta: 0
+      water_delta: 0
+      food_delta: 0
+      stamina_cap_delta: 0
+      rad_per_leg_delta: 0
+      loot_bonus_pct: 5
+      expedition_time_pct: 5
+      threat_bias: { mutant_beast: 0, mutant_flora: 0, roaming_raiders: 14 }
+      combat_modifiers: { beastPowerPct: 0, floraRadPct: 0, raiderAggroPct: 20 }
+
+  POWER_SURGE:
+    name: "Quá Áp Tầng Điện Ly"
+    esp_bulletin: "Nhiễu từ tích điện giúp lưới pin tăng áp, dễ kích hoạt thú hoang."
+    web_bulletin: "Dao động điện từ nhẹ ở tầng khí quyển mang lại nguồn điện dồi dào hơn cho tụ lưu trữ, nhưng làm nhiễu cảm biến ngoài cửa hầm."
+    modifiers:
+      power_delta: 5
+      water_delta: 0
+      food_delta: 0
+      stamina_cap_delta: 0
+      rad_per_leg_delta: 1
+      loot_bonus_pct: 0
+      expedition_time_pct: 0
+      threat_bias: { mutant_beast: 6, mutant_flora: 0, roaming_raiders: 0 }
+      combat_modifiers: { beastPowerPct: 10, floraRadPct: 0, raiderAggroPct: 0 }
+
+  SUPPLY_SCARCITY:
+    name: "Ngày Khan Hiếm"
+    esp_bulletin: "Khu vực ngoài bị quét sạch. Nguồn thu vật tư hôm nay giảm sút."
+    web_bulletin: "Các nhóm lưu lạc đã càn quét qua tuyến phố chính từ đêm qua, khiến lượng nhu yếu phẩm còn sót lại ở mặt đất sụt giảm rõ rệt."
+    modifiers:
+      power_delta: 0
+      water_delta: -1
+      food_delta: -1
+      stamina_cap_delta: 0
+      rad_per_leg_delta: 0
+      loot_bonus_pct: -15
+      expedition_time_pct: 5
+      threat_bias: { mutant_beast: 0, mutant_flora: 0, roaming_raiders: 6 }
+      combat_modifiers: { beastPowerPct: 0, floraRadPct: 0, raiderAggroPct: 10 }
+
+  STATIC_STORM:
+    name: "Bão Nhiễu Sóng"
+    esp_bulletin: "Nhiễu trắng phủ sóng ngắn. Di chuyển ngoài trời chậm và tốn pin."
+    web_bulletin: "Bức xạ tĩnh điện làm mù tạm thời radar thô sơ và kéo dài thời gian định hướng ngoài thực địa."
+    modifiers:
+      power_delta: -2
+      water_delta: 0
+      food_delta: 0
+      stamina_cap_delta: -10
+      rad_per_leg_delta: 2
+      loot_bonus_pct: 0
+      expedition_time_pct: 15
+      threat_bias: { mutant_beast: 4, mutant_flora: 4, roaming_raiders: 4 }
+      combat_modifiers: { beastPowerPct: 5, floraRadPct: 5, raiderAggroPct: 5 }
+
+  COOL_BREEZE:
+    name: "Gió Mát Ven Sông"
+    esp_bulletin: "Không khí sạch hiếm hoi. Hồi sức tốt, giảm tích tụ nhiễm xạ."
+    web_bulletin: "Gió đông nam thổi tan lớp bụi mịn quanh khu tập thể cũ, giúp thủy canh phát triển ổn định và giảm mệt mỏi cho người ra ngoài."
+    modifiers:
+      power_delta: 1
+      water_delta: 2
+      food_delta: 2
+      stamina_cap_delta: 0
+      rad_per_leg_delta: -2
+      loot_bonus_pct: 5
+      expedition_time_pct: -10
+      threat_bias: { mutant_beast: -3, mutant_flora: -3, roaming_raiders: -2 }
+      combat_modifiers: { beastPowerPct: -5, floraRadPct: -5, raiderAggroPct: 0 }
+
+  BLACK_MARKET:
+    name: "Phiên Chợ Ngầm"
+    esp_bulletin: "Các tay buôn dựng lều tạm ở chợ cũ. Nhiều giao dịch lẫn trinh sát."
+    web_bulletin: "Đèn dầu le lói ở rìa chợ đầu mối báo hiệu ngày trao đổi bất thành văn. Cơ hội kiếm đồ hiếm tăng lên nhưng bọn cướp cũng theo dõi sát."
+    modifiers:
+      power_delta: 0
+      water_delta: 0
+      food_delta: 0
+      stamina_cap_delta: 0
+      rad_per_leg_delta: 0
+      loot_bonus_pct: 12
+      expedition_time_pct: 0
+      threat_bias: { mutant_beast: 0, mutant_flora: 0, roaming_raiders: 10 }
+      combat_modifiers: { beastPowerPct: 0, floraRadPct: 0, raiderAggroPct: 12 }
+
+  ANOMALY_SPIKE:
+    name: "Dị Thường Sinh Học"
+    esp_bulletin: "Độ rung dưới cống ngầm tăng. Đàn thú biến dị có dấu hiệu kích động."
+    web_bulletin: "Cảm biến địa chấn cũ dưới trạm bơm ghi nhận nhiều chuyển động bất thường. Thú và thực vật đột biến đều hoạt động mạnh hơn bình thường."
+    modifiers:
+      power_delta: 0
+      water_delta: 0
+      food_delta: 0
+      stamina_cap_delta: -5
+      rad_per_leg_delta: 3
+      loot_bonus_pct: 10
+      expedition_time_pct: 5
+      threat_bias: { mutant_beast: 12, mutant_flora: 8, roaming_raiders: 0 }
+      combat_modifiers: { beastPowerPct: 18, floraRadPct: 12, raiderAggroPct: 0 }
+
+keyword_rules:
+  - { keywords: ["bão", "mặt trời", "nắng", "nóng", "solar", "heatwave"], weather_code: "SOLAR_FLARE" }
+  - { keywords: ["ô nhiễm", "khói", "sương", "khí độc", "smog", "toxic"], weather_code: "TOXIC_FOG" }
+  - { keywords: ["mưa", "lũ", "axit", "storm", "rain", "flood"], weather_code: "ACID_RAIN" }
+  - { keywords: ["xung đột", "cướp", "vũ trang", "conflict", "raid", "attack"], weather_code: "RAIDER_ALERT" }
+  - { keywords: ["điện", "năng lượng", "pin", "grid", "power", "battery"], weather_code: "POWER_SURGE" }
+  - { keywords: ["khan hiếm", "giá", "lạm phát", "shortage", "scarcity"], weather_code: "SUPPLY_SCARCITY" }
+  - { keywords: ["chợ", "thương", "buôn", "market", "trade"], weather_code: "BLACK_MARKET" }
+  - { keywords: ["đột biến", "dịch", "bức xạ", "radiation", "mutation"], weather_code: "ANOMALY_SPIKE" }

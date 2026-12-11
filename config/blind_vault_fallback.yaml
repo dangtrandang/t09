@@ -1,0 +1,50 @@
+discovery:
+  base_chance: 0.08
+  min_chance: 0.05
+  max_chance: 0.35
+
+entries:
+  - id: "bv_t1_sealed_locker"
+    kind: "vault_encounter"
+    min_tier: 1
+    max_tier: 2
+    pages:
+      - "Sau bức tường gạch mục có một tủ sắt dân phòng còn nguyên niêm phong."
+      - "Ổ khóa đã rỉ, bên trong phát ra tiếng lạch cạch như có lò xo bẫy cũ."
+    choices:
+      - id: "pry_careful"
+        label: "Cạy khóa cẩn thận"
+        outcome: { hp_delta: -6, items: { canned_food: 2, repair_kit: 1 }, gear_bonus_rarity: "uncommon" }
+      - id: "leave_it"
+        label: "Đánh dấu rồi rút lui"
+        outcome: { hp_delta: 0, items: { map_fragment: 1 } }
+
+  - id: "bv_t2_distress_beacon"
+    kind: "vault_radio_signal"
+    min_tier: 2
+    max_tier: 3
+    pages:
+      - "Bộ đàm bắt được tín hiệu lặp lại từ trạm cứu hộ cũ dưới hầm ga."
+      - "Pin phát sắp cạn, chỉ đủ thời gian gỡ lấy linh kiện hoặc cứu cuộn băng."
+    choices:
+      - id: "grab_tape"
+        label: "Thu cuộn băng & pin"
+        outcome: { hp_delta: -12, radiation_delta: 6, items: { story_tape: 1, battery_cell: 1 } }
+      - id: "salvage_parts"
+        label: "Tháo linh kiện mạch"
+        outcome: { hp_delta: -5, items: { electronic_parts: 3, herbal_medkit: 1 }, gear_bonus_rarity: "rare" }
+
+  - id: "bv_t4_blackout_archive"
+    kind: "vault_lore_fragment"
+    min_tier: 4
+    max_tier: 4
+    pages:
+      - "Hộp đen bọc chì nằm dưới bàn chỉ huy ghi lại nhật ký giờ cuối Ngày Tắt Lưới."
+      - "Vỏ hộp rò nhẹ bức xạ nhưng lõi lưu trữ bên trong vẫn nguyên vẹn."
+    choices:
+      - id: "extract_core"
+        label: "Tháo lõi & hộp đen"
+        outcome: { hp_delta: -25, radiation_delta: 12, items: { energy_core: 1, story_tape: 1 }, gear_bonus_rarity: "epic" }
+      - id: "copy_data"
+        label: "Chép nhanh nhật ký"
+        outcome: { hp_delta: -8, items: { story_tape: 1, rad_away: 1 } }

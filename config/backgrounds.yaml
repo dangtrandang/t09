@@ -1,0 +1,39 @@
+backgrounds:
+  electrician:
+    name: "Thợ điện lưới"
+    modifiers:
+      substation_risk_reduction_pct: 10
+      electric_loot_bonus_pct: 25
+      bio_rad_resist_pct: -10
+    radio_tone: "Kỹ thuật, ngắn gọn, hay nhắc thông số điện áp và đấu nối."
+
+  field_medic:
+    name: "Y tá dã chiến"
+    modifiers:
+      med_heal_bonus_pct: 30
+      safe_trip_hp_regen: 5
+      extra_loot_slots: -1
+    radio_tone: "Bình tĩnh, chú ý nhịp thở và dấu hiệu nhiễm xạ."
+
+  courier:
+    name: "Tài xế giao hàng"
+    modifiers:
+      expedition_time_pct: -15
+      combat_power_pct: -10
+    radio_tone: "Nhanh nhảu, thực dụng, hay đùa nhẹ dọc đường."
+
+  mechanic:
+    name: "Thợ cơ khí"
+    modifiers:
+      durability_wear_reduction_pct: 25
+      repair_bonus_pct: 25
+      rest_water_cost_pct: 15
+    radio_tone: "Cộc lốc, thẳng thắn, coi trọng độ bền đồ nghề."
+
+  night_guard:
+    name: "Cựu bảo vệ đêm"
+    modifiers:
+      ambush_evasion_pct: 15
+      bad_weather_morale_bonus: 5
+      climbing_time_pct: 10
+    radio_tone: "Cảnh giác cao, báo rõ góc khuất và lối thoát hiểm."

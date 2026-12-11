@@ -1,0 +1,134 @@
+zones:
+  old_tenement:
+    name: "Khu Tập Thể Cũ"
+    tier: 1
+    duration_min: 15
+    stamina_cost: 15
+    radiation_gain: 2
+    encounter_chance: 0.40
+    needs_climbing: false
+    unlock_requires: { radio_station_level: 1 }
+    threat_exposure: { mutant_beast: 10, mutant_flora: 4, roaming_raiders: 0 }
+    loot_table:
+      - { item_id: "scrap_metal", min: 2, max: 4, weight: 35 }
+      - { item_id: "cloth", min: 2, max: 4, weight: 30 }
+      - { item_id: "clean_water", min: 1, max: 2, weight: 18 }
+      - { item_id: "canned_food", min: 1, max: 1, weight: 12 }
+      - { item_id: "map_fragment", min: 1, max: 1, weight: 5 }
+
+  abandoned_market:
+    name: "Chợ Đầu Mối Hoang"
+    tier: 1
+    duration_min: 20
+    stamina_cost: 18
+    radiation_gain: 4
+    encounter_chance: 0.45
+    needs_climbing: false
+    unlock_requires: { radio_station_level: 1 }
+    threat_exposure: { mutant_beast: 8, mutant_flora: 8, roaming_raiders: 2 }
+    loot_table:
+      - { item_id: "canned_food", min: 1, max: 3, weight: 32 }
+      - { item_id: "clean_water", min: 1, max: 2, weight: 25 }
+      - { item_id: "cloth", min: 1, max: 3, weight: 20 }
+      - { item_id: "scrap_metal", min: 1, max: 2, weight: 15 }
+      - { item_id: "map_fragment", min: 1, max: 1, weight: 8 }
+
+  field_hospital:
+    name: "Bệnh Viện Dã Chiến"
+    tier: 2
+    duration_min: 30
+    stamina_cost: 24
+    radiation_gain: 8
+    encounter_chance: 0.55
+    needs_climbing: false
+    unlock_requires: { radio_station_level: 2 }
+    threat_exposure: { mutant_beast: 4, mutant_flora: 12, roaming_raiders: 5 }
+    loot_table:
+      - { item_id: "herbal_medkit", min: 1, max: 2, weight: 30 }
+      - { item_id: "rad_away", min: 1, max: 2, weight: 24 }
+      - { item_id: "cloth", min: 2, max: 4, weight: 22 }
+      - { item_id: "electronic_parts", min: 1, max: 2, weight: 14 }
+      - { item_id: "story_tape", min: 1, max: 1, weight: 10 }
+
+  power_substation:
+    name: "Trạm Biến Áp"
+    tier: 2
+    duration_min: 35
+    stamina_cost: 28
+    radiation_gain: 7
+    encounter_chance: 0.55
+    needs_climbing: false
+    unlock_requires: { radio_station_level: 2, consume_or_have_item: { item_id: "map_fragment", qty: 1 } }
+    threat_exposure: { mutant_beast: 6, mutant_flora: 2, roaming_raiders: 12 }
+    loot_table:
+      - { item_id: "electronic_parts", min: 2, max: 4, weight: 36 }
+      - { item_id: "battery_cell", min: 1, max: 2, weight: 26 }
+      - { item_id: "scrap_metal", min: 2, max: 4, weight: 24 }
+      - { item_id: "map_fragment", min: 1, max: 1, weight: 14 }
+
+  flooded_metro:
+    name: "Hầm Metro Ngập Nước"
+    tier: 3
+    duration_min: 45
+    stamina_cost: 34
+    radiation_gain: 14
+    encounter_chance: 0.70
+    needs_climbing: false
+    unlock_requires: { radio_station_level: 3, require_item: { item_id: "filter_mask", qty: 1 } }
+    threat_exposure: { mutant_beast: 12, mutant_flora: 12, roaming_raiders: 4 }
+    loot_table:
+      - { item_id: "electronic_parts", min: 2, max: 4, weight: 28 }
+      - { item_id: "alloy_plate", min: 1, max: 3, weight: 24 }
+      - { item_id: "map_fragment", min: 1, max: 1, weight: 18 }
+      - { item_id: "battery_cell", min: 1, max: 2, weight: 18 }
+      - { item_id: "story_tape", min: 1, max: 1, weight: 12 }
+
+  container_port:
+    name: "Cảng Container"
+    tier: 3
+    duration_min: 55
+    stamina_cost: 38
+    radiation_gain: 12
+    encounter_chance: 0.70
+    needs_climbing: true
+    unlock_requires: { radio_station_level: 3, require_item: { item_id: "map_fragment", qty: 2 } }
+    threat_exposure: { mutant_beast: 10, mutant_flora: 2, roaming_raiders: 15 }
+    loot_table:
+      - { item_id: "alloy_plate", min: 2, max: 4, weight: 32 }
+      - { item_id: "battery_cell", min: 1, max: 3, weight: 24 }
+      - { item_id: "canned_food", min: 2, max: 4, weight: 22 }
+      - { item_id: "electronic_parts", min: 2, max: 3, weight: 14 }
+      - { item_id: "story_tape", min: 1, max: 1, weight: 8 }
+
+  research_lab:
+    name: "Khu Nghiên Cứu Bỏ Hoang"
+    tier: 4
+    duration_min: 75
+    stamina_cost: 42
+    radiation_gain: 20
+    encounter_chance: 0.85
+    needs_climbing: false
+    unlock_requires: { radio_station_level: 4, require_item: { item_id: "rad_suit", qty: 1 } }
+    threat_exposure: { mutant_beast: 6, mutant_flora: 14, roaming_raiders: 14 }
+    loot_table:
+      - { item_id: "energy_core", min: 1, max: 1, weight: 22 }
+      - { item_id: "alloy_plate", min: 2, max: 4, weight: 28 }
+      - { item_id: "rad_away", min: 1, max: 2, weight: 20 }
+      - { item_id: "electronic_parts", min: 2, max: 4, weight: 15 }
+      - { item_id: "story_tape", min: 1, max: 1, weight: 15 }
+
+  broadcast_tower:
+    name: "Tháp Phát Sóng Tầng Cao"
+    tier: 4
+    duration_min: 90
+    stamina_cost: 45
+    radiation_gain: 18
+    encounter_chance: 0.90
+    needs_climbing: true
+    unlock_requires: { radio_station_level: 4, require_item: { item_id: "story_tape", qty: 3 } }
+    threat_exposure: { mutant_beast: 12, mutant_flora: 4, roaming_raiders: 16 }
+    loot_table:
+      - { item_id: "energy_core", min: 1, max: 2, weight: 28 }
+      - { item_id: "battery_cell", min: 2, max: 4, weight: 26 }
+      - { item_id: "alloy_plate", min: 2, max: 4, weight: 26 }
+      - { item_id: "story_tape", min: 1, max: 1, weight: 20 }

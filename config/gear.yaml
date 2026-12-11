@@ -1,0 +1,20 @@
+slots: ["weapon", "armor", "accessory"]
+
+rarities:
+  common:   { affix_min: 1, affix_max: 1, max_durability: 20 }
+  uncommon: { affix_min: 2, affix_max: 2, max_durability: 28 }
+  rare:     { affix_min: 2, affix_max: 3, max_durability: 36 }
+  epic:     { affix_min: 3, affix_max: 4, max_durability: 45 }
+
+affixes:
+  combat_power:    { min: 5, max: 28, stack: "additive", cap: 70 }
+  evasion:         { min: 4, max: 22, stack: "additive", cap: 55 }
+  rad_resist:      { min: 6, max: 35, stack: "additive", cap: 80 }
+  loot_bonus:      { min: 5, max: 25, stack: "additive", cap: 65 }
+  rare_find:       { min: 3, max: 18, stack: "additive", cap: 45 }
+  speed_boost:     { min: -20, max: -4, stack: "additive", cap: -45 } # Âm = giảm thời gian đi
+  durability_save: { min: 8, max: 30, stack: "additive", cap: 70 }
+
+durability_wear:
+  normal_trip: [1, 2]
+  combat_extra: [1, 2]

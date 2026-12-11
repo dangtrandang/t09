@@ -1,0 +1,23 @@
+autonomy_matrix:
+  timeouts: { field_timeout_hours: 12, strategic_timeout_hours: 24 }
+  traits: [CAUTIOUS, PRAGMATIC, RECKLESS, LOYAL]
+  actions: [FIGHT, COUNTERMEASURE, RETREAT, NEGOTIATE]
+  base_weights:
+    CAUTIOUS: { FIGHT: -2, COUNTERMEASURE: 2, RETREAT: 3, NEGOTIATE: 1 }
+    PRAGMATIC: { FIGHT: 1, COUNTERMEASURE: 2, RETREAT: 1, NEGOTIATE: 2 }
+    RECKLESS: { FIGHT: 3, COUNTERMEASURE: 0, RETREAT: -2, NEGOTIATE: -1 }
+    LOYAL: { FIGHT: 1, COUNTERMEASURE: 1, RETREAT: 0, NEGOTIATE: 1 }
+  state_modifiers:
+    hp_low: { threshold: 30, RETREAT: 3, FIGHT: -3 }
+    supplies_low: { threshold: 1, COUNTERMEASURE: -3, RETREAT: 1 }
+    threat_high: { threshold: 70, RETREAT: 2, COUNTERMEASURE: 1 }
+  score_formula: "BaseWeight(Trait, action) + StateModifier(HP, Supplies/Ammo, Threat) + DirectiveBias(action)"
+  tie_break: deterministic_rng
+  decision_factors_max: 3
+  risk_cap:
+    prevent_instant_death_on_first_autonomy: true
+    exceptions: [CRITICAL_STATE, DEATH_ZONE]
+    preferred_consequences: [INJURY, LOOT_LOSS, GEAR_DAMAGE, THREAT_INCREASE]
+  feedback: { APPROVE: { morale: +2, directive_bias: reinforce }, REPRIMAND: { morale: -2, directive_bias: adjust }, DISMISS: { morale: 0, directive_bias: unchanged } }
+  telegraph_template: "{name} AUTO {hours}H\\n{action} / {reason}\\n{outcome}"
+  telegraph_max_lines: 4

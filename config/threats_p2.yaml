@@ -1,0 +1,109 @@
+rules:
+  foreshadow_1_threshold: 35
+  foreshadow_2_threshold: 70
+  crisis_threshold: 100
+  max_pressure: 150
+  max_pending_crises: 2
+  cooldown_hours: 48
+  raider_soft_deadline_hours: 36
+  default_soft_deadline_hours: 24
+  allowed_soft_deadline_hours: [24, 36]
+  stage_escalation: { from: 1, to: 2, on_deadline: LOCK_EARLY_OPTIONS_AND_REPLACE, auto_resolve_loss: false }
+  stage_option_schema: { id: string, cost: object, locked: boolean }
+  raider_late_negotiate_surcharge_pct: 25
+  max_prepared_mitigation_pct: 60
+
+systems:
+  mutant_beast:
+    name: "Thú Biến Dị"
+    daily_drift: 4
+    mitigate_cost: { items: { scrap_metal: 3 }, power: 4 }
+    mitigate_pressure_reduction: 35
+    mitigate_pct_gain: 20
+    foreshadow_1:
+      title: "Tiếng cào quanh cửa xả"
+      detail: "Camera hành lang ghi nhận dấu chân lớn và vết cào mới trên nắp cống phía đông."
+    foreshadow_2:
+      title: "Đàn thú áp sát ranh giới"
+      detail: "Phát hiện xác chuột cống bị xé gần lỗ thông gió. Có thể đặt bẫy gia cố ngay lúc này."
+    crisis_title: "Đàn thú đột kích cửa hầm"
+    crisis_description: "Bầy chó hoang và dơi hầm biến dị đang húc mạnh vào cửa kỹ thuật của Trạm 09."
+    soft_deadline_hours: 24
+    stages:
+      1:
+        label: "Fresh"
+        options:
+          - { id: "FIGHT", cost: { scrap_metal: 0 }, locked: false }
+          - { id: "COUNTERMEASURE", cost: { scrap_metal: 2, power: 3 }, locked: false }
+          - { id: "RETREAT", cost: { defense: 4 }, locked: false }
+      2:
+        label: "Escalated"
+        options:
+          - { id: "FIGHT", cost: { scrap_metal: 0, defense: 6 }, locked: false }
+          - { id: "COUNTERMEASURE", cost: { scrap_metal: 4, power: 5 }, locked: false }
+          - { id: "RETREAT", cost: { defense: 10 }, locked: false }
+        locked_options: ["EARLY_TRAP"]
+
+  mutant_flora:
+    name: "Thực Vật Biến Dị"
+    daily_drift: 4
+    mitigate_cost: { items: { clean_water: 1 }, power: 2 }
+    mitigate_pressure_reduction: 35
+    mitigate_pct_gain: 25
+    foreshadow_1:
+      title: "Vết rêu lạ ở van hút"
+      detail: "Áp suất lọc giảm nhẹ; xuất hiện mảng rêu tím bám quanh miệng ống hút ẩm."
+    foreshadow_2:
+      title: "Bào tử xâm nhập đường ống"
+      detail: "Rễ gai đang bò vào khoang Máy Lọc Nước. Cần xả rửa ngay trước khi chúng lan khắp trạm."
+    crisis_title: "Thực vật ăn mòn xâm lấn"
+    crisis_description: "Dây leo gai và nấm bào tử đang bít kín hệ thống ống dẫn nước và vườn thủy canh."
+    soft_deadline_hours: 24
+    stages:
+      1:
+        label: "Fresh"
+        options:
+          - { id: "COUNTERMEASURE", cost: { clean_water: 1, power: 2 }, locked: false }
+          - { id: "FIGHT", cost: { cloth: 0 }, locked: false }
+          - { id: "RETREAT", cost: { water: 3 }, locked: false }
+      2:
+        label: "Escalated"
+        options:
+          - { id: "COUNTERMEASURE", cost: { clean_water: 3, power: 4 }, locked: false }
+          - { id: "FIGHT", cost: { water: 5 }, locked: false }
+          - { id: "RETREAT", cost: { water: 8 }, locked: false }
+        locked_options: ["EARLY_PURGE"]
+
+  roaming_raiders:
+    name: "Phiến Quân Lang Thang"
+    daily_drift: 3
+    mitigate_cost: { items: { canned_food: 2 }, power: 5 }
+    mitigate_pressure_reduction: 30
+    mitigate_pct_gain: 20
+    foreshadow_1:
+      title: "Tín hiệu quét sóng lạ"
+      detail: "Có ai đó liên tục dò tần số ngắn quanh khu tập thể để xác định vị trí phát sóng của Trạm 09."
+    foreshadow_2:
+      title: "Trinh sát lảng vảng trên mặt đất"
+      detail: "Phát hiện hai tay súng quan sát giếng trời trạm bơm. Có thể phát cảnh cáo hoặc hối lộ cắt đuôi."
+    crisis_title: "Tối hậu thư từ nhóm vũ trang"
+    crisis_description: "Toán phiến quân bao vây cửa hầm, phát tối hậu thư qua Radio đòi nộp vật tư hoặc sẵn sàng nổ súng."
+    soft_deadline_hours: 36
+    stages:
+      1:
+        label: "Fresh"
+        options:
+          - { id: "NEGOTIATE", cost: { water: 8, food: 8, battery_cell: 1 }, locked: false }
+          - { id: "COUNTERMEASURE", cost: { battery_cell: 1 }, locked: false }
+          - { id: "FIGHT", cost: { defense: 0 }, locked: false }
+      2:
+        label: "Escalated"
+        options:
+          - { id: "NEGOTIATE", cost: { water: 12, food: 12, battery_cell: 2 }, locked: false }
+          - { id: "COUNTERMEASURE", cost: { battery_cell: 2 }, locked: false }
+          - { id: "FIGHT", cost: { defense: 0 }, locked: false }
+        locked_options: ["EARLY_TRIBUTE"]
+    negotiate_base_cost:
+      water: 8
+      food: 8
+      items: { battery_cell: 1 }

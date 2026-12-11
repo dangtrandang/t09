@@ -1,0 +1,44 @@
+npcs:
+  old_hung:
+    name: "Lão Hùng"
+    role: "Lái buôn chợ đen"
+    initial_trust: 0
+    zones: ["abandoned_market", "container_port"]
+    offers:
+      - { id: "hung_parts", label: "Đổi 4 Phế liệu -> 2 Linh kiện", give: { scrap_metal: 4 }, receive: { electronic_parts: 2 }, trust_gain: 4 }
+      - { id: "hung_map", label: "Đổi 2 Đồ hộp -> 1 Mảnh bản đồ", give: { canned_food: 2 }, receive: { map_fragment: 1 }, trust_gain: 5 }
+      - { id: "hung_battery", label: "Đổi 2 Mô biến dị -> 1 Cell pin", give: { mutant_tissue: 2 }, receive: { battery_cell: 1 }, trust_gain: 6 }
+
+  dr_mai:
+    name: "Bác sĩ Mai"
+    role: "Y sĩ lang thang"
+    initial_trust: 10
+    zones: ["field_hospital", "old_tenement"]
+    offers:
+      - { id: "mai_medkit", label: "Đổi 2 Thảo dược biến dị -> 2 Sơ cứu", give: { mutant_herb: 2 }, receive: { herbal_medkit: 2 }, trust_gain: 6 }
+      - { id: "mai_radaway", label: "Đổi 2 Nước sạch + 2 Vải -> 1 Giải xạ", give: { clean_water: 2, cloth: 2 }, receive: { rad_away: 1 }, trust_gain: 5 }
+
+  tuan_spark:
+    name: "Kỹ sư Toàn"
+    role: "Thợ điện ẩn dật"
+    initial_trust: 0
+    zones: ["power_substation", "flooded_metro"]
+    offers:
+      - { id: "tuan_alloy", label: "Đổi 3 Linh kiện -> 2 Thép hợp kim", give: { electronic_parts: 3 }, receive: { alloy_plate: 2 }, trust_gain: 5 }
+      - { id: "tuan_repair", label: "Đổi 2 Cell pin -> 2 Bộ sửa đồ", give: { battery_cell: 2 }, receive: { repair_kit: 2 }, trust_gain: 5 }
+
+  red_crow:
+    name: "Quạ Đỏ"
+    role: "Thủ lĩnh vùng cảng"
+    initial_trust: -10
+    zones: ["container_port", "research_lab"]
+    raider_effects:
+      friendly_trust_threshold: 25
+      friendly_pressure_reduction_pct: 25
+      friendly_negotiate_discount_pct: 40
+      hostile_trust_threshold: -25
+      hostile_pressure_increase_pct: 25
+      hostile_negotiate_surcharge_pct: 50
+    offers:
+      - { id: "crow_cell", label: "Đổi 3 Đồ hộp -> 2 Cell pin", give: { canned_food: 3 }, receive: { battery_cell: 2 }, trust_gain: 8 }
+      - { id: "crow_tape", label: "Đổi 2 Thép hợp kim -> 1 Băng ghi âm", give: { alloy_plate: 2 }, receive: { story_tape: 1 }, trust_gain: 6 }

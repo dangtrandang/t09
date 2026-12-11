@@ -1,0 +1,70 @@
+items:
+  # Nhu yếu phẩm & Hồi phục
+  clean_water:
+    name: "Nước sạch đóng chai"
+    category: "consumable"
+    effects: { base_water: 12, stamina: 10 }
+  canned_food:
+    name: "Đồ hộp dự trữ"
+    category: "consumable"
+    effects: { base_food: 12, stamina: 12, morale: 5 }
+  herbal_medkit:
+    name: "Bộ sơ cứu thảo dược"
+    category: "consumable"
+    effects: { hp: 30 }
+  rad_away:
+    name: "Thuốc giải xạ"
+    category: "consumable"
+    effects: { radiation: -35, hp: 5 }
+  stim_coffee:
+    name: "Cà phê đặc dã chiến"
+    category: "consumable"
+    effects: { stamina: 25, morale: 10 }
+
+  # Nguyên liệu chế tạo
+  scrap_metal:
+    name: "Phế liệu kim loại"
+    category: "material"
+  cloth:
+    name: "Vải bạt & Băng gạc"
+    category: "material"
+  electronic_parts:
+    name: "Linh kiện điện tử"
+    category: "material"
+  battery_cell:
+    name: "Cell pin lưu trữ"
+    category: "material"
+  alloy_plate:
+    name: "Thép hợp kim"
+    category: "material"
+  energy_core:
+    name: "Lõi năng lượng"
+    category: "material"
+
+  # Mở khóa & Sửa chữa
+  filter_mask:
+    name: "Mặt nạ lọc khí độc"
+    category: "unlock_gear"
+  rad_suit:
+    name: "Đồ bảo hộ chống xạ"
+    category: "unlock_gear"
+  repair_kit:
+    name: "Bộ đồ nghề sửa trang bị"
+    category: "tool"
+    effects: { repair_gear_durability: 12 }
+
+  # Mảnh đặc biệt & Cốt truyện
+  map_fragment:
+    name: "Mảnh bản đồ khu vực"
+    category: "special"
+  story_tape:
+    name: "Băng ghi âm Ngày Tắt Lưới"
+    category: "special"
+
+  # Nguyên liệu sinh học Phase 2 (rớt từ 2 hệ đe dọa môi trường)
+  mutant_tissue:
+    name: "Mô sinh học biến dị"
+    category: "bio_material"
+  mutant_herb:
+    name: "Thảo dược đột biến"
+    category: "bio_material"
