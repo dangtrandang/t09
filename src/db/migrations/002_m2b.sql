@@ -1,0 +1,4 @@
+ALTER TABLE scavengers ADD COLUMN injury_state TEXT NOT NULL DEFAULT 'NONE';
+ALTER TABLE expeditions ADD COLUMN outcome_json TEXT;
+CREATE TABLE IF NOT EXISTS debrief_reports(id TEXT PRIMARY KEY, world_id TEXT NOT NULL REFERENCES worlds(id) ON DELETE CASCADE, expedition_id TEXT NOT NULL REFERENCES expeditions(id), report_json TEXT NOT NULL, decision_factors_json TEXT NOT NULL, telegraph_esp32 TEXT NOT NULL, pending_tags_json TEXT NOT NULL DEFAULT '["DELEGATED"]', status TEXT NOT NULL DEFAULT 'PENDING_REVIEW', feedback_decision TEXT, created_at_utc_ms INTEGER NOT NULL, reviewed_at_utc_ms INTEGER);
+CREATE TABLE IF NOT EXISTS npc_offers(id TEXT PRIMARY KEY, world_id TEXT NOT NULL REFERENCES worlds(id) ON DELETE CASCADE, npc_id TEXT NOT NULL, offer_id TEXT NOT NULL, expires_at_utc_ms INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'ACTIVE', created_at_utc_ms INTEGER NOT NULL);

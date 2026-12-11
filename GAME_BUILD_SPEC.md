@@ -197,7 +197,7 @@ Thiết kế sạch ngay từ `001_init.sql` (đã giải quyết triệt để 
    * Nếu trùng `threat_system` đang chờ -> gộp tăng `severity = MIN(3, severity + 1)` (`CRISIS_MERGED`).
    * Nếu đã đủ `2/2` -> hệ thứ 3 chuyển sang `QUEUED_FROZEN` trong `threat_states` (bảo toàn nguyên `pressure` & `prepared_mitigation_pct`). Khi `RESOLVE_CRISIS` giải phóng 1 slot, tự động thăng cấp `QUEUED_FROZEN` hợp lệ lên `CRISIS_PENDING`.
    * Khi giải quyết xong 1 crisis -> riêng `threat_system` đó vào `threat_cooldowns` `48 giờ`.
-   * **`roaming_raiders` 36h Soft Deadline:** Lưu `soft_deadline_utc_ms = created_at + 36h/time_scale`. Quá `36h` không tự xử thua; chỉ bật cờ `tribute_surcharge_active = true` làm chi phí `NEGOTIATE` tăng **`+25%`**, phải hiển thị rõ trước khi bấm xác nhận.
+   * **`roaming_raiders` 36h Soft Deadline:** Stage 1 dùng cửa sổ 36h; quá hạn tự chuyển sang Stage 2, thay bộ lựa chọn rẻ bằng lựa chọn khắc nghiệt hơn (bao gồm mức cống nạp cao hơn). Stage 2 là cơ chế duy nhất, không có phụ phí thời gian tách rời. Không tự xử thua; Commander vẫn quyết định cuối.
 4. **Combat Resolver v2 (2 Lớp Tách biệt + Base Defender Safety):**
    * **Lớp 1 (`Perimeter`):** dùng `base_resources.defense` vs `threat_score` (đã trừ `prepared_mitigation_pct`) -> quyết định hư hại vòng ngoài (`defenseDelta`, `damagedBuildingId`, `buildingCondition`).
    * **Lớp 2 (`Active Defense`):** chỉ kích hoạt `scavengerDefender` nếu có Scavenger `status === 'IDLE' && hp > 30` và có `>= 1` gear `durability > 0` (tính `combat_power`, `evasion`, `rad_resist`, `tactic_id`). **TUYỆT ĐỐI KHÔNG cộng thẳng `defense` + `combat_power`**.
@@ -241,7 +241,7 @@ Yêu cầu Antigravity triển khai tuần tự và **chạy test pass hết t�
 2. **Bước 2 — Core Engine & Anti-Loop Catchup:** Cài đặt `advanceWorldTo()`, `resource-cycle.ts`, `scavenger.ts`, `expedition.ts`, `command-handler.ts`.
    * *Gate Test:* Test chứng minh `advanceWorldTo()` là idempotent (gọi lặp 50 lần cùng timestamp không thay đổi state), offline 30 ngày không giết Scavenger ở nhà và kẹp sàn `>= 10`, hysteresis từng tài nguyên chỉ thoát stasis tại `>=20`; autonomy dùng 12h/24h và chọn theo deterministic matrix + risk cap.
 3. **Bước 3 — Weather, Threat Engine, Foreshadowing & Crisis Queue:** Cài đặt `weather.ts`, `weather-ingest.ts`, `threat-crisis.ts`.
-   * *Gate Test:* Chứng minh RSS/LLM lỗi không crash Heartbeat; Crisis không bao giờ sinh ra khi thiếu 2 dấu hiệu nhân quả trong `foreshadowing_clues` + `event_ledger`; nâng cấp công trình Lv4 không tăng Threat; hàng đợi `2/2` đẩy hệ thứ 3 vào `QUEUED_FROZEN` và tự thăng cấp sau `RESOLVE_CRISIS` + `48h` cooldown riêng từng hệ; `roaming_raiders` quá 36h tăng `+25%` `NEGOTIATE` nhưng vẫn giữ `CRISIS_PENDING`.
+   * *Gate Test:* Chứng minh RSS/LLM lỗi không crash Heartbeat; Crisis không bao giờ sinh ra khi thiếu 2 dấu hiệu nhân quả trong `foreshadowing_clues` + `event_ledger`; nâng cấp công trình Lv4 không tăng Threat; hàng đợi `2/2` đẩy hệ thứ 3 vào `QUEUED_FROZEN` và tự thăng cấp sau `RESOLVE_CRISIS` + `48h` cooldown riêng từng hệ; mọi Crisis quá soft deadline chuyển Stage 1 sang Stage 2, không tự xử thua.
 4. **Bước 4 — Combat Resolver v2, External NPCs & Blind Vault:** Cài đặt `combat-resolver.ts`, `npc.ts`, `blind-vault.ts`, `blind-vault-gen.ts`.
    * *Gate Test:* Tách biệt `defense` vs `combat_power`; Base Defender không thể chết (`hp >= 15`); `buildings.condition` giữ nguyên qua `recomputeHibernationState()` và giảm `50%` sản lượng cho tới khi `REPAIR_BUILDING`; không softlock khi `solar_grid` vừa `DAMAGED` vừa ngủ đông; NPC memory sống qua đời Scavenger; Blind Vault Zod chặn 100% payload bẩn và ẩn `SEALED` trên Admin API.
 5. **Bước 5 — API + ESP32 Payload + Web Companion & ESP32 Sim:** Dựng toàn bộ routes, kiểm tra `GET /api/v1/esp/state` luôn `<= 3,584` bytes trong mọi kịch bản nặng nhất; dựng Web UI (quản lý trạm, bản đồ, túi đồ/gear, điều phối expedition, cảnh báo/khủng hoảng kèm preview chi phí, NPC trade, Blind Vault counter, Admin panel) + khung ESP32 Simulator `240×135`.
@@ -279,3 +279,11 @@ Mọi crisis có Stage 1/2 và `soft_deadline_hours` 24 hoặc 36 theo loại; R
 - Anti-Dominant Choice simulation chứng minh không action nào tối ưu ở mọi trạng thái.
 ```
 ```
+
+
+## 9. Product Delivery Priority — Headless Backend First
+
+- Mốc 2B tập trung hoàn thiện backend game core và simulator; không triển khai, kết nối hoặc mô phỏng phần cứng ESP32 trong mốc này.
+- Mốc 3 ưu tiên Web Companion có thể chơi và quản lý toàn bộ Trạm 09. API/UI dùng server SQLite làm nguồn chân lý duy nhất.
+- `telegraph_esp32` vẫn là data contract ngắn (tối đa 4 dòng), được lưu trong Event Ledger/debrief và có thể hiển thị dưới dạng summary card trên Web; việc giữ field không đồng nghĩa triển khai ESP32.
+- Raiders dùng duy nhất cơ chế Crisis Stage 1 → Stage 2 sau soft deadline 36h. Chi phí Stage 2 trong `threats_p2.yaml` là mức khắc nghiệt thay cho Stage 1; không có time-based surcharge flag riêng.

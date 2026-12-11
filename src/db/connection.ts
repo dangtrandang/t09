@@ -12,14 +12,24 @@ export class GameDatabase {
     this.migrate();
   }
   private migrate(): void {
-    const sql = fs.readFileSync(path.resolve(process.cwd(), 'src/db/migrations/001_init.sql'), 'utf8');
-    this.db.exec(sql);
-    this.db.prepare('INSERT OR IGNORE INTO schema_migrations(version, applied_at_utc_ms) VALUES(1, 0)').run();
+    const dir=path.resolve(process.cwd(),'src/db/migrations');
+    const files=fs.readdirSync(dir).filter(f=>/^\d+_.+\.sql$/.test(f)).sort();
+    for(const file of files){
+      const version=Number(file.match(/^(\d+)/)?.[1]);
+      const hasTable=!!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_migrations'").get();
+      if(hasTable&&Number((this.db.prepare('SELECT COALESCE(MAX(version),0) AS version FROM schema_migrations').get() as any).version)>=version)continue;
+      if(!hasTable&&version!==1)throw new Error(`Cannot apply migration ${file} before migration 001`);
+      this.db.exec('BEGIN IMMEDIATE');
+      try{this.db.exec(fs.readFileSync(path.join(dir,file),'utf8'));this.db.prepare('INSERT INTO schema_migrations(version,applied_at_utc_ms) VALUES(?,0)').run(version);this.db.exec('COMMIT');}
+      catch(error){this.db.exec('ROLLBACK');throw error;}
+    }
   }
+  private transactionDepth = 0;
   transaction<T>(fn: () => T): T {
-    this.db.exec('BEGIN IMMEDIATE');
-    try { const result = fn(); this.db.exec('COMMIT'); return result; }
-    catch (error) { this.db.exec('ROLLBACK'); throw error; }
+    const depth=this.transactionDepth; const savepoint=`nested_${depth}`;
+    this.db.exec(depth===0?'BEGIN IMMEDIATE':`SAVEPOINT ${savepoint}`); this.transactionDepth++;
+    try { const result = fn(); this.db.exec(depth===0?'COMMIT':`RELEASE SAVEPOINT ${savepoint}`); this.transactionDepth--; return result; }
+    catch (error) { this.db.exec(depth===0?'ROLLBACK':`ROLLBACK TO SAVEPOINT ${savepoint}; RELEASE SAVEPOINT ${savepoint}`); this.transactionDepth--; throw error; }
   }
   createWorld(id: string, seed: string, nowUtcMs = 0): void {
     this.transaction(() => {

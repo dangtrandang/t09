@@ -1,4 +1,4 @@
-﻿import fs from 'node:fs';
+import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import type { GameDatabase } from '../db/connection.js';
@@ -57,10 +57,10 @@ export function resolveCrisis(database:GameDatabase,worldId:string,crisisId:stri
   const opts=JSON.parse(c.stage_options_json); const current=opts[c.stage];
   const option=current.options.find((o:any)=>o.id===optionId);
   if(!option||option.locked) throw new Error(`Option ${optionId} is not available in crisis stage ${c.stage}`);
-  const actionId=option.action??option.id; const tags=(leadership[`commander_${String(actionId).toLowerCase()}`]??[]) as string[];
+  const actionId=option.action??option.id; const tags=(leadership[`commander_${String(actionId).toLowerCase()}`]??[]) as string[];const crowTrust=Number((database.db.prepare('SELECT trust_score FROM external_npcs WHERE world_id=? AND npc_id=\'red_crow\'').get(worldId) as any)?.trust_score??0);const costMultiplier=actionId==='NEGOTIATE'?(crowTrust>=25?0.6:crowTrust<=-25?1.5:1):1;const adjusted=(value:number)=>costMultiplier===1?value:Math.max(1,Math.round(value*costMultiplier));
   for(const [key,value] of Object.entries(option.cost??{})){
    if(key==='items'){for(const [item,qty] of Object.entries(value as Record<string,number>)){const r=database.db.prepare('UPDATE inventory_items SET quantity=quantity-? WHERE world_id=? AND item_id=? AND quantity>=?').run(qty,worldId,item,qty);if(!r.changes)throw new Error(`Insufficient item ${item}`);}}
-   else {const col=({water:'water',food:'food',power:'power',defense:'defense'} as Record<string,string>)[key]; if(col){const r=database.db.prepare(`UPDATE base_resources SET ${col}=${col}-? WHERE world_id=? AND ${col}>=?`).run(Number(value),worldId,Number(value));if(!r.changes)throw new Error(`Insufficient resource ${key}`);} else {const r=database.db.prepare('UPDATE inventory_items SET quantity=quantity-? WHERE world_id=? AND item_id=? AND quantity>=?').run(Number(value),worldId,key,Number(value));if(!r.changes)throw new Error(`Insufficient item ${key}`);}}
+   else {const col=({water:'water',food:'food',power:'power',defense:'defense'} as Record<string,string>)[key]; if(col){const r=database.db.prepare(`UPDATE base_resources SET ${col}=${col}-? WHERE world_id=? AND ${col}>=?`).run(adjusted(Number(value)),worldId,adjusted(Number(value)));if(!r.changes)throw new Error(`Insufficient resource ${key}`);} else {const r=database.db.prepare('UPDATE inventory_items SET quantity=quantity-? WHERE world_id=? AND item_id=? AND quantity>=?').run(adjusted(Number(value)),worldId,key,adjusted(Number(value)));if(!r.changes)throw new Error(`Insufficient item ${key}`);}}
   }
   database.db.prepare("UPDATE crises SET status='RESOLVED',resolved_at_utc_ms=?,outcome_json=? WHERE id=?").run(nowUtcMs,JSON.stringify({optionId,stage:c.stage}),crisisId);
   database.db.prepare('INSERT INTO threat_cooldowns(world_id,threat_system,cooldown_until_utc_ms) VALUES(?,?,?) ON CONFLICT(world_id,threat_system) DO UPDATE SET cooldown_until_utc_ms=excluded.cooldown_until_utc_ms').run(worldId,c.threat_system,nowUtcMs+config.rules.cooldown_hours*hours);
