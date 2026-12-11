@@ -12,7 +12,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/src/db/migrations ./src/db/migrations
 COPY config ./config
 RUN mkdir -p /app/data
 EXPOSE 3000
-CMD ["node", "dist/index.js"]
+CMD ["node", "--experimental-sqlite", "dist/index.js"]
