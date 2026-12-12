@@ -1,5 +1,5 @@
 const SHELL_CACHE = 't09-shell-v1';
-const SKETCH_CACHE = 't09-sketches-v1';
+const SKETCH_CACHE = 't09-sketches-v2';
 
 self.addEventListener('install', event => {
   event.waitUntil(self.skipWaiting());

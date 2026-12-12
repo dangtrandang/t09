@@ -52,6 +52,15 @@ const KNOWN_SKETCHES: Record<SketchCategory, ReadonlySet<string>> = {
   ]),
 };
 
+const SKETCH_ASSET_VERSIONS: Record<string, string> = {
+  'station/command_desk': '2',
+};
+
+function sketchUrl(category: SketchCategory, id: string): string {
+  const ver = SKETCH_ASSET_VERSIONS[`${category}/${id}`];
+  return `/assets/sketches/${category}/${id}.webp${ver ? `?v=${ver}` : ''}`;
+}
+
 export function getSketchCandidates(
   category: SketchCategory,
   id: string,
@@ -59,10 +68,10 @@ export function getSketchCandidates(
 ): string[] {
   const known = KNOWN_SKETCHES[category];
   if (known.has(id)) {
-    return [`/assets/sketches/${category}/${id}.webp`];
+    return [sketchUrl(category, id)];
   }
   if (fallbackId && fallbackId !== id && known.has(fallbackId)) {
-    return [`/assets/sketches/${category}/${fallbackId}.webp`];
+    return [sketchUrl(category, fallbackId)];
   }
   return [];
 }
