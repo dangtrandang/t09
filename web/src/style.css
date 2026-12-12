@@ -3293,3 +3293,71 @@ pre {
     gap: 10px;
   }
 }
+
+/* ===========================
+   M13.9: Phiếu kết quả Sóng ngắn & Chú thích nguồn thực
+   =========================== */
+.news-result-card {
+  border-left: 3px solid var(--green);
+}
+
+.news-delta-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.news-delta-label {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.news-delta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.news-delta-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid var(--rule-strong);
+  background: #FAF6EC;
+  color: var(--ink);
+}
+
+.news-delta-chip.is-cost {
+  border-color: rgba(154, 49, 43, 0.45);
+  background: rgba(154, 49, 43, 0.08);
+  color: var(--red);
+}
+
+.news-delta-chip.is-gain {
+  border-color: rgba(58, 102, 72, 0.48);
+  background: rgba(58, 102, 72, 0.09);
+  color: #1f4d2e;
+}
+
+.news-delta-chip.is-miss {
+  border-color: rgba(180, 101, 29, 0.45);
+  background: rgba(180, 101, 29, 0.08);
+  color: #7c4714;
+}
+
+.news-ref-note {
+  margin: 10px 0 8px;
+  padding-top: 8px;
+  border-top: 1px dotted var(--rule-strong);
+  font-size: 11.5px;
+  font-style: italic;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}

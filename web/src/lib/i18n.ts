@@ -146,9 +146,9 @@ export const WEATHER_SOURCE_LABELS: Record<string, string> = {
 };
 
 export const NEWS_SOURCE_LABELS: Record<string, string> = {
-  RSS_LLM: 'RSS + LLM',
-  RSS_TEMPLATE: 'RSS Sóng ngắn',
-  FALLBACK: 'Sóng dự phòng',
+  RSS_LLM: 'TÍN HIỆU THẾ GIỚI',
+  RSS_TEMPLATE: 'SÓNG LẠ · 7.09 MHz',
+  FALLBACK: 'SÓNG ĐÀI 09',
 };
 
 export function formatWeatherEffects(modifiers: any): { pros: string[]; cons: string[] } {

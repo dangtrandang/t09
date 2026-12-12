@@ -99,8 +99,8 @@ function App() {
     ++requestSeqRef.current;
     setBusyKey(key);
     try {
-      await apiRequest(url, { method: 'POST', body, token });
-      showFeedback('ok', successMsg);
+      const res: any = await apiRequest(url, { method: 'POST', body, token });
+      showFeedback('ok', typeof res?.banner_message === 'string' && res.banner_message.trim() ? res.banner_message : successMsg);
     } catch (err: any) {
       showFeedback('err', err.message);
     } finally {

@@ -172,7 +172,7 @@ Giao diện chính chia thành:
 - **Khu vực:** lưới khu vực, loot/rủi ro/điều kiện mở khóa và modal lập lệnh thám hiểm có bảng lợi/hại thời tiết, thời gian/thể lực/xạ dự kiến.
 - **Chế tạo:** kho vật tư & trang bị, biểu tượng thành phẩm và tiến độ món đang chế tạo.
 - **Thế giới & Sổ cái:** biểu đồ lãnh đạo, NPC, hồ sơ Blind Vault, kho 8 chương Story Tapes (giải mã tuần tự, không nhập văn bản thủ công) và lưu trữ tín hiệu RSS.
-- **Khay Việc Cần Ký:** điện tín, báo cáo chuyến đi, Crisis, lệnh CHỜ CHỈ THỊ (bao gồm lựa chọn Blind Vault riêng), báo cáo Autonomy và kỳ ngộ RSS.
+- **Khay Việc Cần Ký:** điện tín, báo cáo chuyến đi, **Phiếu kết quả xử lý Sóng ngắn** (hiển thị rõ biến động `+/-`, trúng/trượt xác suất 35% Tinh thạch và nút `Đã xem · Lưu sổ`), Crisis, lệnh CHỜ CHỈ THỊ (bao gồm lựa chọn Blind Vault riêng), báo cáo Autonomy và Tín hiệu Đài 09 (kèm dòng tham chiếu tin thực).
 - **Quản trị & Mô phỏng (`/admin`):** thời gian, Heartbeat, kịch bản thử, cấu hình feeds thời tiết/RSS/LLM và thống kê Blind Vault chỉ đếm trạng thái; không lộ payload `SEALED`.
 
 Giao diện có thanh điều hướng mobile và được kiểm tra responsive. Playlist nền có nút bài trước/kế tiếp, phát lặp theo danh sách và báo lỗi rõ khi không thể tải/phát âm thanh.
@@ -223,7 +223,7 @@ Các lệnh thường dùng:
 | `npm run simulate:balance` | Chạy mô phỏng audit cân bằng. |
 | `npm start` | Chạy server đã build. |
 
-Trước khi đẩy thay đổi, quy trình chuẩn chạy `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`). Test bao phủ migration, state/engine, timeline, API, xác thực, M11/M12 và M13 (weather modifiers, ingest mock RSS/Atom/Open-Meteo/LLM + fallback, cấu hình ingest SQLite/API key, System Prompt văn phong, chuẩn Google Gemini / OpenAI / OpenAI-Compatible + SSE/NDJSON proxy & fetch `/models`, News Signals Facts-first, 8 Story Tapes, Blind Vault an toàn), cùng PWA/Web Push; hiện có **81 tests trên 22 file**. Migrations hiện tại từ `001_init.sql` đến `012_m13_world_rss_lore.sql`; migration tiếp theo bắt đầu `013_`. Không sửa migration đã chạy trên production.
+Trước khi đẩy thay đổi, quy trình chuẩn chạy `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`). Test bao phủ migration, state/engine, timeline, API, xác thực, M11/M12 và M13–M13.9 (weather modifiers, ingest mock RSS/Atom/Open-Meteo/LLM + fallback, cấu hình ingest SQLite/API key, System Prompt văn phong, chuẩn Google Gemini / OpenAI / OpenAI-Compatible + SSE/NDJSON proxy & fetch `/models`, News Signals Facts-first + Phiếu kết quả `+/-` & ack, 8 Story Tapes, Blind Vault an toàn), cùng PWA/Web Push; hiện có **82 tests trên 22 file**. Migrations hiện tại từ `001_init.sql` đến `013_m13_9_world_encounter_reports.sql`; migration tiếp theo bắt đầu `014_`. Không sửa migration đã chạy trên production.
 
 ## Docker, Dockge và GHCR
 
@@ -242,7 +242,7 @@ Trong UI Dockge, thao tác Update cần kéo image mới; nếu workflow chưa t
 
 - **Gameplay/config:** `config/*.yaml`, được load/validate lúc server khởi động. Thay đổi config phải qua `npm run validate:config`.
 - **Database:** SQLite; mặc định local là `data/t09.sqlite`, container dùng `/app/data/realchill.db`.
-- **Migrations:** hiện tới `012_m13_world_rss_lore.sql` (M13 bổ sung cấu hình địa điểm thời tiết, Story Tapes và bảng tín hiệu RSS); migration tiếp theo bắt đầu `013_`. Các migration cũ là lịch sử schema; không sửa ngược migration đã triển khai.
+- **Migrations:** hiện tới `013_m13_9_world_encounter_reports.sql` (M13.9 bổ sung `acknowledged_at_utc_ms` cho Phiếu kết quả Sóng ngắn); migration tiếp theo bắt đầu `014_`. Các migration cũ là lịch sử schema; không sửa ngược migration đã triển khai.
 - **Logs:** `docker compose logs`; Event Ledger là lịch sử sự kiện trong DB, không thay thế backup.
 - **Backup:** dừng/đóng băng ghi nếu có thể rồi sao lưu file SQLite cùng các file `-wal`/`-shm` khi tồn tại, hoặc dùng SQLite backup API thích hợp. Không đặt database production trong container filesystem không có volume.
 

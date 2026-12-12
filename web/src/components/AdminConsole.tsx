@@ -252,6 +252,41 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
     }
   };
 
+  const refreshFeedsNow = async () => {
+    setBusy('weather-refresh');
+    setRefreshResult(null);
+    try {
+      const res = await apiRequest('/api/admin/weather/refresh', {
+        method: 'POST',
+        body: { includeNews: true },
+        token,
+      });
+      setRefreshResult(res);
+      await onRefresh();
+      const weatherLlmErr = res?.weather?.diagnostics?.llm_error;
+      const signalLlmErr = res?.signal?.diagnostics?.llm_error;
+      const llmFailed = Boolean(weatherLlmErr || signalLlmErr);
+      const llmExpectedButSkipped = Boolean(llmEnabled && res?.signal && res.signal.source !== 'RSS_LLM');
+      if (llmFailed) {
+        onFeedback(
+          'err',
+          `Cảnh báo: Đã bật LLM nhưng gọi model thất bại (đã chuyển về mẫu dự phòng). Lỗi: ${signalLlmErr || weatherLlmErr}`
+        );
+      } else if (llmExpectedButSkipped) {
+        onFeedback(
+          'err',
+          'Cảnh báo: Đã bật LLM nhưng tín hiệu vừa sinh không dùng LLM (kiểm tra lại cấu hình đã lưu & RSS nguồn).'
+        );
+      } else {
+        onFeedback('ok', 'Đã kéo thời tiết & tín hiệu mới thành công cho Trạm 09.');
+      }
+    } catch (err: any) {
+      onFeedback('err', err.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const testRss = async () => {
     setBusy('rss-test');
     setRssTestResult(null);
@@ -737,15 +772,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
             type="button"
             className="btn btn-primary"
             disabled={busy === 'weather-refresh'}
-            onClick={() =>
-              callAdmin(
-                'weather-refresh',
-                '/api/admin/weather/refresh',
-                { includeNews: true },
-                'Đã kéo thời tiết & tín hiệu RSS mới cho Trạm 09.',
-                res => setRefreshResult(res)
-              )
-            }
+            onClick={() => void refreshFeedsNow()}
           >
             {busy === 'weather-refresh' ? 'Đang kéo RSS...' : 'Kéo RSS & Sinh tín hiệu ngay'}
           </button>

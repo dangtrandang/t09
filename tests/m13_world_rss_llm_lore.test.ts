@@ -607,6 +607,61 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
     }
   });
 
+  it('M13.9: creates world encounter result slip with +/- deltas and probability hit/miss, then closes on ack', async () => {
+    const db = new GameDatabase(':memory:');
+    const app = buildServer({ db, clock: () => START, logger: false });
+    apps.push(app);
+    const worldId = 'station-09';
+
+    // Generate a template signal from a mocked RSS headline
+    const sig = await ingestNewsRssSignal(db, worldId, START + 1000, {
+      force: true,
+      fetchFn: async () =>
+        makeMockResponse(
+          '<rss><channel><item><title>Mưa lớn gây ngập sâu tại khu cảng</title><description>Lực lượng cứu hộ trực đêm.</description></item></channel></rss>'
+        ) as any,
+    });
+    expect(sig.headline_title).toBe('Mưa lớn gây ngập sâu tại khu cảng');
+    expect(sig.encounter_title).not.toContain('SÓNG RSS');
+
+    // Resolve the INVESTIGATE choice (35% crystal roll) via /api/actions/world-encounter/:id/resolve
+    const resolveRes = await app.inject({
+      method: 'POST',
+      url: `/api/actions/world-encounter/${sig.id}/resolve`,
+      payload: { choiceId: 'decode_coords' },
+    });
+    expect(resolveRes.statusCode).toBe(200);
+    const resolved = resolveRes.json();
+    expect(resolved.banner_message).toContain('Điện -4');
+    expect(resolved.banner_message).toContain('Mảnh bản đồ khu vực +1');
+    expect(resolved.outcome.crystalRoll).toBeTruthy();
+    expect(resolved.outcome.crystalRoll.chancePct).toBe(35);
+    const hasCrystalDelta = resolved.outcome.deltas.some(
+      (d: any) => d.text.includes('Trúng tỷ lệ 35%') || d.text.includes('trượt 35%')
+    );
+    expect(hasCrystalDelta).toBe(true);
+
+    // State exposes the unacknowledged result slip in priority_queue.world_news_reports
+    const stateWithReport = (await app.inject({ method: 'GET', url: '/api/state' })).json();
+    expect(stateWithReport.priority_queue.world_news_signals).toHaveLength(0);
+    expect(stateWithReport.priority_queue.world_news_reports).toHaveLength(1);
+    expect(stateWithReport.priority_queue.world_news_reports[0].id).toBe(sig.id);
+    expect(stateWithReport.priority_queue.world_news_reports[0].headline_title).toBe('Mưa lớn gây ngập sâu tại khu cảng');
+    expect(stateWithReport.station.telegraph_esp32).not.toContain('SÓNG RSS · MẪU');
+
+    // Acknowledge ("Đã xem · Lưu sổ") closes the slip
+    const ackRes = await app.inject({
+      method: 'POST',
+      url: `/api/actions/world-encounter/${sig.id}/ack`,
+      payload: {},
+    });
+    expect(ackRes.statusCode).toBe(200);
+    expect(ackRes.json().acknowledged).toBe(true);
+
+    const stateAfterAck = (await app.inject({ method: 'GET', url: '/api/state' })).json();
+    expect(stateAfterAck.priority_queue.world_news_reports).toHaveLength(0);
+  });
+
   it('M13.5: applies Blind Vault hp_delta, radiation_delta, gear_bonus_rarity, resumes WAITING_ORDER & keeps SEALED private', async () => {
     const db = new GameDatabase(':memory:');
     const app = buildServer({ db, clock: () => START, logger: false });

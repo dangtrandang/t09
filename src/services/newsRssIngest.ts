@@ -3,6 +3,7 @@ import type { GameDatabase } from '../db/connection.js';
 import { DeterministicRng } from '../engine/rng.js';
 import { EventLedger } from '../engine/ledger.js';
 import { reduceThreatPressure } from '../engine/crisis.js';
+import { loadAndValidateAllConfigs } from '../config/loader.js';
 import { callLlmJsonDetailed, type FetchLike, type LlmConfig } from './llmClient.js';
 import { llmConfigFromSettings, readIngestSettings } from './ingestSettings.js';
 
@@ -181,9 +182,9 @@ function buildTemplateSignal(headline: { title: string; description: string; lin
     themeDetail = 'Trên kênh thương lái tự do xuất hiện đoạn hội thoại đứt quãng nhắc tới một hầm chứa còn nguyên niêm phong ở vành đai ngoài.';
   }
   return {
-    radio_headline: `Sóng ngắn 7.09 MHz · ${themeTitle}`,
-    radio_body: `${themeDetail} (Tín hiệu thô được đồng bộ từ trạm thu ngoài; bật LLM trong /admin để chuyển thể sáng tạo hơn theo văn phong Trạm 09.)`,
-    encounter_title: `Kỳ ngộ sóng ngắn · ${themeTitle}`,
+    radio_headline: themeTitle,
+    radio_body: `${themeDetail} Tổ trực đài phát thanh đã lọc nhiễu và đánh dấu khu vực nguồn phát.`,
+    encounter_title: themeTitle,
     encounter_body: `${themeDetail} Tổ trực radio đã khoanh vùng được tọa độ sơ bộ. Chỉ huy muốn phản hồi tín hiệu này thế nào?`,
     choices: [
       { id: 'scan_salvage', label: 'Dò tọa độ gom linh kiện', flavor: 'Định hướng máy dò về nguồn phát để thu hồi phế liệu và mạch điện.', archetype: 'SALVAGE' as const },
@@ -288,16 +289,18 @@ export async function ingestNewsRssSignal(
         JSON.stringify(choices),
         nowUtcMs
       );
-    const sourceBadge = source === 'RSS_LLM' ? 'SÓNG RSS · LLM' : source === 'RSS_TEMPLATE' ? 'SÓNG RSS · MẪU' : 'SÓNG DỰ PHÒNG';
     new EventLedger(db).append({
       worldId,
       eventType: 'WORLD_NEWS_SIGNAL',
       actorType: 'SYSTEM',
       occurredAtUtcMs: nowUtcMs,
       seed: id,
-      summaryShort: payload.radio_headline.slice(0, 140),
+      summaryShort: payload.encounter_title.slice(0, 140),
       facts: { signalId: id, source, headline: pickedHeadline?.title ?? null },
-      outcome: { status: 'ACTIVE', telegraph_esp32: `${sourceBadge}\n${payload.radio_headline.slice(0, 68)}\nCó kỳ ngộ mới ở Khay Việc Cần Ký` },
+      outcome: {
+        status: 'ACTIVE',
+        telegraph_esp32: `TÍN HIỆU ĐÀI 09 · 7.09 MHz\n${payload.encounter_title.slice(0, 68)}\nTín hiệu mới chờ chỉ thị ở Khay Việc Cần Ký`,
+      },
       consequences: {},
     });
   });
@@ -325,14 +328,20 @@ export function resolveWorldNewsSignal(db: GameDatabase, worldId: string, signal
     if (!choice) throw new Error('Lựa chọn tín hiệu không hợp lệ.');
 
     const rule = ARCHETYPE_OUTCOMES[choice.archetype] ?? ARCHETYPE_OUTCOMES.IGNORE;
-    if (rule.powerCost && rule.powerCost > 0) {
-      const p = db.db.prepare('UPDATE base_resources SET power=power-? WHERE world_id=? AND power-?>=10').run(rule.powerCost, worldId, rule.powerCost);
+    const itemsCatalog = ((loadAndValidateAllConfigs() as any).items?.items ?? {}) as Record<string, { name?: string }>;
+    const itemLabel = (itemId: string) => itemsCatalog[itemId]?.name || itemId;
+
+    const spentItems: Record<string, number> = {};
+    const powerSpent = rule.powerCost && rule.powerCost > 0 ? rule.powerCost : 0;
+    if (powerSpent > 0) {
+      const p = db.db.prepare('UPDATE base_resources SET power=power-? WHERE world_id=? AND power-?>=10').run(powerSpent, worldId, powerSpent);
       if (!p.changes) throw new Error('Insufficient power');
     }
     if (rule.itemCost) {
       for (const [itemId, qty] of Object.entries(rule.itemCost)) {
         const r = db.db.prepare('UPDATE inventory_items SET quantity=quantity-? WHERE world_id=? AND item_id=? AND quantity>=?').run(qty, worldId, itemId, qty);
         if (!r.changes) throw new Error(`Insufficient item ${itemId}`);
+        spentItems[itemId] = qty;
       }
     }
 
@@ -343,9 +352,12 @@ export function resolveWorldNewsSignal(db: GameDatabase, worldId: string, signal
         gainedItems[itemId] = (gainedItems[itemId] ?? 0) + qty;
       }
     }
+    let crystalRoll: { chancePct: number; hit: boolean } | null = null;
     if (rule.crystalChance) {
       const seed = String((db.db.prepare('SELECT world_seed FROM worlds WHERE id=?').get(worldId) as any)?.world_seed ?? 'seed');
-      if (new DeterministicRng(seed).next('news-signal-crystal', signalId, 0) < rule.crystalChance) {
+      const hit = new DeterministicRng(seed).next('news-signal-crystal', signalId, 0) < rule.crystalChance;
+      crystalRoll = { chancePct: Math.round(rule.crystalChance * 100), hit };
+      if (hit) {
         db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,'mutant_crystal',1) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=quantity+1").run(worldId);
         gainedItems.mutant_crystal = (gainedItems.mutant_crystal ?? 0) + 1;
       }
@@ -363,16 +375,44 @@ export function resolveWorldNewsSignal(db: GameDatabase, worldId: string, signal
       }
     }
 
+    const deltas: Array<{ kind: 'cost' | 'gain' | 'miss' | 'info'; text: string }> = [];
+    if (powerSpent > 0) deltas.push({ kind: 'cost', text: `Điện -${powerSpent}` });
+    for (const [itemId, qty] of Object.entries(spentItems)) {
+      deltas.push({ kind: 'cost', text: `${itemLabel(itemId)} -${qty}` });
+    }
+    for (const [itemId, qty] of Object.entries(gainedItems)) {
+      if (itemId === 'mutant_crystal' && crystalRoll?.hit) {
+        deltas.push({ kind: 'gain', text: `${itemLabel(itemId)} +${qty} (Trúng tỷ lệ ${crystalRoll.chancePct}%)` });
+      } else {
+        deltas.push({ kind: 'gain', text: `${itemLabel(itemId)} +${qty}` });
+      }
+    }
+    if (crystalRoll && !crystalRoll.hit) {
+      deltas.push({ kind: 'miss', text: `Không tìm thấy Tinh thạch dị biến (trượt ${crystalRoll.chancePct}%)` });
+    }
+    if (defenseDelta > 0) deltas.push({ kind: 'gain', text: `Phòng thủ +${defenseDelta}` });
+    if (rule.threatReduction) deltas.push({ kind: 'gain', text: `Đe dọa -${rule.threatReduction}` });
+    if (deltas.length === 0) deltas.push({ kind: 'info', text: 'Không tiêu hao · Đã ghi nhận vào sổ cái' });
+
+    const bannerParts = deltas.map(d => d.text);
+    const summaryText = `${choice.label} · ${bannerParts.join(' · ')}`;
+
     const outcome = {
       choiceId,
+      choiceLabel: choice.label,
+      choiceFlavor: choice.flavor,
       archetype: choice.archetype,
+      spent: { power: powerSpent, items: spentItems },
       gainedItems,
       defenseDelta,
       threatReduction: rule.threatReduction ?? 0,
-      telegraph_esp32: `SÓNG NGẮN · ĐÃ XỬ LÝ\n${choice.label.slice(0, 52)}\n${rule.effectNote.slice(0, 68)}`,
+      crystalRoll,
+      deltas,
+      summaryText,
+      telegraph_esp32: `TÍN HIỆU ĐÀI 09 · ĐÃ XỬ LÝ\n${choice.label.slice(0, 52)}\n${bannerParts.join(' · ').slice(0, 84)}`,
     };
     db.db
-      .prepare("UPDATE world_news_signals SET status='RESOLVED',resolved_choice_id=?,outcome_json=?,resolved_at_utc_ms=? WHERE id=?")
+      .prepare("UPDATE world_news_signals SET status='RESOLVED',resolved_choice_id=?,outcome_json=?,resolved_at_utc_ms=?,acknowledged_at_utc_ms=NULL WHERE id=?")
       .run(choiceId, JSON.stringify(outcome), nowUtcMs, signalId);
     const seed = String((db.db.prepare('SELECT world_seed FROM worlds WHERE id=?').get(worldId) as any)?.world_seed ?? 'seed');
     new EventLedger(db).append({
@@ -381,12 +421,22 @@ export function resolveWorldNewsSignal(db: GameDatabase, worldId: string, signal
       actorType: 'COMMANDER',
       occurredAtUtcMs: nowUtcMs,
       seed,
-      summaryShort: `Resolved news signal: ${choice.label}`.slice(0, 140),
+      summaryShort: summaryText.slice(0, 140),
       facts: { signalId, choiceId, archetype: choice.archetype },
       outcome,
       consequences: {},
       leadershipTags: [choice.archetype === 'FORTIFY' ? 'CAUTIOUS' : 'PRAGMATIC'],
     });
-    return { signalId, status: 'RESOLVED', outcome };
+    return { signalId, status: 'RESOLVED', outcome, banner_message: summaryText };
+  });
+}
+
+export function acknowledgeWorldNewsSignal(db: GameDatabase, worldId: string, signalId: string, nowUtcMs: number) {
+  return db.transaction(() => {
+    const res = db.db
+      .prepare("UPDATE world_news_signals SET acknowledged_at_utc_ms=? WHERE id=? AND world_id=? AND status='RESOLVED'")
+      .run(nowUtcMs, signalId, worldId);
+    if (!res.changes) throw new Error('Không tìm thấy phiếu kết quả tín hiệu.');
+    return { signalId, acknowledged: true };
   });
 }

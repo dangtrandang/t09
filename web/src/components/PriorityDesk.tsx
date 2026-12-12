@@ -72,10 +72,15 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
   const pendingDebriefs: any[] = pending.pending_debriefs ?? [];
   const npcOffers: any[] = pending.external_npc_offers ?? [];
   const worldNewsSignals: any[] = pending.world_news_signals ?? [];
+  const worldNewsReports: any[] = (pending.world_news_reports ?? []).filter((r: any) => !r.acknowledged);
   const returnReports: any[] = (pending.return_reports ?? []).filter((r:any) => !r.acknowledged);
   const telegraph: string | null = data.station.telegraph_esp32 ?? null;
   const itemCat = data.catalogs?.items ?? {};
   const itemLabel = (id: string) => itemCat[id]?.name || ITEM_FALLBACK_LABELS[id] || id;
+  const hasRealHeadline = (title: unknown) => {
+    const t = String(title ?? '').trim();
+    return Boolean(t && t !== 'Bản tin dự phòng Trạm 09');
+  };
 
   const formatVaultChoiceHint = (outcome: any) => {
     if (!outcome || typeof outcome !== 'object') return '';
@@ -91,13 +96,27 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
   };
 
   const hasUrgent =
-    crises.length > 0 || waitingOrders.length > 0 || pendingDebriefs.length > 0 || npcOffers.length > 0 || returnReports.length > 0 || worldNewsSignals.length > 0;
+    crises.length > 0 ||
+    waitingOrders.length > 0 ||
+    pendingDebriefs.length > 0 ||
+    npcOffers.length > 0 ||
+    returnReports.length > 0 ||
+    worldNewsSignals.length > 0 ||
+    worldNewsReports.length > 0;
 
   return (
     <aside className="priority-desk" aria-label="Khay việc cần ký">
       <div className="section-heading">
         <h2>Khay Việc Cần Ký</h2>
-        <span className="count-badge">{crises.length + waitingOrders.length + pendingDebriefs.length + npcOffers.length + returnReports.length + worldNewsSignals.length}</span>
+        <span className="count-badge">
+          {crises.length +
+            waitingOrders.length +
+            pendingDebriefs.length +
+            npcOffers.length +
+            returnReports.length +
+            worldNewsSignals.length +
+            worldNewsReports.length}
+        </span>
       </div>
 
       {/* 1. Phiếu Điện Tín mới nhất */}
@@ -117,16 +136,82 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
         </div>
       )}
 
+      {worldNewsReports.length > 0 && (
+        <section className="priority-group world-news-reports">
+          <div className="group-title">Phiếu kết quả xử lý Sóng ngắn ({worldNewsReports.length})</div>
+          {worldNewsReports.map((r: any) => {
+            const out = r.outcome ?? {};
+            const deltas: Array<{ kind: string; text: string }> = Array.isArray(out.deltas) ? out.deltas : [];
+            const costDeltas = deltas.filter(d => d.kind === 'cost');
+            const gainDeltas = deltas.filter(d => d.kind !== 'cost');
+            const reqKey = `ack-news-${r.id}`;
+            return (
+              <article className="desk-slip news-result-card" key={r.id}>
+                <div className="card-head">
+                  <h3>Phiếu kết quả · {r.encounter_title || r.radio_headline}</h3>
+                  <span className="stamp stamp-ok">ĐÃ XỬ LÝ</span>
+                </div>
+                <p className="meta-line">
+                  Phương án: <strong>{out.choiceLabel || out.choiceId || 'Đã xử lý'}</strong>
+                </p>
+                {out.choiceFlavor && <p className="card-desc">{out.choiceFlavor}</p>}
+
+                {costDeltas.length > 0 && (
+                  <div className="news-delta-group">
+                    <span className="news-delta-label">Tiêu hao</span>
+                    <div className="news-delta-chips">
+                      {costDeltas.map((d, idx) => (
+                        <span key={idx} className="news-delta-chip is-cost">{d.text}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {gainDeltas.length > 0 && (
+                  <div className="news-delta-group">
+                    <span className="news-delta-label">Kết quả &amp; Thu được</span>
+                    <div className="news-delta-chips">
+                      {gainDeltas.map((d, idx) => (
+                        <span key={idx} className={`news-delta-chip is-${d.kind || 'gain'}`}>{d.text}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {hasRealHeadline(r.headline_title) && (
+                  <p className="news-ref-note">Sóng thực tham chiếu: &ldquo;{r.headline_title}&rdquo;</p>
+                )}
+
+                <button
+                  className="btn"
+                  type="button"
+                  disabled={busyKey === reqKey}
+                  onClick={() =>
+                    onAction(
+                      reqKey,
+                      `/api/actions/world-encounter/${r.id}/ack`,
+                      {},
+                      'Đã lưu phiếu kết quả sóng ngắn vào sổ.'
+                    )
+                  }
+                >
+                  Đã xem · Lưu sổ
+                </button>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
       {worldNewsSignals.length > 0 && (
         <section className="priority-group">
-          <div className="group-title">Sóng ngắn thế giới · Kỳ ngộ ({worldNewsSignals.length})</div>
+          <div className="group-title">Tín hiệu Đài 09 · Kỳ ngộ ({worldNewsSignals.length})</div>
           {worldNewsSignals.map((sig: any) => (
             <article className="desk-slip news-signal-card" key={sig.id}>
               <div className="card-head">
                 <h3>{sig.encounter_title || sig.radio_headline}</h3>
-                <span className="stamp stamp-steel">{NEWS_SOURCE_LABELS[sig.source] || sig.source}</span>
+                <span className="stamp stamp-steel">{NEWS_SOURCE_LABELS[sig.source] || 'SÓNG LẠ'}</span>
               </div>
-              <p className="news-radio-line"><strong>{sig.radio_headline}</strong></p>
               <p className="card-desc">{sig.encounter_body}</p>
               <div className="action-stack">
                 {(sig.choices ?? []).map((c: any) => {
@@ -140,9 +225,9 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                       onClick={() =>
                         onAction(
                           reqKey,
-                          `/api/actions/world/news-signal/${sig.id}/resolve`,
+                          `/api/actions/world-encounter/${sig.id}/resolve`,
                           { choiceId: c.id },
-                          `Đã phản hồi tín hiệu sóng ngắn: ${c.label}.`
+                          `Đã phản hồi tín hiệu: ${c.label}.`
                         )
                       }
                     >
@@ -153,6 +238,9 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                   );
                 })}
               </div>
+              {hasRealHeadline(sig.headline_title) && (
+                <p className="news-ref-note">Sóng thực tham chiếu: &ldquo;{sig.headline_title}&rdquo;</p>
+              )}
             </article>
           ))}
         </section>

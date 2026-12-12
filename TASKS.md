@@ -13,8 +13,8 @@
   - `M7–M8`: Hiển thị chi phí nâng cấp & điều kiện mở khu vực, bể ứng viên tuyển mộ xoay vòng 12h (`recruit_pool_candidates`), hàng đợi thi công nâng cấp & chế tạo theo thời gian thực (`station_jobs`).
   - `M9`: Xác thực Chỉ huy (HttpOnly cookie), giải ngũ Scavenger, chân dung 1:1, icon chế tạo, unlock audio trên mobile.
   - `M10–M10.1`: Android installable PWA, VAPID Web Push + Background timeline ticker, Tiếp tế Trạm 09 từ kho (kèm thanh gợi ý 1-click) & sửa độ bền trang bị bằng `repair_kit`.
-- **Database Migration cuối cùng hiện có:** `src/db/migrations/012_m13_world_rss_lore.sql`
-  - **Bắt buộc:** Mọi migration mới từ `M14` trở đi bắt đầu `013_` trở đi. Không sửa các migration `001_`–`012_` đã áp dụng.
+- **Database Migration cuối cùng hiện có:** `src/db/migrations/013_m13_9_world_encounter_reports.sql`
+  - **Bắt buộc:** Mọi migration mới từ `M14` trở đi bắt đầu `014_` trở đi. Không sửa các migration `001_`–`013_` đã áp dụng.
 - **Trạng thái Ảnh minh họa (`web/public/assets/sketches/`):**
   - Hiện có **`28/30` slot ảnh `.webp`** (tổng **`1.24 MB`**, giảm `92.7%` từ `16.99 MB`, `0` lỗi 404 cascade).
   - Còn thiếu **`2` ảnh chân dung nghề tuyển mới**: `scavengers/mechanic.webp` và `scavengers/night_guard.webp` (thuộc `ASSETS-FINAL`).
@@ -26,12 +26,12 @@
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
 - **Ngày cập nhật:** 2026-12-12
-- **Trạng thái hiện tại:** **M13 đã hoàn tất (`6/6`)** — automated gates PASS; CDP 1440px/375px xác nhận weather TopCommandBar/Modal, Story Tape, RSS/LLM `/admin`, Blind Vault `WAITING_ORDER` với đúng 3 lựa chọn và resolve thành công; `overflowX: false`, 0 lỗi 404/runtime. Cấu hình ingest được lưu trong SQLite qua `/admin`, không cần sửa `.env`/restart khi đổi.
+- **Trạng thái hiện tại:** **M13 + M13.9 đã hoàn tất** — gồm RSS/Atom + Open-Meteo + 3 chuẩn LLM (Google Gemini / OpenAI / OpenAI-Compatible + Fetch Models + System Prompt văn phong lưu SQLite), Phiếu kết quả Sóng ngắn `+/-` kèm trúng/trượt xác suất & nút `Đã xem · Lưu sổ` (migration `013`), bố cục Đội ngũ 2 tầng thoáng rộng, Story Tapes & Blind Vault.
 - **Trạng thái `ASSETS-FINAL`:** Đã thử gọi `image-generator` cho 2 chân dung `mechanic` và `night_guard` nhưng gặp lỗi quota **`429 RESOURCE_EXHAUSTED`** (reset sau ~2h24m). Đã dừng ngay không retry; giữ nguyên `[ ] ASSETS-FINAL` để chạy lại khi quota hồi.
 - **Mốc / Task ID đang mở:** Không còn task M13. Mốc tiếp theo là `M14.1`; giữ `ASSETS-FINAL` pending do quota.
-- **Files vừa hoàn tất ở M13:** `012_m13_world_rss_lore.sql`, `src/services/ingestSettings.ts`, `src/services/llmTest.ts`, endpoints `/api/admin/ingest-settings` và `/api/admin/llm/test`, `AdminConsole.tsx`, các service RSS/weather/LLM, Story Tapes, Blind Vault, `tools/m13_cdp_check.mjs`.
-- **Test / Build gần nhất:** `validate:config` PASS (15 YAML) · `typecheck` PASS · `npm test` PASS (22/22 files, **81/81 tests**) · `npm run build` PASS · `npm run simulate:balance` PASS · Headless Chrome CDP PASS ở `1440px` và `375px` (auto-auth `/admin`, 1 ô chọn Model, System Prompt văn phong Trạm 09, 3 provider LLM, `Tải danh sách Model`, `Test nguồn RSS`, 3 lựa chọn Blind Vault và resolve qua UI, 0 lỗi 404/runtime, không tràn ngang).
-- **Ghi chú bàn giao cho phiên kế tiếp:** Mọi migration mới từ `M14` bắt đầu `013_` trở đi. Dọn sạch DB QA sau kiểm chứng; không dùng dữ liệu QA trong production. Trước M14 nên chốt 3 quyết định Nhóm B trong `01-world-design.md`: định mức tiêu hao tài nguyên cư dân, khung 3–4 dân khởi đầu, ngưỡng đình công/lật đổ.
+- **Files vừa hoàn tất ở M13.9:** `src/db/migrations/013_m13_9_world_encounter_reports.sql`, `src/services/newsRssIngest.ts`, `src/api/app.ts`, `web/src/main.tsx`, `web/src/lib/i18n.ts`, `web/src/components/PriorityDesk.tsx`, `web/src/components/AdminConsole.tsx`, `web/src/style.css`, `tests/m13_world_rss_llm_lore.test.ts`, `tests/migration.test.ts`.
+- **Test / Build gần nhất:** `validate:config` PASS (15 YAML) · `typecheck` PASS · `npm test` PASS (22/22 files, **82/82 tests**) · `npm run build` PASS · Headless Chrome CDP PASS ở `1440px` và `375px` (xác nhận banner `+/-`, Phiếu kết quả Sóng ngắn với cả trúng/trượt 35% Tinh thạch, nút `Đã xem · Lưu sổ`, không còn chữ kỹ thuật `SÓNG RSS · MẪU`, không lặp tiêu đề, 0 lỗi 404/runtime, `overflowX: false`).
+- **Ghi chú bàn giao cho phiên kế tiếp:** Mọi migration mới từ `M14` bắt đầu `014_` trở đi. Trước M14 nên chốt 3 quyết định Nhóm B trong `01-world-design.md`: định mức tiêu hao tài nguyên cư dân, khung 3–4 dân khởi đầu, ngưỡng đình công/lật đổ.
 
 ---
 
