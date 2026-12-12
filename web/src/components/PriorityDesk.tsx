@@ -12,6 +12,8 @@ import {
   TRAIT_AUTONOMY_HINT,
   TRAIT_LABELS,
   WAITING_TYPE_LABELS,
+  formatSupplyDelta,
+  localizeSignalChoice,
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
 import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
@@ -59,7 +61,14 @@ function formatDebriefOutcome(v: any, itemCat: Record<string, any>): string {
 export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
   const pending = data.priority_queue;
   const timeScale = Number(data.world?.time_scale || 1);
-  const deadlines = [...(pending.crises ?? []).map((x:any)=>Number(x.soft_deadline_utc_ms)),...(pending.waiting_orders ?? []).map((x:any)=>Number(x.waiting_deadline_utc_ms)),...(pending.external_npc_offers ?? []).map((x:any)=>Number(x.expires_at_utc_ms))];
+  const deadlines = [
+    ...(pending.crises ?? []).map((x: any) => Number(x.soft_deadline_utc_ms)),
+    ...(pending.waiting_orders ?? []).map((x: any) => Number(x.waiting_deadline_utc_ms)),
+    ...(pending.external_npc_offers ?? []).map((x: any) => Number(x.expires_at_utc_ms)),
+    ...(pending.world_news_signals ?? [])
+      .filter((x: any) => x.resolves_at_utc_ms != null)
+      .map((x: any) => Number(x.resolves_at_utc_ms)),
+  ];
   const nowMs = useLiveSimNow(Number(data.world?.sim_now_utc_ms ?? data.world?.simulatedClockUtcMs ?? Date.now()), timeScale, Number(data.world?.syncedAtMs ?? Date.now()), deadlines);
   const realRemainingLabel = (target:number) => { const text=formatRealRemaining(target-nowMs,timeScale); return text ? ` · ${text.replace(' thực','')} thực tế ở ${timeScale}x` : ''; };
   const threats = data.catalogs?.threats ?? {};
@@ -141,7 +150,16 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
           <div className="group-title">Phiếu kết quả xử lý Sóng ngắn ({worldNewsReports.length})</div>
           {worldNewsReports.map((r: any) => {
             const out = r.outcome ?? {};
-            const deltas: Array<{ kind: string; text: string }> = Array.isArray(out.deltas) ? out.deltas : [];
+            const choiceTitle = localizeSignalChoice(
+              out.choiceId || r.resolved_choice_id,
+              out.choiceLabel,
+              r.choices,
+              out.archetype
+            );
+            const deltas: Array<{ kind: string; text: string }> =
+              Array.isArray(out.deltas) && out.deltas.length > 0
+                ? out.deltas
+                : [{ kind: 'info', text: 'Đã xử lý và ghi nhận vào sổ kiểm kê' }];
             const costDeltas = deltas.filter(d => d.kind === 'cost');
             const gainDeltas = deltas.filter(d => d.kind !== 'cost');
             const reqKey = `ack-news-${r.id}`;
@@ -152,7 +170,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                   <span className="stamp stamp-ok">ĐÃ XỬ LÝ</span>
                 </div>
                 <p className="meta-line">
-                  Phương án: <strong>{out.choiceLabel || out.choiceId || 'Đã xử lý'}</strong>
+                  Phương án: <strong>{choiceTitle}</strong>
                 </p>
                 {out.choiceFlavor && <p className="card-desc">{out.choiceFlavor}</p>}
 
@@ -176,10 +194,6 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                       ))}
                     </div>
                   </div>
-                )}
-
-                {hasRealHeadline(r.headline_title) && (
-                  <p className="news-ref-note">Sóng thực tham chiếu: &ldquo;{r.headline_title}&rdquo;</p>
                 )}
 
                 <button
@@ -206,43 +220,94 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
       {worldNewsSignals.length > 0 && (
         <section className="priority-group">
           <div className="group-title">Tín hiệu Đài 09 · Kỳ ngộ ({worldNewsSignals.length})</div>
-          {worldNewsSignals.map((sig: any) => (
-            <article className="desk-slip news-signal-card" key={sig.id}>
-              <div className="card-head">
-                <h3>{sig.encounter_title || sig.radio_headline}</h3>
-                <span className="stamp stamp-steel">{NEWS_SOURCE_LABELS[sig.source] || 'SÓNG LẠ'}</span>
-              </div>
-              <p className="card-desc">{sig.encounter_body}</p>
-              <div className="action-stack">
-                {(sig.choices ?? []).map((c: any) => {
-                  const reqKey = `news-${sig.id}-${c.id}`;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      className="btn btn-action"
-                      disabled={busyKey === reqKey}
-                      onClick={() =>
-                        onAction(
-                          reqKey,
-                          `/api/actions/world-encounter/${sig.id}/resolve`,
-                          { choiceId: c.id },
-                          `Đã phản hồi tín hiệu: ${c.label}.`
-                        )
-                      }
-                    >
-                      <strong>{busyKey === reqKey ? 'Đang gửi lệnh...' : c.label}</strong>
-                      <small>{c.flavor}</small>
-                      <small className="tactic-reward">{c.effect_note}</small>
-                    </button>
-                  );
-                })}
-              </div>
-              {hasRealHeadline(sig.headline_title) && (
-                <p className="news-ref-note">Sóng thực tham chiếu: &ldquo;{sig.headline_title}&rdquo;</p>
-              )}
-            </article>
-          ))}
+          {worldNewsSignals.map((sig: any) => {
+            const isInProgress = sig.execution_status === 'IN_PROGRESS' || sig.resolves_at_utc_ms != null;
+            if (isInProgress) {
+              const started = Number(sig.started_at_utc_ms || nowMs);
+              const resolves = Number(sig.resolves_at_utc_ms || nowMs);
+              const totalMs = Math.max(1000, Number(sig.duration_sim_ms || resolves - started));
+              const pct = Math.min(100, Math.max(0, ((nowMs - started) / totalMs) * 100));
+              const countdown = formatCountdown(resolves, nowMs);
+              const realHint = formatRealRemaining(resolves - nowMs, timeScale);
+              const spentList: any[] = Array.isArray(sig.pending_spent) ? sig.pending_spent : [];
+              return (
+                <article className="desk-slip news-signal-card news-executing-card" key={sig.id}>
+                  <div className="card-head">
+                    <h3>{sig.encounter_title || sig.radio_headline}</h3>
+                    <span className="stamp stamp-warn">{sig.executing_label || 'ĐANG DÒ TỌA ĐỘ / THU HỒI'}</span>
+                  </div>
+                  <p className="meta-line">
+                    Phương án đang triển khai:{' '}
+                    <strong>{sig.active_choice_label || localizeSignalChoice(sig.active_choice_id, null, sig.choices)}</strong>
+                  </p>
+                  <div className="news-timer-box">
+                    <div className="news-timer-row">
+                      <span>Hoàn tất sau</span>
+                      <strong className="news-timer-clock">
+                        {countdown}
+                        {realHint ? <small className="news-timer-real"> ({realHint.replace(' thực', '')} thực tế ở {timeScale}x)</small> : null}
+                      </strong>
+                    </div>
+                    <progress max="100" value={pct} />
+                  </div>
+                  {spentList.length > 0 && (
+                    <div className="news-delta-group">
+                      <span className="news-delta-label">Đã trừ chi phí đầu vào</span>
+                      <div className="news-delta-chips">
+                        {spentList.map((d, idx) => (
+                          <span key={idx} className="news-delta-chip is-cost">{formatSupplyDelta(d)}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <p className="meta-line muted">Vật tư sẽ tự động cộng vào kho &amp; lập phiếu kết quả khi đồng hồ về 00:00.</p>
+                </article>
+              );
+            }
+
+            return (
+              <article className="desk-slip news-signal-card" key={sig.id}>
+                <div className="card-head">
+                  <h3>{sig.encounter_title || sig.radio_headline}</h3>
+                  <span className="stamp stamp-steel">{NEWS_SOURCE_LABELS[sig.source] || 'SÓNG ĐÀI 09'}</span>
+                </div>
+                <p className="card-desc">{sig.encounter_body}</p>
+                <div className="action-stack">
+                  {(sig.choices ?? []).map((c: any) => {
+                    const reqKey = `news-${sig.id}-${c.id}`;
+                    const mins = Number(c.duration_minutes ?? 0);
+                    const durationTag = mins > 0 ? `${mins} phút` : 'Tức thì';
+                    const choiceTitle = localizeSignalChoice(c.id, c.label, sig.choices, c.archetype);
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className="btn btn-action"
+                        disabled={busyKey === reqKey}
+                        onClick={() =>
+                          onAction(
+                            reqKey,
+                            `/api/actions/world-encounter/${sig.id}/resolve`,
+                            { choiceId: c.id },
+                            `Đã chọn phương án: ${choiceTitle}.`
+                          )
+                        }
+                      >
+                        <span className="tactic-title-row">
+                          <strong>{busyKey === reqKey ? 'Đang gửi lệnh...' : choiceTitle}</strong>
+                          <span className={`signal-duration-pill ${mins > 0 ? 'is-timed' : 'is-instant'}`}>
+                            {durationTag}
+                          </span>
+                        </span>
+                        <small>{c.flavor}</small>
+                        <small className="tactic-reward">{c.effect_note}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              </article>
+            );
+          })}
         </section>
       )}
 

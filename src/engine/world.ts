@@ -7,6 +7,15 @@ import { DeterministicRng } from './rng.js';
 import { applyHeartbeat } from './heartbeat.js';
 import { addThreatPressure, reduceThreatPressure } from './crisis.js';
 import { rollInstancedGear } from './expedition.js';
+import {
+  getInventoryQty,
+  getResourceSnapshot,
+  makeGearDelta,
+  makeItemDelta,
+  makeResourceDelta,
+  recordSupplyLedger,
+  type SupplyEntryDelta,
+} from './supplyLedger.js';
 
 const npcConfig = YAML.parse(fs.readFileSync(path.resolve(process.cwd(), 'config/external_npcs_p2.yaml'), 'utf8')).npcs as any;
 const weatherConfig = YAML.parse(fs.readFileSync(path.resolve(process.cwd(), 'config/weather_p2.yaml'), 'utf8')) as any;
@@ -122,15 +131,30 @@ export function tradeWithNpc(db: GameDatabase, worldId: string, npcId: string, o
     if (!timed) throw new Error('NPC offer expired');
     const offer = npc.offers.find((o: any) => o.id === offerId);
     if (!offer) throw new Error('Unknown NPC offer');
+    const spent: SupplyEntryDelta[] = [];
     for (const [item, qty] of Object.entries(offer.give) as [string, number][]) {
+      const before = getInventoryQty(db, worldId, item);
       const r = db.db.prepare('UPDATE inventory_items SET quantity=quantity-? WHERE world_id=? AND item_id=? AND quantity>=?').run(qty, worldId, item, qty);
       if (!r.changes) throw new Error(`Insufficient ${item}`);
+      spent.push(makeItemDelta(item, -qty, before, before - qty));
     }
+    const gained: SupplyEntryDelta[] = [];
     for (const [item, qty] of Object.entries(offer.receive) as [string, number][]) {
+      const before = getInventoryQty(db, worldId, item);
       db.db
         .prepare('INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,?,?) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=quantity+excluded.quantity')
         .run(worldId, item, qty);
+      gained.push(makeItemDelta(item, qty, before, before + qty));
     }
+    recordSupplyLedger(db, {
+      worldId,
+      simTimestamp: nowUtcMs,
+      sourceType: 'NPC_TRADE',
+      sourceId: `${npcId}:${offerId}`,
+      sourceTitle: `Giao dịch · ${npc.name || npcId}`,
+      spent,
+      gained,
+    });
     const trust = Math.min(100, Math.max(-100, state.trust_score + offer.trust_gain));
     db.db
       .prepare('UPDATE external_npcs SET trust_score=?,attitude=?,memory_summary_json=?,last_traded_day_key=?,updated_at_utc_ms=? WHERE world_id=? AND npc_id=?')
@@ -210,12 +234,15 @@ export function claimBlindVault(db: GameDatabase, worldId: string, entryId: stri
 
     const outcome = choice.outcome ?? {};
     const items = (outcome.items ?? {}) as Record<string, number>;
+    const vaultGained: SupplyEntryDelta[] = [];
     for (const [item, qty] of Object.entries(items)) {
       if (!itemIds.has(item)) throw new Error(`Invalid vault item ${item}`);
       if (qty > 0) {
+        const before = getInventoryQty(db, worldId, item);
         db.db
           .prepare('INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,?,?) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=quantity+excluded.quantity')
           .run(worldId, item, qty);
+        vaultGained.push(makeItemDelta(item, qty, before, before + qty));
       }
     }
 
@@ -275,9 +302,18 @@ export function claimBlindVault(db: GameDatabase, worldId: string, entryId: stri
       db.db
         .prepare('INSERT OR IGNORE INTO gear_items(id,world_id,slot,name,rarity,durability,max_durability,affixes_json) VALUES(?,?,?,?,?,?,?,?)')
         .run(gainedGear.id, worldId, gainedGear.slot, gainedGear.name, gainedGear.rarity, gainedGear.durability, gainedGear.max_durability, JSON.stringify(gainedGear.affixes ?? {}));
+      vaultGained.push(makeGearDelta(gainedGear));
     }
 
     db.db.prepare("UPDATE blind_vault_entries SET status='CLAIMED',resolved_at_utc_ms=? WHERE id=?").run(nowUtcMs, entryId);
+    recordSupplyLedger(db, {
+      worldId,
+      simTimestamp: nowUtcMs,
+      sourceType: 'VAULT',
+      sourceId: entryId,
+      sourceTitle: `Kho bí mật · ${choice.label}`,
+      gained: vaultGained,
+    });
     log(
       db,
       worldId,
@@ -308,11 +344,24 @@ export function decodeStoryTape(db: GameDatabase, worldId: string, nowUtcMs: num
     if (!nextTape) throw new Error('All Story Tapes decoded');
 
     const powerCost = catalog.decode_cost.power;
+    const tapeSpent: SupplyEntryDelta[] = [];
     if (powerCost > 0) {
+      const beforePower = getResourceSnapshot(db, worldId).power;
       const p = db.db.prepare('UPDATE base_resources SET power=power-? WHERE world_id=? AND power>=?').run(powerCost, worldId, powerCost);
       if (!p.changes) throw new Error('Insufficient power');
+      tapeSpent.push(makeResourceDelta('power', -powerCost, beforePower, beforePower - powerCost));
     }
+    const beforeTape = getInventoryQty(db, worldId, 'story_tape');
     db.db.prepare('UPDATE inventory_items SET quantity=quantity-1 WHERE world_id=? AND item_id=? AND quantity>=1').run(worldId, 'story_tape');
+    tapeSpent.push(makeItemDelta('story_tape', -1, beforeTape, beforeTape - 1));
+    recordSupplyLedger(db, {
+      worldId,
+      simTimestamp: nowUtcMs,
+      sourceType: 'VAULT',
+      sourceId: nextTape.id,
+      sourceTitle: `Giải mã băng · Chương ${nextTape.chapter}: ${nextTape.title}`,
+      spent: tapeSpent,
+    });
 
     db.db
       .prepare('INSERT INTO decoded_tapes(world_id,tape_id,decoded_at_utc_ms,lore_text,title,chapter,zone_hint) VALUES(?,?,?,?,?,?,?)')

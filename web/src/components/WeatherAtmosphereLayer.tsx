@@ -68,28 +68,44 @@ interface WeatherAtmosphereLayerProps {
   dayPeriod?: string;
 }
 
-const RAIN_STREAKS = Array.from({ length: 18 }, (_, i) => ({
-  left: `${(i * 5.7 + 2) % 98}%`,
-  delay: `${((i * 0.37) % 2.1).toFixed(2)}s`,
-  duration: `${(1.15 + (i % 4) * 0.18).toFixed(2)}s`,
-  height: `${18 + (i % 3) * 8}px`,
+const RAIN_STREAKS = Array.from({ length: 26 }, (_, i) => ({
+  left: `${(i * 3.9 + 1.5) % 98}%`,
+  delay: `${((i * 0.29) % 1.9).toFixed(2)}s`,
+  duration: `${(1.05 + (i % 4) * 0.16).toFixed(2)}s`,
+  height: `${18 + (i % 3) * 5}px`,
 }));
 
-const MOTES = Array.from({ length: 14 }, (_, i) => ({
-  left: `${(i * 7.3 + 3) % 96}%`,
-  top: `${(i * 11 + 8) % 68}%`,
-  delay: `${((i * 0.65) % 4.5).toFixed(2)}s`,
-  duration: `${(4.6 + (i % 4) * 1.4).toFixed(2)}s`,
+const SNOW_FLAKES = Array.from({ length: 20 }, (_, i) => ({
+  left: `${(i * 5.1 + 2) % 96}%`,
+  top: `${(i * 9 + 4) % 62}%`,
+  delay: `${((i * 0.45) % 4.2).toFixed(2)}s`,
+  duration: `${(4.4 + (i % 4) * 1.1).toFixed(2)}s`,
+  size: `${3 + (i % 4)}px`,
+}));
+
+const MOTES = Array.from({ length: 18 }, (_, i) => ({
+  left: `${(i * 5.6 + 2.5) % 96}%`,
+  top: `${(i * 11 + 6) % 66}%`,
+  delay: `${((i * 0.52) % 4.4).toFixed(2)}s`,
+  duration: `${(4.2 + (i % 4) * 1.2).toFixed(2)}s`,
   size: `${3 + (i % 3)}px`,
 }));
+
+const RADIO_WAVES = [
+  { top: '12px', delay: '0s', duration: '3.8s' },
+  { top: '26px', delay: '1.2s', duration: '4.6s' },
+  { top: '42px', delay: '2.1s', duration: '3.4s' },
+];
 
 export function WeatherAtmosphereLayer({ weatherCode, simNowMs, dayPeriod }: WeatherAtmosphereLayerProps) {
   const period = resolveDayPeriod(simNowMs, dayPeriod);
   const effect = resolveWeatherEffect(weatherCode);
   const hasRain = effect === 'rain' || effect === 'storm';
   const hasStatic = effect === 'storm' || effect === 'static';
+  const hasSnow = effect === 'breeze';
+  const hasSunbeams = effect === 'sunbeam' || effect === 'heat' || effect === 'dust' || effect === 'lantern';
   const hasFog = effect === 'fog' || effect === 'breeze' || effect === 'anomaly';
-  const hasMotes = !hasRain;
+  const hasMotes = !hasRain && !hasSnow;
 
   return (
     <div
@@ -99,44 +115,81 @@ export function WeatherAtmosphereLayer({ weatherCode, simNowMs, dayPeriod }: Wea
       data-weather-code={weatherCode || 'CLEAR_SIGNAL'}
       aria-hidden="true"
     >
-      <div className="atmo-wash" />
-      {period === 'NIGHT' && <div className="atmo-desk-lamp" />}
-      {hasFog && <div className="atmo-mist-veil" />}
-      {hasStatic && <div className="atmo-static-band" />}
-      {hasRain && (
-        <div className="atmo-rain-field">
-          {RAIN_STREAKS.map((drop, i) => (
-            <span
-              key={i}
-              className="atmo-rain-drop"
-              style={{
-                left: drop.left,
-                height: drop.height,
-                animationDelay: drop.delay,
-                animationDuration: drop.duration,
-              }}
-            />
-          ))}
-        </div>
-      )}
-      {hasMotes && (
-        <div className="atmo-mote-field">
-          {MOTES.map((m, i) => (
-            <span
-              key={i}
-              className="atmo-mote"
-              style={{
-                left: m.left,
-                top: m.top,
-                width: m.size,
-                height: m.size,
-                animationDelay: m.delay,
-                animationDuration: m.duration,
-              }}
-            />
-          ))}
-        </div>
-      )}
+      {/* Layer 1 (z-index: 0): Ambient atmosphere & lighting wash (mild blur allowed) */}
+      <div className="atmo-ambient-layer">
+        <div className="atmo-wash" />
+        {period === 'NIGHT' && <div className="atmo-desk-lamp" />}
+        {hasFog && <div className="atmo-mist-veil" />}
+      </div>
+
+      {/* Layer 2 (z-index: 1): Crisp weather particles & streaks (ZERO blur filter) */}
+      <div className="atmo-particles-layer">
+        {hasSunbeams && <div className="atmo-sunbeams" />}
+        {hasStatic && (
+          <div className="atmo-static-field">
+            <div className="atmo-static-band" />
+            {RADIO_WAVES.map((w, i) => (
+              <span
+                key={i}
+                className="atmo-radio-wave"
+                style={{ top: w.top, animationDelay: w.delay, animationDuration: w.duration }}
+              />
+            ))}
+          </div>
+        )}
+        {hasRain && (
+          <div className="atmo-rain-field">
+            {RAIN_STREAKS.map((drop, i) => (
+              <span
+                key={i}
+                className="atmo-rain-drop"
+                style={{
+                  left: drop.left,
+                  height: drop.height,
+                  animationDelay: drop.delay,
+                  animationDuration: drop.duration,
+                }}
+              />
+            ))}
+          </div>
+        )}
+        {hasSnow && (
+          <div className="atmo-snow-field">
+            {SNOW_FLAKES.map((flake, i) => (
+              <span
+                key={i}
+                className="atmo-snowflake"
+                style={{
+                  left: flake.left,
+                  top: flake.top,
+                  width: flake.size,
+                  height: flake.size,
+                  animationDelay: flake.delay,
+                  animationDuration: flake.duration,
+                }}
+              />
+            ))}
+          </div>
+        )}
+        {hasMotes && (
+          <div className="atmo-mote-field">
+            {MOTES.map((m, i) => (
+              <span
+                key={i}
+                className="atmo-mote"
+                style={{
+                  left: m.left,
+                  top: m.top,
+                  width: m.size,
+                  height: m.size,
+                  animationDelay: m.delay,
+                  animationDuration: m.duration,
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

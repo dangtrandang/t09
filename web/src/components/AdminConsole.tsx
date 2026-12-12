@@ -62,6 +62,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
   const [refreshResult, setRefreshResult] = useState<any>(null);
   const [ingestLoaded, setIngestLoaded] = useState(false);
   const [threat, setThreat] = useState('roaming_raiders');
+  const [previewWeather, setPreviewWeather] = useState<string>(String(data.station?.weather?.weather_code || 'ACID_RAIN'));
   const [confirmReset, setConfirmReset] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [tagFilter, setTagFilter] = useState('');
@@ -265,18 +266,27 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
       await onRefresh();
       const weatherLlmErr = res?.weather?.diagnostics?.llm_error;
       const signalLlmErr = res?.signal?.diagnostics?.llm_error;
+      const signalDiag = res?.signal?.diagnostics ?? {};
       const llmFailed = Boolean(weatherLlmErr || signalLlmErr);
-      const llmExpectedButSkipped = Boolean(llmEnabled && res?.signal && res.signal.source !== 'RSS_LLM');
-      if (llmFailed) {
+      const llmExpectedButNotSaved = Boolean(llmEnabled && !signalDiag.llm_enabled);
+      const llmExpectedButSkipped = Boolean((llmEnabled || signalDiag.llm_enabled) && res?.signal && res.signal.source !== 'RSS_LLM');
+      if (llmExpectedButNotSaved) {
         onFeedback(
           'err',
-          `Cảnh báo: Đã bật LLM nhưng gọi model thất bại (đã chuyển về mẫu dự phòng). Lỗi: ${signalLlmErr || weatherLlmErr}`
+          'Cảnh báo: Bạn đã bật ô LLM trên giao diện nhưng chưa bấm "Lưu cấu hình" — máy chủ vẫn chạy mẫu dự phòng.'
+        );
+      } else if (llmFailed) {
+        onFeedback(
+          'err',
+          `Cảnh báo: Đã bật LLM nhưng gọi model thất bại (đã rơi về mẫu dự phòng). Lý do: ${signalLlmErr || weatherLlmErr}`
         );
       } else if (llmExpectedButSkipped) {
         onFeedback(
           'err',
-          'Cảnh báo: Đã bật LLM nhưng tín hiệu vừa sinh không dùng LLM (kiểm tra lại cấu hình đã lưu & RSS nguồn).'
+          'Cảnh báo: Đã bật LLM nhưng tín hiệu vừa sinh vẫn rơi về mẫu dự phòng (kiểm tra lại API Key, Base URL & nguồn RSS).'
         );
+      } else if (res?.signal?.source === 'RSS_LLM') {
+        onFeedback('ok', `Đã sinh bằng AI (${signalDiag.llm_model || llmModel || 'LLM'}) thành công.`);
       } else {
         onFeedback('ok', 'Đã kéo thời tiết & tín hiệu mới thành công cho Trạm 09.');
       }
@@ -449,6 +459,96 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
             >
               Tạo sự cố thử nghiệm
             </button>
+          </div>
+        </div>
+        <div className="admin-weather-preview">
+          <h4>Kiểm thử trực quan Thời tiết &amp; Chu kỳ Ngày / Đêm</h4>
+          <p className="meta-line">
+            Đổi nhanh mã thời tiết hoặc buổi trong ngày để quan sát trực tiếp lớp hiệu ứng khí quyển &amp; hạt sắc nét ở thanh đỉnh Trạm 09.
+          </p>
+          <div className="admin-weather-row">
+            <select
+              id="admin-weather-override-select"
+              className="field-select compact-select"
+              aria-label="Chọn mã thời tiết kiểm thử"
+              value={previewWeather}
+              onChange={e => setPreviewWeather(e.target.value)}
+            >
+              {Object.entries((data.catalogs?.weather ?? {}) as Record<string, any>).map(([code, def]) => (
+                <option key={code} value={code}>
+                  {def?.name || code} ({code})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={busy === 'weather-override'}
+              onClick={() =>
+                callAdmin(
+                  'weather-override',
+                  '/api/admin/weather/override',
+                  { weather_code: previewWeather },
+                  `Đã chuyển thời tiết kiểm thử sang ${data.catalogs?.weather?.[previewWeather]?.name || previewWeather}.`
+                )
+              }
+            >
+              Áp dụng thời tiết
+            </button>
+          </div>
+          <div className="inline-actions">
+            {[
+              { code: 'ACID_RAIN', label: 'Mưa Axit' },
+              { code: 'SCAVENGER_BOOM', label: 'Vụ Thu Bội' },
+              { code: 'STATIC_STORM', label: 'Bão Nhiễu Sóng' },
+              { code: 'COOL_BREEZE', label: 'Gió Lạnh / Tuyết' },
+              { code: 'SOLAR_FLARE', label: 'Nắng Gắt' },
+            ].map(w => (
+              <button
+                key={w.code}
+                type="button"
+                className={`btn btn-sm ${data.station?.weather?.weather_code === w.code ? 'btn-primary' : ''}`}
+                disabled={busy === `w-${w.code}`}
+                onClick={() => {
+                  setPreviewWeather(w.code);
+                  void callAdmin(
+                    `w-${w.code}`,
+                    '/api/admin/weather/override',
+                    { weather_code: w.code },
+                    `Đã đổi thời tiết sang ${w.label}.`
+                  );
+                }}
+              >
+                {w.label}
+              </button>
+            ))}
+          </div>
+          <div className="inline-actions">
+            {(
+              [
+                { id: 'DAWN', label: 'Bình minh (06:15)' },
+                { id: 'DAY', label: 'Ban ngày (11:30)' },
+                { id: 'DUSK', label: 'Hoàng hôn (18:15)' },
+                { id: 'NIGHT', label: 'Ban đêm (22:00)' },
+              ] as const
+            ).map(p => (
+              <button
+                key={p.id}
+                type="button"
+                className={`btn btn-sm ${data.world?.day_period === p.id ? 'btn-primary' : ''}`}
+                disabled={busy === `p-${p.id}`}
+                onClick={() =>
+                  callAdmin(
+                    `p-${p.id}`,
+                    '/api/admin/weather/override',
+                    { day_period: p.id },
+                    `Đã chuyển khung giờ mô phỏng sang ${p.label}.`
+                  )
+                }
+              >
+                {p.label}
+              </button>
+            ))}
           </div>
         </div>
       </div>
@@ -791,22 +891,36 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
         </div>
         {refreshResult && (
           <div className="admin-diag-box" role="status">
+            {refreshResult.signal?.source === 'RSS_LLM' ? (
+              <div className="admin-llm-alert is-ok">
+                ✓ <strong>Đã sinh bằng AI ({refreshResult.signal.diagnostics?.llm_model || llmModel || 'LLM'})</strong>
+                {refreshResult.signal.diagnostics?.picked_headline && (
+                  <span> · Từ bản tin gốc: &ldquo;{refreshResult.signal.diagnostics.picked_headline}&rdquo;</span>
+                )}
+              </div>
+            ) : (llmEnabled || refreshResult.signal?.diagnostics?.llm_enabled) ? (
+              <div className="admin-llm-alert is-error" role="alert">
+                ⚠ <strong>Đã bật LLM nhưng bị rơi về mẫu dự phòng!</strong> Lý do:{' '}
+                {!refreshResult.signal?.diagnostics?.llm_enabled
+                  ? 'Chưa bấm "Lưu cấu hình" sau khi bật LLM.'
+                  : refreshResult.signal?.diagnostics?.llm_error ||
+                    refreshResult.weather?.diagnostics?.llm_error ||
+                    'LLM không trả về JSON hợp lệ.'}
+              </div>
+            ) : null}
             <p className="meta-line">
               <strong>Thời tiết:</strong> {refreshResult.weather?.weather_code} · Nguồn:{' '}
               <code>{refreshResult.weather?.source}</code>
               {refreshResult.weather?.diagnostics?.llm_error && (
-                <span className="action-lock-reason"> · Lỗi LLM: {refreshResult.weather.diagnostics.llm_error}</span>
+                <span className="action-lock-reason"> · Lỗi LLM thời tiết: {refreshResult.weather.diagnostics.llm_error}</span>
               )}
             </p>
             {refreshResult.signal && (
               <p className="meta-line">
-                <strong>Sóng tin tức:</strong> <code>{refreshResult.signal.source}</code> ·{' '}
+                <strong>Sóng ngắn vừa sinh:</strong> <code>{refreshResult.signal.source}</code> ·{' '}
                 {refreshResult.signal.radio_headline}
                 {refreshResult.signal.diagnostics?.rss_fetched_from && (
                   <> (RSS: {refreshResult.signal.diagnostics.rss_fetched_from})</>
-                )}
-                {refreshResult.signal.diagnostics?.llm_error && (
-                  <span className="action-lock-reason"> · Lỗi LLM: {refreshResult.signal.diagnostics.llm_error}</span>
                 )}
                 {!refreshResult.signal.diagnostics?.rss_fetched_from &&
                   refreshResult.signal.diagnostics?.rss_errors?.length > 0 && (

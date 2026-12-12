@@ -47,6 +47,7 @@ export interface PushSnapshot {
   deadExpIds: Set<string>;
   crisisStages: Map<string, number>;
   completedJobIds: Set<string>;
+  resolvedNewsSignalIds: Set<string>;
   stasis: { water: boolean; food: boolean; power: boolean };
 }
 
@@ -111,6 +112,9 @@ export function capturePushSnapshot(db: GameDatabase, worldId: string): PushSnap
   const jobRows = db.db
     .prepare("SELECT id FROM station_jobs WHERE world_id=? AND status='COMPLETED'")
     .all(worldId) as any[];
+  const resolvedNewsRows = db.db
+    .prepare("SELECT id FROM world_news_signals WHERE world_id=? AND status='RESOLVED'")
+    .all(worldId) as any[];
   const res = db.db
     .prepare('SELECT water, food, power, water_stasis, food_stasis, power_stasis FROM base_resources WHERE world_id=?')
     .get(worldId) as any;
@@ -122,6 +126,7 @@ export function capturePushSnapshot(db: GameDatabase, worldId: string): PushSnap
     deadExpIds: new Set(deadRows.map(r => String(r.id))),
     crisisStages: new Map(crisisRows.map(r => [String(r.id), Number(r.stage)])),
     completedJobIds: new Set(jobRows.map(r => String(r.id))),
+    resolvedNewsSignalIds: new Set(resolvedNewsRows.map(r => String(r.id))),
     stasis: {
       water: Boolean(res?.water_stasis) || Number(res?.water ?? 100) <= 10,
       food: Boolean(res?.food_stasis) || Number(res?.food ?? 100) <= 10,
@@ -342,6 +347,25 @@ export function collectNewPushNotifications(
         },
       });
     }
+  }
+
+  // 7. Completed Shortwave / World News Signal missions
+  const resolvedNewsRows = db.db
+    .prepare("SELECT id, encounter_title, outcome_json FROM world_news_signals WHERE world_id=? AND status='RESOLVED'")
+    .all(worldId) as any[];
+  for (const sig of resolvedNewsRows) {
+    if (before.resolvedNewsSignalIds.has(String(sig.id))) continue;
+    const out = safeJson<any>(sig.outcome_json, {});
+    const summary = out.summaryText || sig.encounter_title || 'Đã hoàn tất dò tín hiệu sóng ngắn.';
+    candidates.push({
+      eventKey: `news_signal_done:${sig.id}`,
+      payload: {
+        title: 'Trạm 09 — Hoàn tất nhiệm vụ Sóng ngắn',
+        body: `${sig.encounter_title || 'Tín hiệu Đài 09'}: ${summary}`.slice(0, 180),
+        tag: `t09-news-${sig.id}`,
+        url: '/',
+      },
+    });
   }
 
   if (!candidates.length) return [];

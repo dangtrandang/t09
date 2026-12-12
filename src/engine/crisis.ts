@@ -4,6 +4,7 @@ import YAML from 'yaml';
 import type { GameDatabase } from '../db/connection.js';
 import { EventLedger } from './ledger.js';
 import { DeterministicRng } from './rng.js';
+import { getInventoryQty, getResourceSnapshot, makeItemDelta, makeResourceDelta, recordSupplyLedger, type SupplyEntryDelta } from './supplyLedger.js';
 
 const config=YAML.parse(fs.readFileSync(path.resolve(process.cwd(),'config/threats_p2.yaml'),'utf8')) as any;
 const leadership=YAML.parse(fs.readFileSync(path.resolve(process.cwd(),'config/leadership_tags.yaml'),'utf8')).leadership_tags.mapping as Record<string,unknown>;
@@ -69,10 +70,13 @@ export function resolveCrisis(database:GameDatabase,worldId:string,crisisId:stri
   const option=current.options.find((o:any)=>o.id===optionId);
   if(!option||option.locked) throw new Error(`Option ${optionId} is not available in crisis stage ${c.stage}`);
   const actionId=option.action??option.id; const tags=(leadership[`commander_${String(actionId).toLowerCase()}`]??[]) as string[];const crowTrust=Number((database.db.prepare('SELECT trust_score FROM external_npcs WHERE world_id=? AND npc_id=\'red_crow\'').get(worldId) as any)?.trust_score??0);const costMultiplier=actionId==='NEGOTIATE'?(crowTrust>=25?0.6:crowTrust<=-25?1.5:1):1;const adjusted=(value:number)=>costMultiplier===1?value:Math.max(1,Math.round(value*costMultiplier));
+  const crisisSpent:SupplyEntryDelta[]=[];
   for(const [key,value] of Object.entries(option.cost??{})){
-   if(key==='items'){for(const [item,qty] of Object.entries(value as Record<string,number>)){const r=database.db.prepare('UPDATE inventory_items SET quantity=quantity-? WHERE world_id=? AND item_id=? AND quantity>=?').run(qty,worldId,item,qty);if(!r.changes)throw new Error(`Insufficient item ${item}`);}}
-   else {const col=({water:'water',food:'food',power:'power',defense:'defense'} as Record<string,string>)[key]; if(col){const r=database.db.prepare(`UPDATE base_resources SET ${col}=${col}-? WHERE world_id=? AND ${col}>=?`).run(adjusted(Number(value)),worldId,adjusted(Number(value)));if(!r.changes)throw new Error(`Insufficient resource ${key}`);} else {const r=database.db.prepare('UPDATE inventory_items SET quantity=quantity-? WHERE world_id=? AND item_id=? AND quantity>=?').run(adjusted(Number(value)),worldId,key,adjusted(Number(value)));if(!r.changes)throw new Error(`Insufficient item ${key}`);}}
+   if(key==='items'){for(const [item,qty] of Object.entries(value as Record<string,number>)){const before=getInventoryQty(database,worldId,item);const r=database.db.prepare('UPDATE inventory_items SET quantity=quantity-? WHERE world_id=? AND item_id=? AND quantity>=?').run(qty,worldId,item,qty);if(!r.changes)throw new Error(`Insufficient item ${item}`);crisisSpent.push(makeItemDelta(item,-Number(qty),before,before-Number(qty)));}}
+   else {const col=({water:'water',food:'food',power:'power',defense:'defense'} as Record<string,'water'|'food'|'power'|'defense'>)[key]; if(col){const amt=adjusted(Number(value));const beforeVal=getResourceSnapshot(database,worldId)[col];const r=database.db.prepare(`UPDATE base_resources SET ${col}=${col}-? WHERE world_id=? AND ${col}>=?`).run(amt,worldId,amt);if(!r.changes)throw new Error(`Insufficient resource ${key}`);crisisSpent.push(makeResourceDelta(col,-amt,beforeVal,beforeVal-amt));} else {const amt=adjusted(Number(value));const before=getInventoryQty(database,worldId,key);const r=database.db.prepare('UPDATE inventory_items SET quantity=quantity-? WHERE world_id=? AND item_id=? AND quantity>=?').run(amt,worldId,key,amt);if(!r.changes)throw new Error(`Insufficient item ${key}`);crisisSpent.push(makeItemDelta(key,-amt,before,before-amt));}}
   }
+  const threatTitle=config.systems?.[c.threat_system]?.crisis_title||config.systems?.[c.threat_system]?.name||c.threat_system;
+  if(crisisSpent.length>0)recordSupplyLedger(database,{worldId,simTimestamp:nowUtcMs,sourceType:'STATION',sourceId:crisisId,sourceTitle:`Xử lý khủng hoảng · ${threatTitle}`,spent:crisisSpent});
   database.db.prepare("UPDATE crises SET status='RESOLVED',resolved_at_utc_ms=?,outcome_json=? WHERE id=?").run(nowUtcMs,JSON.stringify({optionId,stage:c.stage}),crisisId);
   database.db.prepare('INSERT INTO threat_cooldowns(world_id,threat_system,cooldown_until_utc_ms) VALUES(?,?,?) ON CONFLICT(world_id,threat_system) DO UPDATE SET cooldown_until_utc_ms=excluded.cooldown_until_utc_ms').run(worldId,c.threat_system,nowUtcMs+config.rules.cooldown_hours*hours);
   database.db.prepare("UPDATE threat_states SET state='COOLDOWN_48H',pressure=0,cause_chain_key=NULL,updated_at_utc_ms=? WHERE world_id=? AND threat_system=?").run(nowUtcMs,worldId,c.threat_system);

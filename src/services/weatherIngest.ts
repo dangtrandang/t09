@@ -137,6 +137,7 @@ export async function ingestRealWeather(
   let webBulletin = groundedSummary ? `${groundedSummary} ${def.web_bulletin}` : def.web_bulletin;
 
   let llmError: string | null = null;
+  let llmModelUsed: string | null = null;
   if (llmEnabled) {
     const weatherSystemPrompt = `${ingestSettings.llm_system_prompt}\n\n[KHÓA SCHEMA BẮT BUỘC]: Chỉ trả về JSON hợp lệ đúng định dạng {"esp_bulletin":"<=220 ký tự","web_bulletin":"<=480 ký tự"}. Không thêm lời giải thích ngoài JSON.`;
     const llmRes = await callLlmJsonDetailed(
@@ -145,6 +146,7 @@ export async function ingestRealWeather(
       WeatherBulletinLlmSchema,
       { config: opts?.llmConfig ?? llmConfigFromSettings(ingestSettings), fetchFn }
     );
+    llmModelUsed = llmRes.model || null;
     if (llmRes.data) {
       espBulletin = llmRes.data.esp_bulletin;
       webBulletin = llmRes.data.web_bulletin;
@@ -172,5 +174,109 @@ export async function ingestRealWeather(
   });
 
   const saved = db.db.prepare('SELECT * FROM daily_weather WHERE world_id=? AND day_key=?').get(worldId, key) as any;
-  return { ...saved, diagnostics: { llm_error: llmError } };
+  return {
+    ...saved,
+    diagnostics: {
+      llm_enabled: llmEnabled,
+      llm_used: source === 'OPEN_METEO_LLM' || source === 'RSS_LLM',
+      llm_model: llmModelUsed || ingestSettings.llm_model || null,
+      llm_error: llmError,
+    },
+  };
+}
+
+const DAY_PERIOD_TARGET_TIME: Record<'DAWN' | 'DAY' | 'DUSK' | 'NIGHT', { hour: number; minute: number }> = {
+  DAWN: { hour: 6, minute: 15 },
+  DAY: { hour: 11, minute: 30 },
+  DUSK: { hour: 18, minute: 15 },
+  NIGHT: { hour: 22, minute: 0 },
+};
+
+export function overrideWeatherAndTime(
+  db: GameDatabase,
+  worldId: string,
+  realNowMs: number,
+  currentSimNowMs: number,
+  opts: { weatherCode?: string; dayPeriod?: 'DAWN' | 'DAY' | 'DUSK' | 'NIGHT' }
+) {
+  const world = db.db.prepare('SELECT * FROM worlds WHERE id=?').get(worldId) as any;
+  if (!world) throw new Error(`Unknown world ${worldId}`);
+  const currentWeather = getDeterministicWeather(db, worldId, currentSimNowMs) as any;
+
+  const chosenCode = opts.weatherCode ? String(opts.weatherCode).trim().toUpperCase() : String(currentWeather.weather_code);
+  const def = weatherConfig.weather_codes?.[chosenCode];
+  if (!def) throw new Error(`Unknown weather code ${chosenCode}`);
+
+  let nextSimNow = currentSimNowMs;
+  if (opts.dayPeriod) {
+    const target = DAY_PERIOD_TARGET_TIME[opts.dayPeriod];
+    const d = new Date(currentSimNowMs);
+    d.setHours(target.hour, target.minute, 0, 0);
+    // Keep simulated clock monotonic so active timers / passive recovery never go backwards
+    if (d.getTime() < currentSimNowMs) {
+      d.setDate(d.getDate() + 1);
+    }
+    nextSimNow = d.getTime();
+  }
+
+  const key = dayKeyOf(nextSimNow);
+  db.transaction(() => {
+    if (nextSimNow !== currentSimNowMs) {
+      db.db
+        .prepare('UPDATE worlds SET clock_anchor_real_utc_ms=?,clock_anchor_sim_utc_ms=?,last_advanced_at_utc_ms=? WHERE id=?')
+        .run(realNowMs, nextSimNow, nextSimNow, worldId);
+    }
+    db.db
+      .prepare(
+        `INSERT INTO daily_weather(world_id,day_key,weather_code,source,headline_raw_json,esp_bulletin,web_bulletin,modifiers_json,created_at_utc_ms)
+         VALUES(?,?,?,?,?,?,?,?,?)
+         ON CONFLICT(world_id,day_key) DO UPDATE SET
+           weather_code=excluded.weather_code,
+           source=excluded.source,
+           headline_raw_json=excluded.headline_raw_json,
+           esp_bulletin=excluded.esp_bulletin,
+           web_bulletin=excluded.web_bulletin,
+           modifiers_json=excluded.modifiers_json,
+           created_at_utc_ms=excluded.created_at_utc_ms`
+      )
+      .run(
+        worldId,
+        key,
+        chosenCode,
+        opts.weatherCode ? 'ADMIN_PREVIEW' : String(currentWeather.source || 'ADMIN_PREVIEW'),
+        JSON.stringify({ provider: 'admin_preview', dayPeriod: opts.dayPeriod ?? null }),
+        def.esp_bulletin,
+        def.web_bulletin,
+        JSON.stringify(def.modifiers),
+        nextSimNow
+      );
+    new EventLedger(db).append({
+      worldId,
+      eventType: 'WEATHER_SELECTED',
+      actorType: 'COMMANDER',
+      occurredAtUtcMs: nextSimNow,
+      seed: String(world.world_seed),
+      summaryShort: `Preview ${chosenCode}${opts.dayPeriod ? ` (${opts.dayPeriod})` : ''}`.slice(0, 140),
+      facts: { dayKey: key, code: chosenCode, dayPeriod: opts.dayPeriod ?? null, source: 'ADMIN_PREVIEW' },
+      outcome: { source: 'ADMIN_PREVIEW', weather_code: chosenCode },
+      consequences: {},
+    });
+  });
+
+  const saved = db.db.prepare('SELECT * FROM daily_weather WHERE world_id=? AND day_key=?').get(worldId, key) as any;
+  const simDate = new Date(nextSimNow);
+  const simHourFloat = simDate.getHours() + simDate.getMinutes() / 60;
+  const resolvedPeriod =
+    simHourFloat >= 5 && simHourFloat < 7.5
+      ? 'DAWN'
+      : simHourFloat >= 7.5 && simHourFloat < 17.5
+        ? 'DAY'
+        : simHourFloat >= 17.5 && simHourFloat < 19.5
+          ? 'DUSK'
+          : 'NIGHT';
+  return {
+    weather: saved,
+    sim_now_utc_ms: nextSimNow,
+    day_period: resolvedPeriod,
+  };
 }

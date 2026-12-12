@@ -13,12 +13,14 @@ import {
   RECIPE_LABELS,
   SCAVENGER_RARITY_LABELS,
   STATUS_LABELS,
+  SUPPLY_SOURCE_LABELS,
   TIER_LABELS,
   TRAIT_AUTONOMY_HINT,
   TRAIT_LABELS,
   formatDayClock,
   formatRemainingHours,
   formatSpeedLabel,
+  formatSupplyDelta,
   formatWeatherEffects,
   localizeGearName,
 } from '../lib/i18n';
@@ -84,6 +86,31 @@ export function ActivityDossier({
   const [healItemId, setHealItemId] = useState<string>('herbal_medkit');
   const [rosterView, setRosterView] = useState<'active' | 'recruit' | 'legacy'>('active');
   const [dischargeConfirmId,setDischargeConfirmId]=useState<string>('');
+  const [supplyFilter, setSupplyFilter] = useState<'ALL' | 'RSS_SIGNAL' | 'EXPEDITION' | 'CRAFT' | 'NPC_TRADE' | 'STATION_VAULT'>('ALL');
+  const [scrollToSupply, setScrollToSupply] = useState(false);
+
+  useEffect(() => {
+    if (!scrollToSupply || activeTab !== 'world') return;
+    setScrollToSupply(false);
+    window.requestAnimationFrame(() => {
+      document.getElementById('supply-ledger-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [scrollToSupply, activeTab]);
+
+  const supplyHistory: any[] = Array.isArray(data.supply_history) ? data.supply_history : [];
+  const filteredSupplyHistory = useMemo(() => {
+    if (supplyFilter === 'ALL') return supplyHistory;
+    if (supplyFilter === 'STATION_VAULT') {
+      return supplyHistory.filter((e: any) => e.source_type === 'STATION' || e.source_type === 'VAULT');
+    }
+    return supplyHistory.filter((e: any) => e.source_type === supplyFilter);
+  }, [supplyHistory, supplyFilter]);
+
+  const jumpToSupplyLedger = () => {
+    setSupplyFilter('ALL');
+    setScrollToSupply(true);
+    onSelectTab('world');
+  };
 
   const recruitmentPool: any = data.recruit_pool ?? { candidates: [], next_refresh_at_sim_ms: 0 };
   const recruitCandidates: any[] = recruitmentPool.candidates ?? [];
@@ -899,7 +926,16 @@ export function ActivityDossier({
             <div className="section-toolbar"><h2>Xưởng chế tạo · Bàn cấp {workbenchLevel}/4</h2></div>
             {activeCraft&&<div className="station-job-banner"><strong>XƯỞNG ĐANG CHẾ TẠO · {RECIPE_LABELS[activeCraft.target_id]||itemName(activeCraft.meta?.output_item||activeCraft.target_id)}</strong><span>Còn {formatCountdown(Number(activeCraft.finishes_at_utc_ms),nowMs)}{formatRealRemaining(Number(activeCraft.finishes_at_utc_ms)-nowMs,timeScale)?` · ${formatRealRemaining(Number(activeCraft.finishes_at_utc_ms)-nowMs,timeScale)} ở ${timeScale}x`:''}</span><progress max="100" value={Math.min(100,Math.max(0,((nowMs-Number(activeCraft.started_at_utc_ms))/(Number(activeCraft.finishes_at_utc_ms)-Number(activeCraft.started_at_utc_ms)))*100))}/></div>}
             <div className="ledger-section">
-              <h3>Kho vật tư &amp; Trang bị tại trạm</h3>
+              <div className="inventory-head-row">
+                <h3>Kho vật tư &amp; Trang bị tại trạm</h3>
+                <button
+                  type="button"
+                  className="btn btn-sm supply-jump-btn"
+                  onClick={jumpToSupplyLedger}
+                >
+                  Xem nhật ký nhập/xuất kho →
+                </button>
+              </div>
               <div className="inventory-grid">
                 {(data.inventory ?? []).map((i: any) => (
                   <div className="inventory-chip" key={i.item_id}>
@@ -1273,6 +1309,89 @@ export function ActivityDossier({
 
         {activeTab === 'world' && (
           <div className="tab-section">
+            <section id="supply-ledger-section" className="supply-ledger-sheet dossier-sheet" aria-label="Sổ Kiểm Kê Vật Tư và Tài Nguyên">
+              <div className="card-head">
+                <h2>Sổ Kiểm Kê Vật Tư &amp; Tài Nguyên</h2>
+                <span className="stamp stamp-steel">{filteredSupplyHistory.length} GHI NHẬN</span>
+              </div>
+              <p className="meta-line">
+                Nhật ký đối soát mọi biến động vật tư, trang bị và tài nguyên đã nhập/xuất kho theo giờ mô phỏng.
+              </p>
+              <div className="supply-filter-bar" role="tablist" aria-label="Lọc nguồn Sổ Kiểm Kê">
+                {(
+                  [
+                    { id: 'ALL', label: 'Tất cả' },
+                    { id: 'RSS_SIGNAL', label: 'Sóng ngắn' },
+                    { id: 'EXPEDITION', label: 'Thám hiểm' },
+                    { id: 'CRAFT', label: 'Chế tạo' },
+                    { id: 'NPC_TRADE', label: 'Giao dịch' },
+                    { id: 'STATION_VAULT', label: 'Trạm & Kho' },
+                  ] as const
+                ).map(tab => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={supplyFilter === tab.id}
+                    className={`btn btn-sm supply-filter-btn ${supplyFilter === tab.id ? 'is-active' : ''}`}
+                    onClick={() => setSupplyFilter(tab.id)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+              {filteredSupplyHistory.length === 0 ? (
+                <p className="muted supply-empty">
+                  Chưa có biến động vật tư nào khớp bộ lọc này. Khi hoàn tất Sóng ngắn, Thám hiểm, Chế tạo hoặc Giao dịch, kho sẽ tự ghi đối soát tại đây.
+                </p>
+              ) : (
+                <ul className="supply-log-list">
+                  {filteredSupplyHistory.slice(0, 40).map((entry: any) => {
+                    const spentList: any[] = Array.isArray(entry.spent) ? entry.spent : [];
+                    const gainedList: any[] = Array.isArray(entry.gained) ? entry.gained : [];
+                    return (
+                      <li className="supply-log-row" key={entry.id}>
+                        <div className="supply-log-head">
+                          <span className="supply-log-time">{formatDayClock(Number(entry.sim_timestamp || 0))}</span>
+                          <span className={`supply-source-tag src-${String(entry.source_type || 'STATION').toLowerCase()}`}>
+                            {SUPPLY_SOURCE_LABELS[entry.source_type] || entry.source_type}
+                          </span>
+                          <strong className="supply-log-title">{entry.source_title}</strong>
+                        </div>
+                        <div className="supply-log-deltas">
+                          {spentList.length > 0 && (
+                            <div className="supply-delta-band">
+                              <span className="supply-delta-kind is-cost">Tiêu hao</span>
+                              <div className="supply-delta-chips">
+                                {spentList.map((d: any, idx: number) => (
+                                  <span key={`s-${idx}`} className="supply-chip is-cost">
+                                    {formatSupplyDelta(d)}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          {gainedList.length > 0 && (
+                            <div className="supply-delta-band">
+                              <span className="supply-delta-kind is-gain">Thực nhận</span>
+                              <div className="supply-delta-chips">
+                                {gainedList.map((d: any, idx: number) => (
+                                  <span key={`g-${idx}`} className="supply-chip is-gain">
+                                    {formatSupplyDelta(d)}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          {entry.note && <span className="supply-log-note">{entry.note}</span>}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
             <h2>Sáu phong cách lãnh đạo</h2>
             <div className="ledger-section">
               {Object.entries(data.leadership_profile ?? {}).map(([k, v]) => (
@@ -1418,7 +1537,7 @@ export function ActivityDossier({
 
               {(data.world_news_history ?? []).length > 0 && (
                 <div className="sub-block">
-                  <div className="sub-label">Lưu trữ Sóng ngắn RSS / LLM</div>
+                  <div className="sub-label">Lưu trữ Sóng ngắn Đài 09</div>
                   <div className="news-archive-list">
                     {(data.world_news_history ?? []).map((n: any) => (
                       <div className="vault-item" key={n.id}>

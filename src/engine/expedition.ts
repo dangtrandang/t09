@@ -8,6 +8,15 @@ import { getActionLocks } from './heartbeat.js';
 import { addThreatPressure, reduceThreatPressure } from './crisis.js';
 import { discoverBlindVault } from './world.js';
 import { getPerkEffectSum, parsePerks } from './station.js';
+import {
+  getInventoryQty,
+  getResourceSnapshot,
+  makeGearDelta,
+  makeItemDelta,
+  makeResourceDelta,
+  recordSupplyLedger,
+  type SupplyEntryDelta,
+} from './supplyLedger.js';
 
 const cfg = YAML.parse(fs.readFileSync(path.resolve(process.cwd(), 'config/zones.yaml'), 'utf8')) as any;
 const combat = YAML.parse(fs.readFileSync(path.resolve(process.cwd(), 'config/combat_p2.yaml'), 'utf8')) as any;
@@ -624,13 +633,28 @@ export function resolveEncounter(
     } else if (action === 'COUNTERMEASURE') {
       const cost = combat.tactics.COUNTERMEASURE.costs[threat];
       if (!cost) throw new Error(`No countermeasure for threat ${threat}`);
+      const cmSpent: SupplyEntryDelta[] = [];
       for (const [item, qty] of Object.entries(cost.items ?? {}) as [string, number][]) {
+        const before = getInventoryQty(db, e.world_id, item);
         const r = db.db.prepare('UPDATE inventory_items SET quantity=quantity-? WHERE world_id=? AND item_id=? AND quantity>=?').run(qty, e.world_id, item, qty);
         if (!r.changes) throw new Error(`Insufficient ${item}`);
+        cmSpent.push(makeItemDelta(item, -qty, before, before - qty));
       }
       if (Number(cost.power ?? 0) > 0) {
+        const beforePower = getResourceSnapshot(db, e.world_id).power;
         const p = db.db.prepare('UPDATE base_resources SET power=power-? WHERE world_id=? AND power>=?').run(cost.power, e.world_id, cost.power);
         if (!p.changes) throw new Error('Insufficient power for countermeasure');
+        cmSpent.push(makeResourceDelta('power', -Number(cost.power), beforePower, beforePower - Number(cost.power)));
+      }
+      if (cmSpent.length > 0) {
+        recordSupplyLedger(db, {
+          worldId: e.world_id,
+          simTimestamp: nowUtcMs,
+          sourceType: 'EXPEDITION',
+          sourceId: e.id,
+          sourceTitle: `Đối sách hiện trường · ${zone.name} (${scav.name})`,
+          spent: cmSpent,
+        });
       }
       result.hpDelta = -Math.max(2, Math.round(3 * Number(combat.tactics.COUNTERMEASURE.risk_mult ?? 0.6) + 1));
       result.lootDelta = 1;
@@ -658,9 +682,22 @@ export function resolveEncounter(
     } else {
       if (threat !== 'roaming_raiders') throw new Error('NEGOTIATE is only valid against Raiders');
       const negCost = getNegotiateCost(db, e.world_id);
+      const negSpent: SupplyEntryDelta[] = [];
       for (const [item, qty] of Object.entries(negCost.items ?? {}) as [string, number][]) {
+        const before = getInventoryQty(db, e.world_id, item);
         const r = db.db.prepare('UPDATE inventory_items SET quantity=quantity-? WHERE world_id=? AND item_id=? AND quantity>=?').run(qty, e.world_id, item, qty);
         if (!r.changes) throw new Error(`Insufficient ${item}`);
+        negSpent.push(makeItemDelta(item, -qty, before, before - qty));
+      }
+      if (negSpent.length > 0) {
+        recordSupplyLedger(db, {
+          worldId: e.world_id,
+          simTimestamp: nowUtcMs,
+          sourceType: 'EXPEDITION',
+          sourceId: e.id,
+          sourceTitle: `Thương lượng Phiến Quân · ${zone.name} (${scav.name})`,
+          spent: negSpent,
+        });
       }
       result.hpDelta = 0;
       result.lootDelta = 0;
@@ -747,7 +784,13 @@ export function claimExpedition(db: GameDatabase, expeditionId: string, nowUtcMs
     const e = db.db.prepare("SELECT * FROM expeditions WHERE id=? AND phase='ARRIVED_WAIT_CLAIM'").get(expeditionId) as any;
     if (!e) throw new Error('Expedition not ready to claim');
     const loot = parsed<any[]>(e.staged_loot_json, []);
-    for (const entry of loot) addItem(db, e.world_id, entry.item_id, entry.qty);
+    const gainedDeltas: SupplyEntryDelta[] = [];
+    for (const entry of loot) {
+      if (!entry?.item_id || Number(entry.qty) <= 0) continue;
+      const before = getInventoryQty(db, e.world_id, entry.item_id);
+      addItem(db, e.world_id, entry.item_id, entry.qty);
+      gainedDeltas.push(makeItemDelta(entry.item_id, Number(entry.qty), before, before + Number(entry.qty)));
+    }
 
     const stagedGear = parsed<any[]>(e.staged_gear_json, []);
     const gained_gear: any[] = [];
@@ -756,6 +799,7 @@ export function claimExpedition(db: GameDatabase, expeditionId: string, nowUtcMs
         .prepare('INSERT OR IGNORE INTO gear_items(id,world_id,slot,name,rarity,durability,max_durability,affixes_json) VALUES(?,?,?,?,?,?,?,?)')
         .run(g.id, e.world_id, g.slot, g.name, g.rarity, g.durability, g.max_durability, JSON.stringify(g.affixes ?? {}));
       gained_gear.push(g);
+      gainedDeltas.push(makeGearDelta(g));
     }
 
     const scavBefore = db.db.prepare('SELECT * FROM scavengers WHERE id=?').get(e.scavenger_id) as any;
@@ -833,8 +877,19 @@ export function claimExpedition(db: GameDatabase, expeditionId: string, nowUtcMs
         at: Math.max(dispatchedAt, Number(nowUtcMs) - 1),
         text: `Thu hồi di vật từ tín hiệu của ${beacon.scavenger_name}`,
       });
+      for (const rg of recovered_gear) {
+        gainedDeltas.push(makeGearDelta(rg, `Di vật của ${beacon.scavenger_name}`));
+      }
       journey_logs.sort((a: any, b: any) => a.at - b.at);
     }
+    recordSupplyLedger(db, {
+      worldId: e.world_id,
+      simTimestamp: nowUtcMs,
+      sourceType: 'EXPEDITION',
+      sourceId: e.id,
+      sourceTitle: `Thám hiểm · ${zone.name} (${scav.name})`,
+      gained: gainedDeltas,
+    });
     const report = {
       scavenger_id: e.scavenger_id,
       scavenger_name: scav.name,
@@ -872,8 +927,23 @@ export function recoverCorpseBeacon(db: GameDatabase, worldId: string, scavenger
     const beacon = db.db.prepare('SELECT * FROM corpse_beacons WHERE world_id=? AND zone_id=? AND active=1 ORDER BY created_at_utc_ms DESC LIMIT 1').get(worldId, zoneId) as any;
     if (!beacon) throw new Error('No active corpse beacon at zone');
     const ids = parsed<string[]>(beacon.gear_ids_json, []);
-    for (const id of ids) db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE id=? AND world_id=?').run(id, worldId);
+    const recoveredGearRows: any[] = [];
+    for (const id of ids) {
+      const g = db.db.prepare('SELECT id,name,rarity FROM gear_items WHERE id=? AND world_id=?').get(id, worldId) as any;
+      if (g) recoveredGearRows.push(g);
+      db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE id=? AND world_id=?').run(id, worldId);
+    }
     db.db.prepare('UPDATE corpse_beacons SET active=0,recovered=1 WHERE id=?').run(beacon.id);
+    if (recoveredGearRows.length > 0) {
+      recordSupplyLedger(db, {
+        worldId,
+        simTimestamp: nowUtcMs,
+        sourceType: 'EXPEDITION',
+        sourceId: beacon.id,
+        sourceTitle: `Thu hồi di vật của ${beacon.scavenger_name}`,
+        gained: recoveredGearRows.map(g => makeGearDelta(g, 'Di vật thu hồi')),
+      });
+    }
     new EventLedger(db).append({
       worldId,
       eventType: 'CORPSE_BEACON_RECOVERED',

@@ -11,7 +11,15 @@ import {
 } from '../src/engine/expedition.js';
 import { dailyWorldTick, discoverBlindVault, claimBlindVault, decodeStoryTape, getBlindVaultAdminStats } from '../src/engine/world.js';
 import { ingestRealWeather, mapOpenMeteoToWeatherCode, matchWeatherKeywordRule } from '../src/services/weatherIngest.js';
-import { ingestNewsRssSignal, parseRssItems, resolveWorldNewsSignal } from '../src/services/newsRssIngest.js';
+import {
+  buildTemplateSignal,
+  completeDueWorldNewsSignals,
+  ingestNewsRssSignal,
+  localizeSignalChoiceLabel,
+  normalizeWorldNewsSignal,
+  parseRssItems,
+  resolveWorldNewsSignal,
+} from '../src/services/newsRssIngest.js';
 import { DeterministicRng } from '../src/engine/rng.js';
 import type { FetchLike } from '../src/services/llmClient.js';
 
@@ -233,15 +241,19 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
     expect(sig.choices).toHaveLength(2);
     expect(sig.choices[0].effect_note).toContain('Linh kiện điện tử');
 
-    // Resolve via Engine-owned outcomes (SALVAGE: -3 power, +2 scrap_metal, +1 electronic_parts)
+    // Resolve via Engine-owned outcomes (SALVAGE: -3 power upfront, 10m timer -> +2 scrap_metal, +1 electronic_parts)
     const powerBefore = Number((db.db.prepare('SELECT power FROM base_resources WHERE world_id=?').get(worldId) as any).power);
     const elecBefore = Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id=? AND item_id='electronic_parts'").get(worldId) as any)?.quantity ?? 0);
     const res = resolveWorldNewsSignal(db, worldId, sig.id, 'grab_parts', START + 60_000);
-    expect(res.status).toBe('RESOLVED');
-    expect(res.outcome.gainedItems.electronic_parts).toBe(1);
+    expect(res.status).toBe('IN_PROGRESS');
     const powerAfter = Number((db.db.prepare('SELECT power FROM base_resources WHERE world_id=?').get(worldId) as any).power);
-    const elecAfter = Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id=? AND item_id='electronic_parts'").get(worldId) as any).quantity);
     expect(powerBefore - powerAfter).toBe(3);
+    // Not credited yet until timer completes
+    const elecMid = Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id=? AND item_id='electronic_parts'").get(worldId) as any)?.quantity ?? 0);
+    expect(elecMid).toBe(elecBefore);
+    // Complete via timer after 10 sim minutes
+    expect(completeDueWorldNewsSignals(db, worldId, START + 60_000 + 10 * 60_000)).toBe(1);
+    const elecAfter = Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id=? AND item_id='electronic_parts'").get(worldId) as any).quantity);
     expect(elecAfter - elecBefore).toBe(1);
 
     // Case 2: Malformed/out-of-bounds LLM output rejected by Zod Guardrails -> safe RSS_TEMPLATE fallback
@@ -596,8 +608,10 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
       expect(capturedSystemPrompt).toContain(customPrompt);
       expect(capturedSystemPrompt).toContain('KHÓA SCHEMA BẮT BUỘC');
 
-      // Resolving the news signal updates telegraph_esp32 so it no longer says "chờ chỉ thị"
-      resolveWorldNewsSignal(db, worldId, sig.id, 'salvage_grid', START + 10_000);
+      // Resolving the news signal starts timed mission, then completes after 10 min and updates telegraph_esp32
+      const started = resolveWorldNewsSignal(db, worldId, sig.id, 'salvage_grid', START + 10_000);
+      expect(started.status).toBe('IN_PROGRESS');
+      completeDueWorldNewsSignals(db, worldId, START + 10_000 + 10 * 60_000);
       const stateAfter = (await app.inject({ method: 'GET', url: '/api/state' })).json();
       expect(stateAfter.priority_queue.world_news_signals).toHaveLength(0);
       expect(stateAfter.station.telegraph_esp32).toContain('ĐÃ XỬ LÝ');
@@ -609,7 +623,8 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
 
   it('M13.9: creates world encounter result slip with +/- deltas and probability hit/miss, then closes on ack', async () => {
     const db = new GameDatabase(':memory:');
-    const app = buildServer({ db, clock: () => START, logger: false });
+    let now = START;
+    const app = buildServer({ db, clock: () => now, logger: false });
     apps.push(app);
     const worldId = 'station-09';
 
@@ -624,29 +639,34 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
     expect(sig.headline_title).toBe('Mưa lớn gây ngập sâu tại khu cảng');
     expect(sig.encounter_title).not.toContain('SÓNG RSS');
 
-    // Resolve the INVESTIGATE choice (35% crystal roll) via /api/actions/world-encounter/:id/resolve
+    // Start the INVESTIGATE choice (15m timer, 35% crystal roll) via /api/actions/world-encounter/:id/resolve
     const resolveRes = await app.inject({
       method: 'POST',
       url: `/api/actions/world-encounter/${sig.id}/resolve`,
       payload: { choiceId: 'decode_coords' },
     });
     expect(resolveRes.statusCode).toBe(200);
-    const resolved = resolveRes.json();
-    expect(resolved.banner_message).toContain('Điện -4');
-    expect(resolved.banner_message).toContain('Mảnh bản đồ khu vực +1');
-    expect(resolved.outcome.crystalRoll).toBeTruthy();
-    expect(resolved.outcome.crystalRoll.chancePct).toBe(35);
-    const hasCrystalDelta = resolved.outcome.deltas.some(
-      (d: any) => d.text.includes('Trúng tỷ lệ 35%') || d.text.includes('trượt 35%')
-    );
-    expect(hasCrystalDelta).toBe(true);
+    const started = resolveRes.json();
+    expect(started.status).toBe('IN_PROGRESS');
+    expect(started.duration_minutes).toBe(15);
+    expect(started.banner_message).toContain('15 phút');
 
-    // State exposes the unacknowledged result slip in priority_queue.world_news_reports
+    // Advance clock 15 simulated minutes so advanceTimeline auto-completes and rolls probability
+    now += 15 * 60_000 + 1000;
     const stateWithReport = (await app.inject({ method: 'GET', url: '/api/state' })).json();
     expect(stateWithReport.priority_queue.world_news_signals).toHaveLength(0);
     expect(stateWithReport.priority_queue.world_news_reports).toHaveLength(1);
-    expect(stateWithReport.priority_queue.world_news_reports[0].id).toBe(sig.id);
-    expect(stateWithReport.priority_queue.world_news_reports[0].headline_title).toBe('Mưa lớn gây ngập sâu tại khu cảng');
+    const report = stateWithReport.priority_queue.world_news_reports[0];
+    expect(report.id).toBe(sig.id);
+    expect(report.headline_title).toBe('Mưa lớn gây ngập sâu tại khu cảng');
+    expect(report.outcome.crystalRoll).toBeTruthy();
+    expect(report.outcome.crystalRoll.chancePct).toBe(35);
+    const hasCrystalDelta = report.outcome.deltas.some(
+      (d: any) => d.text.includes('Trúng tỷ lệ 35%') || d.text.includes('trượt 35%')
+    );
+    expect(hasCrystalDelta).toBe(true);
+    expect(report.outcome.deltas.some((d: any) => d.text.includes('Điện -4'))).toBe(true);
+    expect(report.outcome.deltas.some((d: any) => d.text.includes('Mảnh bản đồ khu vực +1'))).toBe(true);
     expect(stateWithReport.station.telegraph_esp32).not.toContain('SÓNG RSS · MẪU');
 
     // Acknowledge ("Đã xem · Lưu sổ") closes the slip
@@ -817,5 +837,173 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
     expect(feedsRes.statusCode).toBe(200);
     expect(feedsRes.json().rss_enabled).toBe(true);
     expect(feedsRes.json().weather_location).toBe('Hải Phòng');
+  });
+
+  it('M13.11: records Before->After supply_history, resolves timed shortwave missions at 1x/20x with Push, localizes scan_salvage & overrides weather/time', async () => {
+    const db = new GameDatabase(':memory:');
+    let now = new Date(2026, 11, 12, 11, 0, 0).getTime();
+    const sentPushes: any[] = [];
+    const app = buildServer({
+      db,
+      clock: () => now,
+      logger: false,
+      pushSender: async (_sub, payload) => {
+        sentPushes.push(JSON.parse(payload));
+      },
+    });
+    apps.push(app);
+    const worldId = 'station-09';
+
+    // Subscribe a mock push endpoint so shortwave completion push can be verified
+    await app.inject({
+      method: 'POST',
+      url: '/api/push/subscribe',
+      payload: {
+        endpoint: 'https://push.example.test/m13-11',
+        keys: { p256dh: 'BTestKey1234567890abcdef', auth: 'AuthSecret1234' },
+      },
+    });
+
+    // 1) Topic-matched RSS fallback templates (no real-world names like Napoleon, no "SÓNG RSS · MẪU")
+    const military = buildTemplateSignal({
+      title: 'Máy bay tiêm kích F-35 diễn tập gần biên giới',
+      description: 'Radar quân sự theo dõi phi đội không quân.',
+      link: '',
+    });
+    expect(military.encounter_title).toContain('khí tài');
+    expect(military.encounter_title).not.toContain('F-35');
+    expect(military.encounter_body).not.toContain('SÓNG RSS');
+
+    const auction = buildTemplateSignal({
+      title: 'Chiếc mũ của Napoleon đấu giá kỷ lục 2 triệu USD',
+      description: 'Phiên đấu giá cổ vật tại Paris thu hút giới tài chính.',
+      link: '',
+    });
+    expect(auction.encounter_title).toContain('chợ đen');
+    expect(`${auction.encounter_title} ${auction.encounter_body}`).not.toContain('Napoleon');
+
+    const storm = buildTemplateSignal({
+      title: 'Bão lớn gây mưa ngập diện rộng tại miền Trung',
+      description: 'Gió giật mạnh và sạt lở ven biển.',
+      link: '',
+    });
+    expect(storm.encounter_title).toContain('khí quyển');
+
+    // 2) Localization of scan_salvage & legacy resolved slip missing outcome_json
+    expect(localizeSignalChoiceLabel('scan_salvage')).toBe('Dò tọa độ gom linh kiện');
+    const legacyRow = normalizeWorldNewsSignal({
+      id: 'news-legacy-1',
+      status: 'RESOLVED',
+      source: 'RSS_TEMPLATE',
+      radio_headline: '[RSS SÓNG NGẮN] SÓNG RSS · MẪU Tín hiệu cũ',
+      radio_body: 'Bản tin cũ.',
+      encounter_title: '[RSS SÓNG NGẮN] Tín hiệu cũ',
+      encounter_body: 'Mô tả cũ.',
+      choices_json: '[]',
+      resolved_choice_id: 'scan_salvage',
+      outcome_json: null,
+    });
+    expect(legacyRow.encounter_title).not.toContain('[RSS SÓNG NGẮN]');
+    expect(legacyRow.radio_headline).not.toContain('SÓNG RSS · MẪU');
+    expect(legacyRow.outcome.choiceLabel).toBe('Dò tọa độ gom linh kiện');
+    expect(legacyRow.outcome.deltas.length).toBeGreaterThanOrEqual(2);
+
+    // 3) Timed shortwave mission at 1x (10 min): deducts cost upfront, resolves via advanceTimeline, logs Before->After in supply_history & fires Push
+    const sig1 = await ingestNewsRssSignal(db, worldId, now, {
+      force: true,
+      fetchFn: async () =>
+        makeMockResponse(
+          '<rss><channel><item><title>Máy bay trinh sát quân sự bay qua vùng biển</title><description>Radar phát tín hiệu.</description></item></channel></rss>'
+        ) as any,
+    });
+    expect(sig1.choices[0].duration_minutes).toBe(10);
+    expect(sig1.choices[0].effect_note).toContain('Thời gian: 10 phút');
+    expect(sig1.choices[2].duration_minutes).toBe(0);
+    expect(sig1.choices[2].effect_note).toContain('Tức thì');
+
+    // Sync initial day tick before snapshotting baseline power & scrap
+    const initState = (await app.inject({ method: 'GET', url: '/api/state' })).json();
+    const scrapBefore = Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id=? AND item_id='scrap_metal'").get(worldId) as any).quantity);
+    const powerBefore = Number(initState.station.resources.power);
+
+    const startRes = await app.inject({
+      method: 'POST',
+      url: `/api/actions/world-encounter/${sig1.id}/resolve`,
+      payload: { choiceId: 'scan_salvage' },
+    });
+    expect(startRes.statusCode).toBe(200);
+    expect(startRes.json().status).toBe('IN_PROGRESS');
+
+    // Mid-way (5 min at 1x): still IN_PROGRESS, power deducted, scrap NOT yet added
+    now += 5 * 60_000;
+    const midState = (await app.inject({ method: 'GET', url: '/api/state' })).json();
+    expect(midState.priority_queue.world_news_signals).toHaveLength(1);
+    expect(midState.priority_queue.world_news_signals[0].execution_status).toBe('IN_PROGRESS');
+    expect(midState.station.resources.power).toBe(powerBefore - 3);
+    const scrapMid = Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id=? AND item_id='scrap_metal'").get(worldId) as any).quantity);
+    expect(scrapMid).toBe(scrapBefore);
+
+    // Reach 10 min -> auto-completes via advanceTimeline, credits inventory, writes supply_history & pushes notification
+    now += 5 * 60_000 + 500;
+    const doneState = (await app.inject({ method: 'GET', url: '/api/state' })).json();
+    await (app as any).flushPushQueue();
+    expect(doneState.priority_queue.world_news_signals).toHaveLength(0);
+    expect(doneState.priority_queue.world_news_reports).toHaveLength(1);
+    const scrapAfter = Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id=? AND item_id='scrap_metal'").get(worldId) as any).quantity);
+    expect(scrapAfter).toBe(scrapBefore + 2);
+
+    const rssLog = (doneState.supply_history as any[]).find((e: any) => e.source_type === 'RSS_SIGNAL' && e.source_id === sig1.id);
+    expect(rssLog).toBeTruthy();
+    expect(rssLog.spent.some((d: any) => d.id === 'power' && d.delta === -3 && d.before === powerBefore && d.after === powerBefore - 3)).toBe(true);
+    expect(rssLog.gained.some((d: any) => d.id === 'scrap_metal' && d.delta === 2 && d.before === scrapBefore && d.after === scrapBefore + 2)).toBe(true);
+    expect(sentPushes.some(p => String(p.tag).startsWith('t09-news-'))).toBe(true);
+
+    // 4) Timed shortwave mission at 20x: 30 real seconds = 10 simulated minutes!
+    await app.inject({ method: 'POST', url: '/api/admin/time-scale', payload: { time_scale: 20 } });
+    const sig2 = await ingestNewsRssSignal(db, worldId, now, {
+      force: true,
+      fetchFn: async () =>
+        makeMockResponse(
+          '<rss><channel><item><title>Đấu giá vàng và cổ vật quý hiếm</title><description>Thị trường sôi động.</description></item></channel></rss>'
+        ) as any,
+    });
+    const start20x = await app.inject({
+      method: 'POST',
+      url: `/api/actions/world-encounter/${sig2.id}/resolve`,
+      payload: { choiceId: 'scan_salvage' },
+    });
+    expect(start20x.json().status).toBe('IN_PROGRESS');
+    // Only 31 real seconds at 20x => 620 sim seconds (> 10 sim minutes)
+    now += 31_000;
+    const state20x = (await app.inject({ method: 'GET', url: '/api/state' })).json();
+    expect(state20x.priority_queue.world_news_signals).toHaveLength(0);
+    expect(state20x.priority_queue.world_news_reports.some((r: any) => r.id === sig2.id)).toBe(true);
+
+    // 5) GET /api/supply-history filter endpoint
+    const supplyRes = await app.inject({ method: 'GET', url: '/api/supply-history?sourceType=RSS_SIGNAL' });
+    expect(supplyRes.statusCode).toBe(200);
+    expect(supplyRes.json().entries.length).toBeGreaterThanOrEqual(2);
+    expect(supplyRes.json().entries.every((e: any) => e.source_type === 'RSS_SIGNAL')).toBe(true);
+
+    // 6) Admin weather & day_period override preview
+    const wRain = await app.inject({
+      method: 'POST',
+      url: '/api/admin/weather/override',
+      payload: { weather_code: 'ACID_RAIN', day_period: 'NIGHT' },
+    });
+    expect(wRain.statusCode).toBe(200);
+    expect(wRain.json().weather.weather_code).toBe('ACID_RAIN');
+    expect(wRain.json().day_period).toBe('NIGHT');
+
+    const wHarvest = await app.inject({
+      method: 'POST',
+      url: '/api/admin/weather/override',
+      payload: { weather_code: 'SCAVENGER_BOOM', day_period: 'DAY' },
+    });
+    expect(wHarvest.statusCode).toBe(200);
+    expect(wHarvest.json().weather.weather_code).toBe('SCAVENGER_BOOM');
+    expect(wHarvest.json().day_period).toBe('DAY');
+    // Clock remained monotonic
+    expect(wHarvest.json().sim_now_utc_ms).toBeGreaterThanOrEqual(wRain.json().sim_now_utc_ms);
   });
 });

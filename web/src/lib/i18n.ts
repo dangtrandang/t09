@@ -132,8 +132,9 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   BLIND_VAULT_DISCOVERED: 'Phát hiện kho bí mật',
   BLIND_VAULT_CLAIMED: 'Mở kho bí mật',
   STORY_TAPE_DECODED: 'Giải mã băng ghi âm',
-  WORLD_NEWS_SIGNAL: 'Bản tin sóng ngắn RSS/LLM',
-  WORLD_NEWS_RESOLVED: 'Xử lý kỳ ngộ sóng ngắn',
+  WORLD_NEWS_SIGNAL: 'Tín hiệu sóng ngắn Đài 09',
+  WORLD_NEWS_STARTED: 'Triển khai nhiệm vụ sóng ngắn',
+  WORLD_NEWS_RESOLVED: 'Hoàn tất nhiệm vụ sóng ngắn',
   WORLD_RESET: 'Đặt lại thế giới',
 };
 
@@ -142,14 +143,93 @@ export const WEATHER_SOURCE_LABELS: Record<string, string> = {
   OPEN_METEO_LLM: 'Open-Meteo + LLM',
   RSS_KEYWORD: 'RSS Thời tiết',
   RSS_LLM: 'RSS + LLM',
+  ADMIN_PREVIEW: 'Xem trước (Quản trị)',
   DETERMINISTIC_FALLBACK: 'Cảm biến nội bộ Trạm 09',
 };
 
 export const NEWS_SOURCE_LABELS: Record<string, string> = {
   RSS_LLM: 'TÍN HIỆU THẾ GIỚI',
-  RSS_TEMPLATE: 'SÓNG LẠ · 7.09 MHz',
+  RSS_TEMPLATE: 'SÓNG ĐÀI 09 · 7.09 MHz',
   FALLBACK: 'SÓNG ĐÀI 09',
 };
+
+export const SIGNAL_CHOICE_LABELS: Record<string, string> = {
+  scan_salvage: 'Dò tọa độ gom linh kiện',
+  salvage_grid: 'Dò tọa độ gom linh kiện',
+  grab_parts: 'Dò tìm linh kiện',
+  scavenge_parts: 'Thu hồi phế liệu & mạch điện',
+  decode_coords: 'Giải mã bản đồ & tìm dị thường',
+  decode_map: 'Giải mã bản đồ & tìm dị thường',
+  investigate_signal: 'Trinh sát nguồn phát sóng',
+  trace_signal: 'Truy vết nguồn phát sóng',
+  brace_bunker: 'Gia cố cửa hầm đề phòng',
+  fortify_gate: 'Gia cố cổng hầm đề phòng',
+  brace_gate: 'Gia cố cửa hầm đề phòng',
+  reinforce: 'Gia cố cửa hầm đề phòng',
+  ignore: 'Ghi nhận bản tin vào sổ cái',
+  log_signal: 'Ghi nhận bản tin vào sổ cái',
+};
+
+const SIGNAL_ARCHETYPE_LABELS: Record<string, string> = {
+  SALVAGE: 'Dò tọa độ thu hồi vật tư',
+  INVESTIGATE: 'Giải mã bản đồ & tìm dị thường',
+  FORTIFY: 'Gia cố cửa hầm đề phòng',
+  IGNORE: 'Ghi nhận bản tin vào sổ cái',
+};
+
+export function localizeSignalChoice(
+  choiceId?: string | null,
+  rawLabel?: string | null,
+  choices?: Array<{ id?: string; label?: string; archetype?: string }>,
+  archetype?: string | null
+): string {
+  const cleanRaw = String(rawLabel ?? '').trim();
+  if (cleanRaw && !/^[a-z0-9_]+$/i.test(cleanRaw)) return cleanRaw;
+  const id = String(choiceId ?? '').trim();
+  if (id && Array.isArray(choices)) {
+    const matched = choices.find(c => c.id === id);
+    const ml = String(matched?.label ?? '').trim();
+    if (ml && !/^[a-z0-9_]+$/i.test(ml)) return ml;
+  }
+  if (id && SIGNAL_CHOICE_LABELS[id.toLowerCase()]) {
+    return SIGNAL_CHOICE_LABELS[id.toLowerCase()];
+  }
+  if (archetype && SIGNAL_ARCHETYPE_LABELS[archetype]) {
+    return SIGNAL_ARCHETYPE_LABELS[archetype];
+  }
+  return 'Xử lý tín hiệu sóng ngắn';
+}
+
+export const SUPPLY_SOURCE_LABELS: Record<string, string> = {
+  RSS_SIGNAL: 'Sóng ngắn',
+  EXPEDITION: 'Thám hiểm',
+  CRAFT: 'Chế tạo',
+  NPC_TRADE: 'Giao dịch',
+  STATION: 'Trạm 09',
+  VAULT: 'Kho bí mật',
+};
+
+export function formatSupplyDelta(d: {
+  kind?: string;
+  id?: string;
+  label?: string;
+  delta?: number;
+  before?: number;
+  after?: number;
+  rarity?: string;
+  note?: string;
+}): string {
+  if (!d) return '';
+  const label = d.label || (d.id ? ITEM_FALLBACK_LABELS[d.id] || d.id : 'Vật tư');
+  if (d.kind === 'gear') {
+    return `${label}${d.rarity ? ` (${d.rarity})` : ''} +1${d.note ? ` · ${d.note}` : ''}`;
+  }
+  const n = Number(d.delta ?? 0);
+  const sign = n > 0 ? '+' : '';
+  const range = d.before !== undefined && d.after !== undefined ? ` (${d.before} → ${d.after})` : '';
+  const note = d.note ? ` · ${d.note}` : '';
+  return `${label} ${sign}${n}${range}${note}`;
+}
 
 export function formatWeatherEffects(modifiers: any): { pros: string[]; cons: string[] } {
   const pros: string[] = [];

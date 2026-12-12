@@ -13,8 +13,8 @@
   - `M7–M8`: Hiển thị chi phí nâng cấp & điều kiện mở khu vực, bể ứng viên tuyển mộ xoay vòng 12h (`recruit_pool_candidates`), hàng đợi thi công nâng cấp & chế tạo theo thời gian thực (`station_jobs`).
   - `M9`: Xác thực Chỉ huy (HttpOnly cookie), giải ngũ Scavenger, chân dung 1:1, icon chế tạo, unlock audio trên mobile.
   - `M10–M10.1`: Android installable PWA, VAPID Web Push + Background timeline ticker, Tiếp tế Trạm 09 từ kho (kèm thanh gợi ý 1-click) & sửa độ bền trang bị bằng `repair_kit`.
-- **Database Migration cuối cùng hiện có:** `src/db/migrations/014_m13_10_portraits.sql`
-  - **Bắt buộc:** Mọi migration mới từ `M14` trở đi bắt đầu `015_` trở đi. Không sửa các migration `001_`–`014_` đã áp dụng.
+- **Database Migration cuối cùng hiện có:** `src/db/migrations/015_m13_11_signal_timer_and_supply_log.sql`
+  - **Bắt buộc:** Mọi migration mới từ `M14` trở đi bắt đầu `016_` trở đi. Không sửa các migration `001_`–`015_` đã áp dụng.
 - **Trạng thái Ảnh minh họa (`web/public/assets/sketches/`):**
   - Đã hoàn tất **`40` ảnh `.webp`** (đủ **`30/30` slot gốc** gồm cả `mechanic.webp` & `night_guard.webp`, cộng thêm **`10` chân dung Scavenger đa dạng** `diverse_01.webp` → `diverse_10.webp`; tổng dung lượng **`1.82 MB`**, `0` lỗi 404).
 
@@ -25,12 +25,12 @@
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
 - **Ngày cập nhật:** 2026-12-12
-- **Trạng thái hiện tại:** **M13 + M13.9 + M13.10 & `ASSETS-FINAL` đã hoàn tất 100%** — đủ `40` ảnh `.webp` (`1.82 MB`, gồm `30/30` slot gốc + `10` chân dung Scavenger đa dạng giới tính/tuổi/màu da), ghép `portrait_key` thông minh không trùng lặp trong bể chiêu mộ 12h và giữ vĩnh viễn khi tuyển (migration `014`), cùng lớp hiệu ứng Thời tiết (12 mã) & Ngày/Đêm (`DAWN`/`DAY`/`DUSK`/`NIGHT`) với `mask-image` blur gradient tan mượt vào nền giấy trên `TopCommandBar`.
+- **Trạng thái hiện tại:** **M13 + M13.9 + M13.10 + M13.11 & `ASSETS-FINAL` đã hoàn tất 100%** — bổ sung **Sổ Kiểm Kê Vật Tư & Tài Nguyên** (bảng `supply_ledger` lưu `Trước → Sau` theo giờ mô phỏng, lọc nhanh theo nguồn & nút nhảy từ Tab Chế tạo), **Nhiệm vụ Sóng ngắn có thời lượng rõ ràng & đồng hồ đếm ngược sống `MM:SS`** tự hoàn tất qua `advanceTimeline(simNow)` đồng bộ `time_scale` `1x–100x` + Web Push, nâng cấp **`WeatherAtmosphereLayer` 2 lớp riêng biệt** (lớp khí quyển `z-index: 0` có blur nhẹ + lớp hạt/vệt mưa/tia nắng/tuyết/nhiễu sóng `z-index: 1` **tuyệt đối không blur**, cả 2 dùng `mask-image` tan mượt vào giấy `#EAE2D0`) kèm bộ chọn nhanh Thời tiết/Ngày-Đêm trên `/admin`, Việt hóa 100% `choice_id` (`scan_salvage`...), khớp chủ đề mẫu fallback theo từ khóa headline (không lộ tên riêng đời thực/nhãn `SÓNG RSS · MẪU`), và cảnh báo đỏ rõ lý do khi LLM fallback trên `/admin`.
 - **Trạng thái `ASSETS-FINAL`:** **HOÀN TẤT (`1/1`)** — Đã sinh và nén `.webp` (540×720) thành công cả `mechanic.webp` (52.6 KB), `night_guard.webp` (58.2 KB) và bộ 10 chân dung đa dạng `diverse_01.webp` → `diverse_10.webp` (40–52 KB/ảnh).
 - **Mốc / Task ID đang mở:** Sẵn sàng chuyển sang **`M14.1`** (Giai đoạn D — Dân cư & Xung đột).
-- **Files vừa hoàn tất ở M13.10:** `src/db/migrations/014_m13_10_portraits.sql`, `web/public/assets/sketches/scavengers/{mechanic,night_guard,diverse_01..10}.webp`, `web/src/assets/resolver.ts`, `src/engine/station.ts`, `src/api/app.ts`, `web/src/components/ActivityDossier.tsx`, `web/src/components/WeatherAtmosphereLayer.tsx`, `web/src/components/TopCommandBar.tsx`, `web/src/style.css`, `tests/m13_world_rss_llm_lore.test.ts`, `tests/m11_ux_recovery.test.ts`, `tests/migration.test.ts`.
-- **Test / Build gần nhất:** `validate:config` PASS (15 YAML) · `typecheck` PASS · `npm test` PASS (22/22 files, **83/83 tests**) · `npm run build` PASS · Headless Chrome CDP PASS ở `1440px` và `375px` (`40` `.webp` = `1.82 MB`, 12/12 ảnh mới HTTP 200, ứng viên chiêu mộ 100% ảnh đa dạng không trùng, `WeatherAtmosphereLayer` có `mask-image: linear-gradient(...)` + `blur(16px)` + `pointer-events: none`, 0 lỗi 404/runtime, `overflowX: false`).
-- **Ghi chú bàn giao cho phiên kế tiếp:** Mọi migration mới từ `M14` bắt đầu `015_` trở đi. Trước M14 nên chốt 3 quyết định Nhóm B trong `01-world-design.md`: định mức tiêu hao tài nguyên cư dân, khung 3–4 dân khởi đầu, ngưỡng đình công/lật đổ.
+- **Files vừa hoàn tất ở M13.11:** `src/db/migrations/015_m13_11_signal_timer_and_supply_log.sql`, `src/engine/supplyLedger.ts`, `src/services/newsRssIngest.ts`, `src/services/weatherIngest.ts`, `src/engine/station.ts`, `src/engine/expedition.ts`, `src/engine/world.ts`, `src/engine/crisis.ts`, `src/push/pushService.ts`, `src/api/app.ts`, `web/src/lib/i18n.ts`, `web/src/components/WeatherAtmosphereLayer.tsx`, `web/src/components/PriorityDesk.tsx`, `web/src/components/ActivityDossier.tsx`, `web/src/components/AdminConsole.tsx`, `web/src/main.tsx`, `web/src/style.css`, `tests/m13_world_rss_llm_lore.test.ts`, `tests/migration.test.ts`.
+- **Test / Build gần nhất:** `validate:config` PASS (15 YAML) · `typecheck` PASS · `npm test` PASS (22/22 files, **84/84 tests**) · `npm run build` PASS · Headless Chrome CDP PASS ở `1440px` và `375px` (`.atmo-ambient-layer` `z-index: 0` + `.atmo-particles-layer` `z-index: 1` với `filter: none` và `mask-image: linear-gradient(...)`, xác nhận trực quan Mưa `ACID_RAIN` 26 vệt / Ban đêm `NIGHT` + đèn bàn / Vụ thu bội `SCAVENGER_BOOM` tia nắng + 18 hạt, luồng timer Sóng ngắn `10:00` → Phiếu kết quả tiếng Việt 100% + chip `+/-`, Sổ Kiểm Kê Vật Tư hiển thị `Trước → Sau` + nút nhảy từ Tab Chế tạo, 0 lỗi 404/runtime, `overflowX: false`).
+- **Ghi chú bàn giao cho phiên kế tiếp:** Mọi migration mới từ `M14` bắt đầu `016_` trở đi. Trước M14 nên chốt 3 quyết định Nhóm B trong `01-world-design.md`: định mức tiêu hao tài nguyên cư dân, khung 3–4 dân khởi đầu, ngưỡng đình công/lật đổ.
 
 ---
 
@@ -228,6 +228,15 @@
   - **Kết quả:** PASS 15 YAML; typecheck; tests (sau bổ sung test settings); build; balance simulation; CDP cả hai viewport, đúng lựa chọn Mở niêm phong / Quét cẩn trọng / Bỏ qua niêm phong, resolve thành công, không 404/runtime, không tràn ngang. `/admin` lưu RSS/LLM vào SQLite, API key không trả raw, key rỗng giữ nguyên và chỉ xóa qua xác nhận rõ.
   - **Tiêu chí hoàn thành (DoD):** 100% tests/gates và CDP pass, không regression các mốc trước.
 
+- [x] **`M13.11` — Sổ Kiểm Kê Vật Tư (`Trước → Sau`), Nhiệm vụ Sóng ngắn Đếm ngược, Hiệu ứng Thời tiết 2 lớp Sắc nét & Sửa triệt để Copy RSS/LLM**
+  - **Nội dung:**
+    - Migration `015_m13_11_signal_timer_and_supply_log.sql`: thêm bảng `supply_ledger` và các cột timer (`active_choice_id`, `started_at_utc_ms`, `resolves_at_utc_ms`, `duration_sim_ms`, `pending_cost_json`) trên `world_news_signals`.
+    - `src/engine/supplyLedger.ts` + ghi nhận tại `newsRssIngest`, `expedition`, `station`, `world`, `crisis`, trả `supply_history` trong `GET /api/state` & `GET /api/supply-history`; UI **Sổ Kiểm Kê Vật Tư & Tài Nguyên** (lọc nhanh `Tất cả | Sóng ngắn | Thám hiểm | Chế tạo | Giao dịch | Trạm & Kho`) trong Tab `Thế giới & Sổ cái` + nút nhảy từ Tab `Chế tạo`.
+    - Nhiệm vụ Sóng ngắn minh bạch thời lượng (`10 phút` / `15 phút` / `Tức thì`), trừ chi phí đầu vào ngay, đếm ngược sống `MM:SS` (kèm thời gian thực khi `time_scale > 1`), tự roll xác suất + cộng kho + ghi Sổ Kiểm Kê + lập Phiếu kết quả + đẩy Web Push khi `simNow >= resolves_at_utc_ms` qua `advanceTimeline(simNow)`.
+    - `WeatherAtmosphereLayer` tách 2 lớp riêng biệt (`.atmo-ambient-layer` `z-index: 0` + `.atmo-particles-layer` `z-index: 1` với `filter: none !important`, cả 2 cùng `mask-image: linear-gradient(...)` tan mượt vào `#EAE2D0`) + bộ chọn nhanh Thời tiết & Giờ trong ngày (`POST /api/admin/weather/override`) trên `/admin`.
+    - Việt hóa 100% `choice_id` (`scan_salvage`...), dựng lại chip `+/-` cho cả phiếu cũ, bỏ `SÓNG RSS · MẪU` / `[RSS SÓNG NGẮN]`, khớp mẫu fallback theo từ khóa headline (quân sự, bão/thiên tai, đấu giá/kinh tế...) không lộ tên riêng đời thực, và hiển thị cảnh báo đỏ nêu rõ lý do lỗi LLM trên `/admin`.
+  - **Tiêu chí hoàn thành (DoD):** 100% gates (`validate:config`, `typecheck`, `84/84` tests, `build`) và Chrome CDP (`1440px` & `375px`) pass.
+
 ---
 
 ### M14 (Giai đoạn D) — Dân cư Boong-ke, Xung đột Trong/Ngoài Trạm & Bản sắc Trạm 09 (Phase 3–4)
@@ -300,6 +309,6 @@
 | **`M1` → `M10.1`** | Core + P2 nền + PWA | Engine nền, Web Companion, Push, Resupply | Hoàn tất | `100%` |
 | **`M11`** | **Giai đoạn A** | UX Boong-ke, Dọn Wall-of-text, Tối ưu Ảnh & Tự hồi phục | Hoàn tất | `6 / 6` |
 | **`M12`** | **Giai đoạn B** | Scavenger `R/SR/SSR`, Thức Tỉnh & Cân bằng Chiến đấu | Hoàn tất | `6 / 6` |
-| **`M13` + `M13.9–10`** | **Giai đoạn C** | RSS/LLM Web Config, Phiếu KQ Sóng ngắn, Story Tapes, Blind Vault, 10 Chân dung đa dạng & Hiệu ứng Thời tiết/Ngày-Đêm | Hoàn tất | `100%` |
+| **`M13` + `M13.9–11`** | **Giai đoạn C** | RSS/LLM Web Config, Sóng ngắn đếm ngược, Sổ Kiểm Kê Vật Tư, Story Tapes, Blind Vault, 10 Chân dung đa dạng & FX Thời tiết 2 lớp | Hoàn tất | `100%` |
 | **`M14`** | **Giai đoạn D** | Dân cư, Thủ Trạm 2 lớp, Xung đột & Station Identity | Chưa bắt đầu | `0 / 6` |
 | **`ASSETS-FINAL`** | Bổ sung | `mechanic` & `night_guard` (`30/30` gốc) + 10 ảnh đa dạng (`40` `.webp`) | Hoàn tất | `1 / 1` |
