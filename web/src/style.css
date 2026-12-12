@@ -2066,3 +2066,108 @@ pre {
     flex: 1 1 auto;
   }
 }
+
+/* M10.1: Emergency Station Resupply & Gear Repair Controls */
+.resupply-panel {
+  margin: 14px 0 8px;
+  padding: 14px 15px;
+  background: #FAF6EC;
+  border: 1px solid var(--rule-strong);
+  border-left: 4px solid var(--amber);
+  box-shadow: var(--shadow-soft);
+}
+
+.resupply-panel.is-urgent {
+  border-left-color: var(--red);
+  background: #fbf4f1;
+}
+
+.resupply-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.resupply-head h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+
+.resupply-head .muted {
+  margin: 0;
+  font-size: 12px;
+}
+
+.resupply-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.resupply-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 11px;
+  background: rgba(234, 226, 208, 0.5);
+  border: 1px solid var(--rule);
+  min-width: 0;
+}
+
+.resupply-card.is-stasis {
+  border-color: rgba(158, 42, 43, 0.5);
+  background: rgba(158, 42, 43, 0.06);
+}
+
+.resupply-card-top,
+.resupply-meter {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.resupply-stock,
+.resupply-meter {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.resupply-tag-danger {
+  color: var(--red);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.resupply-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gear-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 620px) {
+  .resupply-panel {
+    padding: 11px;
+  }
+
+  .resupply-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .resupply-actions .btn {
+    flex: 1 1 auto;
+  }
+}

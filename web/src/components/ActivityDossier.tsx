@@ -94,8 +94,23 @@ export function ActivityDossier({
     (data.station.buildings ?? []).find((b: any) => b.building_id === 'workbench')?.level ?? 1
   );
   const healItems = Object.entries(itemCat as Record<string, any>).filter(
-    ([id, def]) => def?.effects && (inventoryMap.get(id) ?? 0) > 0 && id !== 'repair_kit'
+    ([id, def]) =>
+      def?.effects &&
+      (def.effects.hp !== undefined ||
+        def.effects.stamina !== undefined ||
+        def.effects.radiation !== undefined ||
+        def.effects.morale !== undefined) &&
+      (inventoryMap.get(id) ?? 0) > 0
   );
+  const repairKitCount = inventoryMap.get('repair_kit') ?? 0;
+  const repairGearGain = Number(itemCat['repair_kit']?.effects?.repair_gear_durability ?? 12);
+  const resupplyEntries = [
+    { itemId: 'clean_water', resourceKey: 'water', maxKey: 'water_max', stasisKey: 'water_stasis', resLabel: 'Nước', effectKey: 'base_water' },
+    { itemId: 'canned_food', resourceKey: 'food', maxKey: 'food_max', stasisKey: 'food_stasis', resLabel: 'Lương thực', effectKey: 'base_food' },
+    { itemId: 'battery_cell', resourceKey: 'power', maxKey: 'power_max', stasisKey: 'power_stasis', resLabel: 'Điện', effectKey: 'base_power' },
+    { itemId: 'energy_core', resourceKey: 'power', maxKey: 'power_max', stasisKey: 'power_stasis', resLabel: 'Điện', effectKey: 'base_power' },
+  ].filter(entry => Number(itemCat[entry.itemId]?.effects?.[entry.effectKey] ?? 0) > 0);
+  const anyStasis = Boolean(res.water_stasis || res.power_stasis || res.food_stasis);
   const availableGear = allGear.filter(g => !g.is_equipped_by && Number(g.durability) > 0);
   const storyTapeCount = inventoryMap.get('story_tape') ?? 0;
   const mapFragmentCount = inventoryMap.get('map_fragment') ?? 0;
@@ -270,28 +285,52 @@ export function ActivityDossier({
               <p className="muted">Chưa mang trang bị nào.</p>
             ) : (
               <div className="gear-list">
-                {equippedList.map(g => (
+                {equippedList.map(g => {
+                  const needsRepair = Number(g.durability) < Number(g.max_durability);
+                  const repairGearKey = `repair-gear-${g.id}`;
+                  return (
                   <div className="gear-row" key={g.id}>
                     <span>
                       <strong>{localizeGearName(g.name)}</strong> · {GEAR_SLOT_LABELS[g.slot] || g.slot} ({g.durability}/{g.max_durability})
                     </span>
-                                                            <button
-                      type="button"
-                      className="btn btn-sm"
-                      disabled={isAway || busyKey === `unequip-${g.id}`}
-                      onClick={() =>
-                        onAction(
-                          `unequip-${g.id}`,
-                          '/api/actions/station/equip',
-                          { scavengerId: s.id, gearId: g.id, unequip: true },
-                          `Đã tháo ${localizeGearName(g.name)} khỏi ${s.name}.`
-                        )
-                      }
-                    >
-                      Tháo
-                    </button>
+                    <div className="gear-row-actions">
+                      {needsRepair && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          disabled={isAway || repairKitCount < 1 || busyKey === repairGearKey}
+                          title={repairKitCount < 1 ? 'Thiếu Bộ đồ nghề sửa trang bị trong kho.' : `Dùng 1 Bộ đồ nghề sửa trang bị (còn ${repairKitCount})`}
+                          onClick={() =>
+                            onAction(
+                              repairGearKey,
+                              '/api/actions/station/repair-gear',
+                              { gearId: g.id },
+                              `Đã sửa ${localizeGearName(g.name)} (+${repairGearGain} độ bền).`
+                            )
+                          }
+                        >
+                          Sửa độ bền (+{repairGearGain})
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={isAway || busyKey === `unequip-${g.id}`}
+                        onClick={() =>
+                          onAction(
+                            `unequip-${g.id}`,
+                            '/api/actions/station/equip',
+                            { scavengerId: s.id, gearId: g.id, unequip: true },
+                            `Đã tháo ${localizeGearName(g.name)} khỏi ${s.name}.`
+                          )
+                        }
+                      >
+                        Tháo
+                      </button>
+                    </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -419,6 +458,89 @@ export function ActivityDossier({
               subtitle="Không gian hầm sinh tồn trung tâm"
             />
             <PwaPushPanel />
+            <section className={`resupply-panel ${anyStasis ? 'is-urgent' : ''}`} aria-label="Tiếp tế khẩn cho Trạm 09">
+              <div className="resupply-head">
+                <div>
+                  <h3>Tiếp tế khẩn cho Trạm 09</h3>
+                  <p className="muted">
+                    Xả vật tư từ kho vào bể tài nguyên Trạm — không bị khóa khi Tê liệt; đạt từ <strong>20</strong> trở lên sẽ tự gỡ Tê liệt và bật lại công trình.
+                  </p>
+                </div>
+                {anyStasis && <span className="stamp stamp-danger">CẦN TIẾP TẾ GỠ TÊ LIỆT</span>}
+              </div>
+              <div className="resupply-grid">
+                {resupplyEntries.map(entry => {
+                  const gain = Number(itemCat[entry.itemId]?.effects?.[entry.effectKey] ?? 0);
+                  const have = inventoryMap.get(entry.itemId) ?? 0;
+                  const currentVal = Number(res[entry.resourceKey] ?? 0);
+                  const maxVal = Number(res[entry.maxKey] ?? 100);
+                  const inStasis = Boolean(res[entry.stasisKey]);
+                  const isFull = currentVal >= maxVal;
+                  const missingToMax = Math.max(0, maxVal - currentVal);
+                  const quickQty =
+                    have >= 2 && !isFull
+                      ? Math.min(
+                          have,
+                          Math.max(
+                            2,
+                            currentVal < 20
+                              ? Math.ceil((20 - currentVal) / gain)
+                              : Math.min(3, Math.ceil(missingToMax / gain))
+                          ),
+                          Math.max(1, Math.ceil(missingToMax / gain))
+                        )
+                      : 0;
+                  const singleKey = `resupply-${entry.itemId}-1`;
+                  const bulkKey = `resupply-${entry.itemId}-${quickQty}`;
+                  return (
+                    <article className={`resupply-card ${inStasis ? 'is-stasis' : ''}`} key={entry.itemId}>
+                      <div className="resupply-card-top">
+                        <strong>{itemName(entry.itemId)}</strong>
+                        <span className="resupply-stock">Trong kho: <strong>{have}</strong></span>
+                      </div>
+                      <div className="resupply-meter">
+                        <span>{entry.resLabel}: <strong>{currentVal}/{maxVal}</strong></span>
+                        {inStasis && <span className="resupply-tag-danger">TÊ LIỆT</span>}
+                      </div>
+                      <div className="resupply-actions">
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${inStasis && have > 0 ? 'btn-primary' : ''}`}
+                          disabled={have < 1 || isFull || busyKey === singleKey || busyKey === bulkKey}
+                          onClick={() =>
+                            onAction(
+                              singleKey,
+                              '/api/actions/station/resupply',
+                              { itemId: entry.itemId, quantity: 1 },
+                              `Đã nạp ${itemName(entry.itemId)} (+${Math.min(missingToMax, gain)} ${entry.resLabel}) cho Trạm 09.`
+                            )
+                          }
+                        >
+                          {isFull ? `${entry.resLabel} đã đầy` : `Nạp +${gain} ${entry.resLabel}`}
+                        </button>
+                        {quickQty >= 2 && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            disabled={busyKey === singleKey || busyKey === bulkKey}
+                            onClick={() =>
+                              onAction(
+                                bulkKey,
+                                '/api/actions/station/resupply',
+                                { itemId: entry.itemId, quantity: quickQty },
+                                `Đã nạp nhanh ${itemName(entry.itemId)} ×${quickQty} (+${Math.min(missingToMax, gain * quickQty)} ${entry.resLabel}).`
+                              )
+                            }
+                          >
+                            Nạp ×{quickQty} (+{Math.min(missingToMax, gain * quickQty)})
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
             <div className="section-toolbar">
               <h2>Công trình Trạm 09</h2>
               <div className="inline-actions">
@@ -550,16 +672,48 @@ export function ActivityDossier({
               </div>
               {allGear.length > 0 && (
                 <div className="gear-list">
-                  {allGear.map(g => (
+                  {allGear.map(g => {
+                    const holder = g.is_equipped_by ? scavById.get(g.is_equipped_by) : null;
+                    const holderAway = Boolean(holder && holder.status !== 'IDLE');
+                    const needsRepair = Number(g.durability) < Number(g.max_durability);
+                    const repairGearKey = `repair-gear-store-${g.id}`;
+                    return (
                     <div className="gear-row" key={g.id}>
                       <span>
                         <strong>{localizeGearName(g.name)}</strong> · {GEAR_SLOT_LABELS[g.slot] || g.slot} ({g.durability}/{g.max_durability})
                       </span>
-                      <span className="muted">
-                        {g.is_equipped_by ? `Đang mang: ${scavById.get(g.is_equipped_by)?.name || 'Nhân sự'}` : 'Đang cất trong kho'}
-                      </span>
+                      <div className="gear-row-actions">
+                        <span className="muted">
+                          {holder ? `Đang mang: ${holder.name}` : 'Đang cất trong kho'}
+                        </span>
+                        {needsRepair && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            disabled={holderAway || repairKitCount < 1 || busyKey === repairGearKey}
+                            title={
+                              holderAway
+                                ? 'Nhân sự đang ngoài hiện trường.'
+                                : repairKitCount < 1
+                                  ? 'Thiếu Bộ đồ nghề sửa trang bị trong kho.'
+                                  : `Dùng 1 Bộ đồ nghề sửa trang bị (còn ${repairKitCount})`
+                            }
+                            onClick={() =>
+                              onAction(
+                                repairGearKey,
+                                '/api/actions/station/repair-gear',
+                                { gearId: g.id },
+                                `Đã sửa ${localizeGearName(g.name)} (+${repairGearGain} độ bền).`
+                              )
+                            }
+                          >
+                            Sửa độ bền (+{repairGearGain})
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

@@ -3,7 +3,7 @@ import path from 'node:path';
 import YAML from 'yaml';
 import type { GameDatabase } from '../db/connection.js';
 import { EventLedger } from './ledger.js';
-import { getActionLocks } from './heartbeat.js';
+import { getActionLocks, recomputeStasis } from './heartbeat.js';
 import { DeterministicRng } from './rng.js';
 const buildings=YAML.parse(fs.readFileSync(path.resolve(process.cwd(),'config/buildings.yaml'),'utf8')) as any;
 const recipes=YAML.parse(fs.readFileSync(path.resolve(process.cwd(),'config/recipes.yaml'),'utf8')).recipes as any;
@@ -31,7 +31,63 @@ export function fortifyBase(db:GameDatabase,worldId:string,nowUtcMs:number){retu
 export function craftItem(db:GameDatabase,worldId:string,recipeId:string,nowUtcMs:number){const recipe=recipes[recipeId];if(!recipe)throw new Error(`Unknown recipe ${recipeId}`);return db.transaction(()=>{if(db.db.prepare("SELECT 1 FROM station_jobs WHERE world_id=? AND job_type='CRAFT' AND status='IN_PROGRESS'").get(worldId))throw new Error('Another craft job is already in progress');if(locks(db,worldId).includes('building_upgrade'))throw new Error('Power stasis blocks crafting');const bench=db.db.prepare("SELECT level FROM buildings WHERE world_id=? AND building_id='workbench'").get(worldId) as any;if(Number(bench?.level??0)<recipe.workbench_tier)throw new Error('Workbench tier too low');chargeItems(db,worldId,recipe.ingredients);costPower(db,worldId,recipe.power_cost);const duration=Number(recipe.craft_duration_minutes);const id=`job-craft-${worldId}-${recipeId}-${nowUtcMs}`;db.db.prepare("INSERT INTO station_jobs(id,world_id,job_type,target_id,quantity,started_at_utc_ms,finishes_at_utc_ms,status,meta_json) VALUES(?,?,'CRAFT',?,?,?,?, 'IN_PROGRESS',?)").run(id,worldId,recipeId,Number(recipe.output_qty),nowUtcMs,nowUtcMs+duration*60_000,JSON.stringify({output_item:recipe.output_item,output_qty:Number(recipe.output_qty),ingredients:recipe.ingredients,power_cost:Number(recipe.power_cost)}));return {recipeId,jobId:id,started:true,finishes_at_utc_ms:nowUtcMs+duration*60_000,duration_minutes:duration,output_item:recipe.output_item,output_qty:Number(recipe.output_qty)};});}
 export function equipGear(db:GameDatabase,worldId:string,scavengerId:string,gearId:string,nowUtcMs:number){return db.transaction(()=>{const g=db.db.prepare('SELECT * FROM gear_items WHERE id=? AND world_id=?').get(gearId,worldId) as any;if(!g||g.durability<=0)throw new Error('Gear unavailable or broken');db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE world_id=? AND is_equipped_by=? AND slot=?').run(worldId,scavengerId,g.slot);db.db.prepare('UPDATE gear_items SET is_equipped_by=? WHERE id=?').run(scavengerId,gearId);log(db,worldId,'GEAR_EQUIPPED',nowUtcMs,`Equipped ${gearId}`,{scavengerId,gearId,slot:g.slot});return {gearId,slot:g.slot};});}
 export function unequipGear(db:GameDatabase,worldId:string,scavengerId:string,gearId:string,nowUtcMs:number){return db.transaction(()=>{const res=db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE id=? AND world_id=? AND is_equipped_by=?').run(gearId,worldId,scavengerId);if(!res.changes)throw new Error('Gear is not equipped by this Scavenger');log(db,worldId,'GEAR_UNEQUIPPED',nowUtcMs,`Unequipped ${gearId}`,{scavengerId,gearId});return {gearId,equipped:false};});}
-export function healScavenger(db:GameDatabase,worldId:string,scavengerId:string,itemId:string,nowUtcMs:number){const item=itemConfig[itemId];if(!item?.effects)throw new Error('Item has no recovery effects');return db.transaction(()=>{const scav=db.db.prepare('SELECT * FROM scavengers WHERE id=? AND world_id=?').get(scavengerId,worldId) as any;if(!scav)throw new Error('Unknown Scavenger');chargeItems(db,worldId,{[itemId]:1});const hp=Math.min(100,scav.hp+(item.effects.hp??0)),stamina=Math.min(100,scav.stamina+(item.effects.stamina??0)),radiation=Math.max(0,scav.radiation+(item.effects.radiation??0)),morale=Math.min(100,scav.morale+(item.effects.morale??0));db.db.prepare('UPDATE scavengers SET hp=?,stamina=?,radiation=?,morale=?,updated_at_utc_ms=? WHERE id=?').run(hp,stamina,radiation,morale,nowUtcMs,scavengerId);log(db,worldId,'SCAVENGER_HEALED',nowUtcMs,`Used ${itemId}`,{scavengerId,itemId},{hp,stamina,radiation,morale});return {hp,stamina,radiation,morale};});}
+export function healScavenger(db:GameDatabase,worldId:string,scavengerId:string,itemId:string,nowUtcMs:number){const item=itemConfig[itemId];const eff=item?.effects;if(!eff||(eff.hp===undefined&&eff.stamina===undefined&&eff.radiation===undefined&&eff.morale===undefined))throw new Error('Item has no recovery effects');return db.transaction(()=>{const scav=db.db.prepare('SELECT * FROM scavengers WHERE id=? AND world_id=?').get(scavengerId,worldId) as any;if(!scav)throw new Error('Unknown Scavenger');chargeItems(db,worldId,{[itemId]:1});const hp=Math.min(100,scav.hp+(eff.hp??0)),stamina=Math.min(100,scav.stamina+(eff.stamina??0)),radiation=Math.max(0,scav.radiation+(eff.radiation??0)),morale=Math.min(100,scav.morale+(eff.morale??0));db.db.prepare('UPDATE scavengers SET hp=?,stamina=?,radiation=?,morale=?,updated_at_utc_ms=? WHERE id=?').run(hp,stamina,radiation,morale,nowUtcMs,scavengerId);log(db,worldId,'SCAVENGER_HEALED',nowUtcMs,`Used ${itemId}`,{scavengerId,itemId},{hp,stamina,radiation,morale});return {hp,stamina,radiation,morale};});}
+export function resupplyStation(db:GameDatabase,worldId:string,itemId:string,quantity=1,nowUtcMs=Date.now()){
+ const item=itemConfig[itemId];
+ const baseWater=Number(item?.effects?.base_water??0);
+ const baseFood=Number(item?.effects?.base_food??0);
+ const basePower=Number(item?.effects?.base_power??0);
+ if(baseWater<=0&&baseFood<=0&&basePower<=0)throw new Error('Item cannot resupply station resources');
+ const qty=Math.max(1,Math.min(20,Math.floor(Number(quantity)||1)));
+ return db.transaction(()=>{
+  const cur=db.db.prepare('SELECT water,food,power,water_max,food_max,power_max,water_stasis,food_stasis,power_stasis FROM base_resources WHERE world_id=?').get(worldId) as any;
+  if(!cur)throw new Error(`Unknown world ${worldId}`);
+  const canGainWater=baseWater>0&&Number(cur.water)<Number(cur.water_max);
+  const canGainFood=baseFood>0&&Number(cur.food)<Number(cur.food_max);
+  const canGainPower=basePower>0&&Number(cur.power)<Number(cur.power_max);
+  if(!canGainWater&&!canGainFood&&!canGainPower)throw new Error('Station resource already at maximum');
+  chargeItems(db,worldId,{[itemId]:qty});
+  const water=Math.min(Number(cur.water_max),Number(cur.water)+baseWater*qty);
+  const food=Math.min(Number(cur.food_max),Number(cur.food)+baseFood*qty);
+  const power=Math.min(Number(cur.power_max),Number(cur.power)+basePower*qty);
+  const prevFlags={water_stasis:!!cur.water_stasis,food_stasis:!!cur.food_stasis,power_stasis:!!cur.power_stasis};
+  const flags=recomputeStasis({water,food,power,...prevFlags});
+  db.db.prepare('UPDATE base_resources SET water=?,food=?,power=?,water_stasis=?,food_stasis=?,power_stasis=?,is_hibernating=? WHERE world_id=?').run(water,food,power,+flags.water_stasis,+flags.food_stasis,+flags.power_stasis,+flags.is_hibernating,worldId);
+  db.db.prepare("UPDATE buildings SET status=CASE WHEN (?=1 AND building_id='water_purifier') OR (?=1 AND building_id<>'solar_grid') THEN 'PAUSED_HIBERNATION' ELSE 'ACTIVE' END WHERE world_id=?").run(+flags.water_stasis,+flags.power_stasis,worldId);
+  const gained={water:water-Number(cur.water),food:food-Number(cur.food),power:power-Number(cur.power)};
+  const clearedStasis:string[]=[];
+  if(prevFlags.water_stasis&&!flags.water_stasis)clearedStasis.push('Nước');
+  if(prevFlags.food_stasis&&!flags.food_stasis)clearedStasis.push('Lương thực');
+  if(prevFlags.power_stasis&&!flags.power_stasis)clearedStasis.push('Điện');
+  const gainParts=[gained.water>0?`+${gained.water} Nước`:'',gained.food>0?`+${gained.food} Lương thực`:'',gained.power>0?`+${gained.power} Điện`:''].filter(Boolean).join(', ');
+  const stasisNote=clearedStasis.length?` — đã gỡ Tê liệt ${clearedStasis.join(', ')} và mở lại công trình`:'';
+  const message=`Tiếp tế Trạm 09: dùng ${item.name} ×${qty} (${gainParts})${stasisNote}.`;
+  log(db,worldId,'STATION_RESUPPLIED',nowUtcMs,message,{itemId,quantity:qty,gained,clearedStasis},{resources:{water,food,power,...flags},telegraph_esp32:message});
+  return {itemId,quantity:qty,gained,clearedStasis,resources:{water,food,power,...flags}};
+ });
+}
+export function repairGear(db:GameDatabase,worldId:string,gearId:string,nowUtcMs:number){
+ const kit=itemConfig['repair_kit'];
+ const gain=Number(kit?.effects?.repair_gear_durability??0);
+ if(gain<=0)throw new Error('repair_kit has no durability effect');
+ return db.transaction(()=>{
+  const gear=db.db.prepare('SELECT id,name,slot,durability,max_durability,is_equipped_by FROM gear_items WHERE id=? AND world_id=?').get(gearId,worldId) as any;
+  if(!gear)throw new Error('Unknown gear item');
+  if(gear.is_equipped_by){
+   const holder=db.db.prepare('SELECT id,status FROM scavengers WHERE id=? AND world_id=?').get(gear.is_equipped_by,worldId) as any;
+   if(holder&&holder.status!=='IDLE')throw new Error('Scavenger must be IDLE to repair equipped gear');
+  }
+  const curDur=Number(gear.durability),maxDur=Number(gear.max_durability);
+  if(curDur>=maxDur)throw new Error('Gear is already at maximum durability');
+  chargeItems(db,worldId,{repair_kit:1});
+  const nextDur=Math.min(maxDur,curDur+gain);
+  db.db.prepare('UPDATE gear_items SET durability=? WHERE id=? AND world_id=?').run(nextDur,gearId,worldId);
+  const repaired=nextDur-curDur;
+  const message=`Đã sửa ${gear.name} (+${repaired} độ bền → ${nextDur}/${maxDur}).`;
+  log(db,worldId,'GEAR_REPAIRED',nowUtcMs,message,{gearId,itemId:'repair_kit',from:curDur,to:nextDur},{durability:nextDur,max_durability:maxDur,repaired,telegraph_esp32:message});
+  return {gearId,name:gear.name,durability:nextDur,max_durability:maxDur,repaired};
+ });
+}
 export function restScavenger(db:GameDatabase,worldId:string,scavengerId:string,nowUtcMs:number){return db.transaction(()=>{if(locks(db,worldId).includes('water_consuming_recovery'))throw new Error('Water stasis locks recovery actions');const s=db.db.prepare('SELECT * FROM scavengers WHERE id=? AND world_id=?').get(scavengerId,worldId) as any;if(!s)throw new Error('Unknown Scavenger');const r=db.db.prepare('UPDATE base_resources SET water=water-2,food=food-2 WHERE world_id=? AND water>=12 AND food>=12').run(worldId);if(!r.changes)throw new Error('Insufficient water or food to rest');const cap=(db.db.prepare('SELECT food_stasis FROM base_resources WHERE world_id=?').get(worldId) as any).food_stasis?60:100;const stamina=Math.min(cap,s.stamina+30);db.db.prepare('UPDATE scavengers SET stamina=?,updated_at_utc_ms=? WHERE id=?').run(stamina,nowUtcMs,scavengerId);log(db,worldId,'SCAVENGER_RESTED',nowUtcMs,`Rested ${s.name}`,{scavengerId,cost:{water:2,food:2}},{stamina});return {stamina};});}
 export function dischargeScavenger(db:GameDatabase,worldId:string,scavengerId:string,nowUtcMs:number){return db.transaction(()=>{const scav=db.db.prepare('SELECT id,name,status,hp FROM scavengers WHERE id=? AND world_id=?').get(scavengerId,worldId) as any;if(!scav)throw new Error('Unknown Scavenger');if(scav.status==='DEAD'||Number(scav.hp)<=0)throw new Error('Cannot discharge a deceased Scavenger');if(scav.status==='DISCHARGED')throw new Error('Scavenger already discharged');if(scav.status!=='IDLE')throw new Error('Scavenger must be IDLE to discharge');const alive=Number((db.db.prepare("SELECT COUNT(*) n FROM scavengers WHERE world_id=? AND status NOT IN ('DEAD','DISCHARGED') AND hp>0").get(worldId) as any).n);if(alive<=1)throw new Error('Cannot discharge the last living Scavenger');const gear=db.db.prepare('SELECT id,name FROM gear_items WHERE world_id=? AND is_equipped_by=?').all(worldId,scavengerId) as any[];db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE world_id=? AND is_equipped_by=?').run(worldId,scavengerId);db.db.prepare("UPDATE scavengers SET status='DISCHARGED',updated_at_utc_ms=? WHERE id=? AND world_id=? AND status='IDLE'").run(nowUtcMs,scavengerId,worldId);const message=`${scav.name} đã rời Trạm 09; trang bị được trả về kho.`;log(db,worldId,'SCAVENGER_DISCHARGED',nowUtcMs,message,{scavengerId,name:scav.name,returnedGear:gear.map(g=>g.id)},{telegraph_esp32:message},['PRAGMATIC']);return {scavengerId,name:scav.name,status:'DISCHARGED',returnedGear:gear};});}
 export const MAX_LIVING_SCAVENGERS = 6;

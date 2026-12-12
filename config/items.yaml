@@ -34,12 +34,14 @@ items:
   battery_cell:
     name: "Cell pin lưu trữ"
     category: "material"
+    effects: { base_power: 15 }
   alloy_plate:
     name: "Thép hợp kim"
     category: "material"
   energy_core:
     name: "Lõi năng lượng"
     category: "material"
+    effects: { base_power: 40 }
 
   # Mở khóa & Sửa chữa
   filter_mask:

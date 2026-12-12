@@ -161,12 +161,14 @@ items:
   battery_cell:
     name: "Cell pin lÆ°u trá»¯"
     category: "material"
+    effects: { base_power: 15 }
   alloy_plate:
     name: "ThÃ©p há»£p kim"
     category: "material"
   energy_core:
     name: "LÃµi nÄƒng lÆ°á»£ng"
     category: "material"
+    effects: { base_power: 40 }
 
   # Má»Ÿ khÃ³a & Sá»­a chá»¯a
   filter_mask:
