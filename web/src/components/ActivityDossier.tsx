@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { apiRequest } from '../lib/api';
 import {
   ATTITUDE_LABELS,
@@ -749,11 +750,10 @@ export function ActivityDossier({
               })}
             </div>
 
-            {dispatchOpen && selectedZone && (
-              <div className="dispatch-backdrop" onClick={()=>setDispatchOpen(false)} />
-            )}
-            {dispatchOpen && selectedZone && (
-              <div className="dossier-sheet dispatch-panel" role="dialog" aria-modal="true" aria-label="Lập Lệnh Thám Hiểm">
+            {dispatchOpen && selectedZone && createPortal(
+              <>
+                <div className="dispatch-backdrop" onClick={()=>setDispatchOpen(false)} />
+                <div className="dossier-sheet dispatch-panel" role="dialog" aria-modal="true" aria-label="Lập Lệnh Thám Hiểm">
                 <button type="button" className="btn" onClick={()=>setDispatchOpen(false)}>Đóng ×</button>
                 <h3>Lập Lệnh Thám Hiểm · {selectedZone.name}</h3>
                 <p className="meta-line">{TIER_LABELS[selectedZone.tier] || `Cấp ${selectedZone.tier}`}</p>{(()=>{const b=beacons.find((x:any)=>x.zone_id===selectedZone.id);return b?<div className="beacon-alert"><strong>Di vật của {b.scavenger_name}</strong><div>{(b.gear??[]).map((g:any)=>localizeGearName(g.name)).join(', ')||'Không còn trang bị thu hồi được'}</div><small>Cơ chế thu hồi: Cử nhân sự tới khu vực này và hoàn tất chuyến thám hiểm trở về Trạm an toàn để tự động thu hồi toàn bộ trang bị rơi về kho.</small></div>:null;})()}
@@ -777,7 +777,7 @@ export function ActivityDossier({
                       ))}
                     </select>
 
-                    <div className="dispatch-roster-cards">{scavengers.map(s=>{const away=s.status!=='IDLE';const expedition=activeExpByScav.get(s.id);const remaining=expedition?Math.max(0,Math.ceil((Number(expedition.started_at_utc_ms)+Number(expedition.total_duration_ms)-nowMs)/60000)):0;return <button type="button" key={s.id} disabled={away} className={`dispatch-person ${dispatchScavId===s.id?'is-picked':''} ${away?'is-away':''}`} onClick={()=>setDispatchScavId(s.id)}><SketchFrame category="scavengers" id={s.id} title={s.name} compact/><span><strong>{s.name}</strong><small>{bgCat[s.background_id]?.name||'Nhân sự'} · {away?`Đang ngoài thực địa · còn ${remaining} phút`:'Sẵn sàng'}</small><small>Máu {s.hp} · Thể lực {s.stamina} · Tinh thần {s.morale}</small><small>{(s.traits??[]).map((t:string)=>TRAIT_LABELS[t]||t).join(', ')} · {s.gear?.map((g:any)=>g.name).join(', ')||'Chưa có trang bị'}</small></span></button>})}</div>
+                    <div className="dispatch-roster-cards">{scavengers.map(s=>{const deceased=s.status==='DEAD'||Number(s.hp)<=0;const away=s.status!=='IDLE';const expedition=activeExpByScav.get(s.id);const remaining=expedition?Math.max(0,Math.ceil((Number(expedition.started_at_utc_ms)+Number(expedition.total_duration_ms)-nowMs)/60000)):0;const deathZone=(data.fallen??[]).find((f:any)=>f.id===s.id)?.zone_name;const stateLabel=deceased?`Đã hy sinh${deathZone?` · ${deathZone}`:''}`:away?`Đang ngoài thực địa · còn ${remaining} phút`:'Sẵn sàng';return <button type="button" key={s.id} disabled={away||deceased} className={`dispatch-person ${dispatchScavId===s.id?'is-picked':''} ${away?'is-away':''} ${deceased?'is-deceased':''}`} onClick={()=>setDispatchScavId(s.id)}><SketchFrame category="scavengers" id={s.id} title={s.name} compact/><span><strong>{s.name}</strong><small>{bgCat[s.background_id]?.name||'Nhân sự'} · {stateLabel}</small><small>Máu {s.hp} · Thể lực {s.stamina} · Tinh thần {s.morale}</small><small>{(s.traits??[]).map((t:string)=>TRAIT_LABELS[t]||t).join(', ')} · {s.gear?.map((g:any)=>g.name).join(', ')||'Chưa có trang bị'}</small></span></button>})}</div>
                     {dispatchScav && (
                       <div className="dispatch-summary">
                         <p>
@@ -839,8 +839,9 @@ export function ActivityDossier({
                     </button>
                   </>
                 )}
-              </div>
-            )}
+                </div>
+              </>
+            , document.body)}
           </div>
         )}
 
