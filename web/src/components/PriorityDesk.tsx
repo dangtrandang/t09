@@ -151,6 +151,13 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
             const trait = scav?.traits?.[0];
             const remaining = `Tự quyết sau: ${formatCountdown(e.waiting_deadline_utc_ms, nowMs)}${realRemainingLabel(Number(e.waiting_deadline_utc_ms))}`;
             const waitingLabel = WAITING_TYPE_LABELS[e.waiting_type] || 'Chờ chỉ thị';
+            const pendingEvent = e.pending_event ?? {};
+            const exposure = pendingEvent.threatExposure ?? {};
+            const threatId = Object.keys(exposure).sort((a,b) => Number(exposure[b]) - Number(exposure[a]))[0];
+            const threatName = threatId ? threats[threatId]?.name : null;
+            const encounterTitle = pendingEvent.kind === 'ENCOUNTER'
+              ? `Đụng độ ${threatName || 'mối đe dọa chưa rõ'}`
+              : pendingEvent.kind === 'BLIND_VAULT' ? 'Phát hiện Kho Bí Mật' : 'Sự cố hiện trường';
 
             return (
               <article className="desk-slip order-card" key={e.id}>
@@ -161,6 +168,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                 <p className="meta-line">
                   Nhân sự: <strong>{scav?.name || 'Chưa rõ'}</strong> · {waitingLabel}
                 </p>
+                <p className="encounter-detail">{encounterTitle}</p>
                 <p className="meta-line">
                   Thời gian chờ còn lại: <strong>{remaining}</strong>
                 </p>
@@ -180,7 +188,8 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                 <p className="autonomy-note">
                   Nếu hết thời gian chờ chỉ thị, nhân sự sẽ tự chọn phương án theo tính cách và gửi báo cáo năm phần về trạm.
                 </p>
-                <div className="action-stack">
+                <p className="order-action-label">Chọn chỉ thị thực địa:</p>
+                <div className="action-stack order-action-stack">
                   {(['FIGHT', 'COUNTERMEASURE', 'RETREAT', 'NEGOTIATE'] as const).map(act => {
                     const reqKey = `order-${e.id}-${act}`;
                     return (

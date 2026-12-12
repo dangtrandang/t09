@@ -1565,9 +1565,13 @@ pre {
 .order-card .autonomy-note span, .order-card .card-head { color:#f1eee8; }
 .order-card .stamp { color:#f1eee8; border-color:#d0b99e; }
 .order-card .risk-box { background:rgba(255,255,255,.09); border-color:rgba(255,255,255,.25); }
-.order-card .btn-action { color:#f5f2ed; background:#3f2b20; border-color:#d0b99e; }
-.order-card .btn-action:hover:not(:disabled) { background:#2f2119; color:#fff; }
+.order-card .btn-action { color:#f5f2ed; background:#3f2b20; border:1px solid #c7aa8c; border-left:4px solid #d7b16e; box-shadow:0 2px 5px rgba(20,12,8,.24); transition:background .15s ease, transform .15s ease, box-shadow .15s ease; }
+.order-card .btn-action:hover:not(:disabled) { background:#2f2119; color:#fff; transform:translateY(-1px); box-shadow:0 4px 8px rgba(20,12,8,.34); }
+.order-card .btn-action:focus-visible { outline:2px solid #f0c878; outline-offset:2px; }
 .order-card .btn-action small { color:#e2d9cf; }
+.encounter-detail { margin:9px 0; padding:8px 10px; color:#fff4dc; background:rgba(24,16,11,.34); border-left:3px solid #d7b16e; font-weight:700; }
+.order-action-label { margin:14px 0 0; color:#fff4dc; font-size:12px; font-weight:700; letter-spacing:.04em; }
+.order-action-stack { margin-top:6px; }
 .ambient-toggle { white-space:nowrap; font-size:12px; }
 .ambient-toggle.is-playing { color:#f5f2ed; background:#3e5143; border-color:#657e68; }
 

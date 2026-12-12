@@ -68,6 +68,13 @@ describe('M6 causal expedition timeline', () => {
     expect((db.db.prepare('SELECT phase FROM expeditions WHERE id=?').get(trip.id) as any).phase).toBe('COMPLETED');
     expect((db.db.prepare('SELECT status FROM scavengers WHERE id=?').get('scav-cautious') as any).status).toBe('IDLE');
     expect((db.db.prepare('SELECT COUNT(*) n FROM return_reports WHERE expedition_id=?').get(trip.id) as any).n).toBe(1);
+    const report = JSON.parse((db.db.prepare('SELECT report_json FROM return_reports WHERE expedition_id=?').get(trip.id) as any).report_json);
+    const dispatchedAt = Number((db.db.prepare("SELECT json_extract(log_json, '$[0].at') AS dispatched_at FROM expeditions WHERE id=?").get(trip.id) as any).dispatched_at);
+    expect(report.journey_logs.length).toBeGreaterThan(1);
+    expect(report.journey_logs.every((log: any) => Number(log.at) >= dispatchedAt)).toBe(true);
+    expect(report.journey_logs.map((log: any) => Number(log.at))).toEqual([...report.journey_logs].map((log: any) => Number(log.at)).sort((a: number,b: number) => a-b));
+    expect(report.journey_logs.some((log: any) => log.text.includes('Bắt đầu hành trình trở về'))).toBe(true);
+    expect(report.journey_logs.at(-1).text).toContain('Về tới Trạm');
     expect(returned.json().priority_queue.waiting_orders.some((e: any) => e.id === trip.id)).toBe(false);
   });
 
