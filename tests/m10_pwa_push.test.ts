@@ -182,6 +182,8 @@ describe('M10 PWA, VAPID Web Push & background timeline ticker', () => {
       tickerInterval1xMs: 60_000,
       tickerIntervalFastMs: 60_000,
     });
+    // Pin deterministic world seed so encounter/blind-vault RNG is 100% reproducible on CI
+    db.db.prepare("UPDATE worlds SET world_seed='m10-deterministic-seed' WHERE id='station-09'").run();
 
     await app.inject({
       method: 'POST',
