@@ -960,6 +960,19 @@ pre {
   gap: 20px;
   align-items: start;
 }
+.roster-subtabs { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 18px; border-bottom:1px solid var(--rule-strong); }
+.roster-subtabs button { border:1px solid var(--rule-strong); border-bottom:0; padding:9px 14px; background:var(--folder); color:var(--ink-muted); font-weight:700; cursor:pointer; }
+.roster-subtabs button.is-active { background:var(--card); color:var(--ink); box-shadow:inset 0 -3px var(--amber); }
+.roster-subtabs button.has-deceased:not(.is-active) { color:#923f37; }
+.recruit-capacity { margin:0 0 10px; }
+.recruit-details { display:flex; flex-direction:column; gap:5px; margin-top:10px; font-size:13px; line-height:1.55; }
+.recruit-hint { margin:8px 0 0; color:var(--ink-muted); font-size:12px; }
+.legacy-grid { display:grid; gap:14px; }
+.legacy-card { display:grid; grid-template-columns:120px minmax(0,1fr); gap:16px; align-items:start; }
+.legacy-card .sketch-frame { width:120px; aspect-ratio:4/5; }
+.legacy-content p { margin:6px 0; }
+.legacy-beacon { margin-top:10px; padding:10px; background:#f3ead8; border-left:3px solid var(--amber); line-height:1.5; }
+@media(max-width:620px){.legacy-card{grid-template-columns:82px minmax(0,1fr);gap:10px}.legacy-card .sketch-frame{width:82px}.roster-subtabs button{flex:1 1 100%;text-align:left}}
 
 .roster-list {
   display: flex;

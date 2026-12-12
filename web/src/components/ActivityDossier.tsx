@@ -51,7 +51,9 @@ export function ActivityDossier({
 }: ActivityDossierProps) {
   const res = data.station.resources;
   const scavengers: any[] = data.roster.scavengers ?? [];
-  const idleScavengers = scavengers.filter(s => s.status === 'IDLE');
+  const livingScavengers = scavengers.filter(s => s.status !== 'DEAD' && Number(s.hp) > 0);
+  const deceasedScavengers = scavengers.filter(s => s.status === 'DEAD' || Number(s.hp) <= 0);
+  const idleScavengers = livingScavengers.filter(s => s.status === 'IDLE');
   const zones: any[] = data.zones ?? [];
   const activeExpeditions: any[] = (data.expeditions ?? []).filter(
     (e: any) => !['COMPLETED', 'FAILED_DEAD'].includes(e.phase)
@@ -73,6 +75,7 @@ export function ActivityDossier({
   const [healItemId, setHealItemId] = useState<string>('herbal_medkit');
   const [recruitName, setRecruitName] = useState<string>('');
   const [recruitBg, setRecruitBg] = useState<string>('electrician');
+  const [rosterView, setRosterView] = useState<'active' | 'legacy'>('active');
   const [tapeText, setTapeText] = useState<string>('');
 
   const allGear: any[] = data.gear ?? [];
@@ -98,10 +101,10 @@ export function ActivityDossier({
   }, [availableGear, equipGearId]);
 
   useEffect(() => {
-    if (!scavengers.some(s => s.id === selectedScavId)) {
-      setSelectedScavId(scavengers[0]?.id ?? '');
+    if (!livingScavengers.some(s => s.id === selectedScavId)) {
+      setSelectedScavId(livingScavengers[0]?.id ?? '');
     }
-  }, [scavengers, selectedScavId]);
+  }, [livingScavengers, selectedScavId]);
 
   useEffect(() => {
     if (!idleScavengers.some(s => s.id === dispatchScavId)) {
@@ -131,7 +134,7 @@ export function ActivityDossier({
     };
   }, [activeTab, selectedZoneId, dispatchScavId, res.food_stasis]);
 
-  const selectedScav = scavengers.find(s => s.id === selectedScavId) ?? scavengers[0] ?? null;
+  const selectedScav = livingScavengers.find(s => s.id === selectedScavId) ?? livingScavengers[0] ?? null;
   const selectedZone = zones.find(z => z.id === selectedZoneId) ?? zones[0] ?? null;
   const dispatchScav = idleScavengers.find(s => s.id === dispatchScavId) ?? null;
   const zoneById = useMemo(() => new Map(zones.map(z => [z.id, z])), [zones]);
@@ -568,76 +571,36 @@ export function ActivityDossier({
           </div>
         )}
 
-        {activeTab === 'roster' && (
-          <div className="tab-section">
-            <h2>Đội ngũ Trạm 09 ({scavengers.length})</h2>{(data.fallen??[]).length>0&&<section className="fallen-legacy"><h3>Di sản của người đã hy sinh</h3>{data.fallen.map((f:any)=><p key={f.id}><strong>{f.name}</strong> · {f.zone_name} · {f.beacon?.recovered?'Di vật đã thu hồi về kho':f.beacon?.active?'Trang bị vẫn nằm ngoài hiện trường':'Không còn tín hiệu di vật'}</p>)}</section>}
-            <div className="roster-layout">
-              <div className="roster-list" role="listbox" aria-label="Danh sách nhân sự">
-                {scavengers.map(s => {
-                  const bgName = bgCat[s.background_id]?.name || 'Nhân sự';
-                  const active = selectedScav?.id === s.id;
-                  const exp = activeExpByScav.get(s.id);
-                  const mission = exp ? formatMissionInfo(exp) : null;
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      role="option"
-                      aria-selected={active}
-                      className={`roster-item ${active ? 'is-selected' : ''}`}
-                      onClick={() => setSelectedScavId(s.id)}
-                    >
-                      <span className="roster-item-info">
-                        <span className="roster-name-row">
-                          <strong>{s.name}</strong>
-                          <span className={`roster-status ${s.status === 'IDLE' ? 'is-ok' : 'is-warn'}`}>
-                            {mission ? `${mission.phaseLabel} · ${mission.shortRemaining}` : STATUS_LABELS[s.status] || s.status}
-                          </span>
-                        </span>
-                        <small>{mission ? `${bgName} · ${mission.zoneName}` : bgName}</small>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              {selectedScav && renderScavengerDetail(selectedScav)}
-            </div>
 
-            <div className="dossier-sheet recruit-box">
-              <h3>Chiêu mộ nhân sự mới</h3>
-              <div className="recruit-row">
-                <input
-                  type="text"
-                  className="field-input"
-                  placeholder="Nhập tên nhân sự mới..."
-                  value={recruitName}
-                  onChange={e => setRecruitName(e.target.value)}
-                />
-                <select className="field-select" value={recruitBg} onChange={e => setRecruitBg(e.target.value)}>
-                  {Object.entries(bgCat as Record<string, any>).map(([id, def]) => (
-                    <option key={id} value={id}>
-                      {def.name}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={!recruitName.trim() || busyKey === 'recruit'}
-                  onClick={async () => {
-                    await onAction(
-                      'recruit',
-                      '/api/actions/station/recruit',
-                      { name: recruitName.trim(), backgroundId: recruitBg },
-                      `Đã chiêu mộ ${recruitName.trim()} vào Trạm 09.`
-                    );
-                    setRecruitName('');
-                  }}
-                >
-                  Chiêu mộ
-                </button>
-              </div>
+
+        {activeTab === 'roster' && (
+          <div className="tab-section roster-section">
+            <h2>Đội ngũ Trạm 09</h2>
+            <div className="roster-subtabs" role="tablist" aria-label="Hồ sơ đội ngũ">
+              <button type="button" role="tab" aria-selected={rosterView==='active'} className={rosterView==='active'?'is-active':''} onClick={()=>setRosterView('active')}>Đội hình hiện tại ({livingScavengers.length})</button>
+              <button type="button" role="tab" aria-selected={rosterView==='legacy'} className={`${rosterView==='legacy'?'is-active':''} ${deceasedScavengers.length?'has-deceased':''}`} onClick={()=>setRosterView('legacy')}>Di sản · Đã hy sinh ({deceasedScavengers.length})</button>
             </div>
+            {rosterView==='active' ? <>
+              <div className="roster-layout">
+                <div className="roster-list" role="listbox" aria-label="Đội hình còn sống">
+                  {livingScavengers.map(s=>{const bgName=bgCat[s.background_id]?.name||'Nhân sự';const active=selectedScav?.id===s.id;const exp=activeExpByScav.get(s.id);const mission=exp?formatMissionInfo(exp):null;return <button key={s.id} type="button" role="option" aria-selected={active} className={`roster-item ${active?'is-selected':''}`} onClick={()=>setSelectedScavId(s.id)}><span className="roster-item-info"><span className="roster-name-row"><strong>{s.name}</strong><span className={`roster-status ${s.status==='IDLE'?'is-ok':'is-warn'}`}>{mission?`${mission.phaseLabel} · ${mission.shortRemaining}`:STATUS_LABELS[s.status]||s.status}</span></span><small>{mission?`${bgName} · ${mission.zoneName}`:bgName}</small></span></button>})}
+                </div>
+                {selectedScav&&renderScavengerDetail(selectedScav)}
+              </div>
+              <div className="dossier-sheet recruit-box">
+                <h3>Chiêu mộ nhân sự mới</h3>
+                <p className="recruit-capacity">Quân số hiện tại: <strong>{livingScavengers.length} / {data.recruitment?.max_living??6} nhân sự còn sống</strong></p>
+                <div className="recruit-row">
+                  <input type="text" className="field-input" placeholder="Nhập tên nhân sự mới..." value={recruitName} onChange={e=>setRecruitName(e.target.value)} />
+                  <select className="field-select" value={recruitBg} onChange={e=>setRecruitBg(e.target.value)}>{Object.entries(bgCat as Record<string,any>).map(([id,def])=><option key={id} value={id}>{def.name}</option>)}</select>
+                  <button type="button" className="btn btn-primary" disabled={!recruitName.trim()||livingScavengers.length>=(data.recruitment?.max_living??6)||busyKey==='recruit'} onClick={async()=>{await onAction('recruit','/api/actions/station/recruit',{name:recruitName.trim(),backgroundId:recruitBg},`Đã chiêu mộ ${recruitName.trim()} vào Trạm 09.`);setRecruitName('');}}>Chiêu mộ</button>
+                </div>
+                <div className="recruit-details"><span><strong>Chi phí:</strong> {Object.keys(data.recruitment?.cost??{}).length?Object.entries(data.recruitment.cost).map(([id,n])=>`${itemName(id)} ×${n}`).join(' · '):'Miễn phí (không tiêu hao tài nguyên)'}</span><span><strong>Nghề:</strong> {bgCat[recruitBg]?.name||recruitBg} — {bgCat[recruitBg]?.radio_tone||'Nhân sự đa năng'} Trait mặc định: Thực dụng.</span></div>
+                <p className="recruit-hint">{busyKey==='recruit'?'Đang xử lý yêu cầu chiêu mộ…':livingScavengers.length>=(data.recruitment?.max_living??6)?'Đã đầy quân số; cần mất hoặc giải ngũ một nhân sự còn sống.':!recruitName.trim()?'Nhập tên để mở khóa nút chiêu mộ.':'Sẵn sàng chiêu mộ — không bị khóa bởi tình trạng Tê liệt tài nguyên.'}</p>
+              </div>
+            </> : <section className="legacy-grid" aria-label="Hồ sơ tưởng niệm">
+              {deceasedScavengers.length===0?<p className="muted">Chưa có nhân sự hy sinh. Mong rằng hồ sơ này sẽ luôn trống.</p>:deceasedScavengers.map((f:any)=><article className="legacy-card dossier-sheet" key={f.id}><SketchFrame category="scavengers" id={f.id} fallbackId={f.background_id} title={f.name} subtitle={bgCat[f.background_id]?.name||'Nhân sự'} compact/><div className="legacy-content"><div className="card-head"><h3>{f.name}</h3><span className="stamp stamp-danger">ĐÃ HY SINH</span></div><p><strong>Nghề nghiệp:</strong> {bgCat[f.background_id]?.name||'Nhân sự'}</p><p><strong>Nơi tử nạn:</strong> {f.zone_name||'Chưa xác định'}</p><p><strong>Thời điểm:</strong> {f.died_at_utc_ms?formatDayClock(Number(f.died_at_utc_ms)):'Chưa ghi nhận'}</p><p><strong>Chuyến đi cuối:</strong> {f.cause||f.last_trip||'Chưa rõ nguyên nhân'}</p><p><strong>Nguyên nhân / ghi nhận:</strong> {f.last_trip||'Không có báo cáo chi tiết'}</p><div className="legacy-beacon"><strong>Di vật:</strong> {f.beacon?.recovered?'Đã thu hồi về kho Trạm 09':f.beacon?.active?<>Đang phát tín hiệu tại {f.zone_name}: {(f.gear??[]).map((g:any)=>localizeGearName(g.name)).join(', ')||'không còn trang bị' } — cử người tới để thu hồi.</>:'Không còn tín hiệu di vật.'}</div></div></article>)}
+            </section>}
           </div>
         )}
 
