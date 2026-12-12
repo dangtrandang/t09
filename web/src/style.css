@@ -873,11 +873,12 @@ pre {
   color: var(--ink-muted);
 }
 
-.sketch-path {
+  .sketch-path {
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--steel);
-  word-break: break-all;
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 
 /* ===========================
@@ -1473,4 +1474,34 @@ pre {
 .vault-item {
   padding: 8px 0;
   border-bottom: 1px dotted var(--rule-strong);
+}
+
+/* M4.5: Active Mission Box & Field Lock */
+.mission-box {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  background: rgba(180, 101, 29, 0.09);
+  border-left: 3px solid var(--amber);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.mission-box-title {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber);
+  margin-bottom: 4px;
+}
+
+.field-lock-note {
+  margin: 6px 0;
+  padding: 6px 9px;
+  background: rgba(158, 42, 43, 0.07);
+  border-left: 2px solid var(--red);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--red);
 }

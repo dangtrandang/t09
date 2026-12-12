@@ -27,7 +27,7 @@ export function getSketchCandidates(
 }
 
 export function getPrimarySketchPath(category: SketchCategory, id: string): string {
-  return `assets/sketches/${category}/${id}.webp`;
+  return `${category}/${id}.webp`;
 }
 
 export function getAspectClass(category: SketchCategory): 'banner' | 'portrait' | 'landscape' {

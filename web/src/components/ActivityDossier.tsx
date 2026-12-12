@@ -12,6 +12,8 @@ import {
   TIER_LABELS,
   TRAIT_AUTONOMY_HINT,
   TRAIT_LABELS,
+  formatDayClock,
+  formatRemainingHours,
   localizeGearName,
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
@@ -130,6 +132,40 @@ export function ActivityDossier({
   const dispatchScav = idleScavengers.find(s => s.id === dispatchScavId) ?? null;
   const zoneById = useMemo(() => new Map(zones.map(z => [z.id, z])), [zones]);
   const scavById = useMemo(() => new Map(scavengers.map(s => [s.id, s])), [scavengers]);
+  const activeExpByScav = useMemo(
+    () => new Map<string, any>(activeExpeditions.map(e => [e.scavenger_id, e])),
+    [activeExpeditions]
+  );
+  const nowMs = Number(data.world?.simulatedClockUtcMs ?? Date.now());
+
+  const formatMissionInfo = (exp: any) => {
+    const z = zoneById.get(exp.zone_id);
+    const totalMin = Math.max(1, Math.round(Number(exp.total_duration_ms || 0) / 60_000));
+    const etaMs = Number(exp.started_at_utc_ms) + Number(exp.total_duration_ms || 0);
+    const remainMin = Math.max(0, Math.ceil((etaMs - nowMs) / 60_000));
+    const etaDate = new Date(etaMs);
+    const etaClock = `${String(etaDate.getHours()).padStart(2, '0')}:${String(etaDate.getMinutes()).padStart(2, '0')}`;
+    const remainingText =
+      exp.phase === 'WAITING_ORDER' && exp.waiting_deadline_utc_ms
+        ? `Đang chờ chỉ thị: ${formatRemainingHours(exp.waiting_deadline_utc_ms, nowMs).toLowerCase()}`
+        : remainMin > 0
+          ? `Còn ${remainMin} phút`
+          : 'Sắp về tới Trạm';
+    return {
+      zoneName: z?.name || exp.zone_id,
+      tier: z?.tier,
+      phaseLabel: STATUS_LABELS[exp.phase] || exp.phase,
+      totalMin,
+      remainingText,
+      etaText: exp.phase === 'WAITING_ORDER' ? 'Tạm dừng chờ chỉ thị' : `${etaClock} · ${formatDayClock(etaMs).split(' · ')[0]}`,
+      shortRemaining:
+        exp.phase === 'WAITING_ORDER' && exp.waiting_deadline_utc_ms
+          ? formatRemainingHours(exp.waiting_deadline_utc_ms, nowMs)
+          : remainMin > 0
+            ? `còn ${remainMin}p`
+            : 'sắp về',
+    };
+  };
 
   const renderScavengerDetail = (s: any) => {
     const trait = s.traits?.[0];
@@ -139,6 +175,9 @@ export function ActivityDossier({
     const staminaVal = Number(s.stamina ?? 0);
     const moraleVal = Number(s.morale ?? 0);
     const radVal = Number(s.radiation ?? 0);
+    const activeExp = activeExpByScav.get(s.id);
+    const mission = activeExp ? formatMissionInfo(activeExp) : null;
+    const isAway = s.status !== 'IDLE';
 
     const statRows = [
       { key: 'hp', label: 'Máu', value: hpVal, text: `${hpVal} / 100`, pct: Math.min(100, hpVal), warn: hpVal < 40, cls: 'stat-hp' },
@@ -164,6 +203,24 @@ export function ActivityDossier({
             </span>
           </div>
           <p className="detail-sub">{bgName}</p>
+          {mission && (
+            <div className="mission-box">
+              <div className="mission-box-title">Trạng thái thực địa đang chạy</div>
+              <div>
+                <strong>Địa điểm:</strong> {mission.zoneName}
+                {mission.tier ? ` · Cấp ${mission.tier}` : ''}
+              </div>
+              <div>
+                <strong>Pha hiện tại:</strong> {mission.phaseLabel}
+              </div>
+              <div>
+                <strong>Thời gian:</strong> Tổng {mission.totalMin} phút · <strong>{mission.remainingText}</strong>
+              </div>
+              <div>
+                <strong>Dự kiến về trạm:</strong> {mission.etaText}
+              </div>
+            </div>
+          )}
           <dl className="stat-grid">
             {statRows.map(st => (
               <div key={st.key} className={`stat-row ${st.cls} ${st.warn ? 'is-alert' : ''}`}>
@@ -186,6 +243,11 @@ export function ActivityDossier({
 
           <div className="sub-block">
             <div className="sub-label">Trang bị đang mang</div>
+            {isAway && (
+              <p className="field-lock-note">
+                Nhân sự đang ngoài hiện trường — chỉ thao tác được khi về Trạm.
+              </p>
+            )}
             {equippedList.length === 0 ? (
               <p className="muted">Chưa mang trang bị nào.</p>
             ) : (
@@ -198,7 +260,7 @@ export function ActivityDossier({
                     <button
                       type="button"
                       className="btn btn-sm"
-                      disabled={busyKey === `unequip-${g.id}`}
+                      disabled={isAway || busyKey === `unequip-${g.id}`}
                       onClick={() =>
                         onAction(
                           `unequip-${g.id}`,
@@ -220,6 +282,7 @@ export function ActivityDossier({
                 <select
                   className="field-select compact-select"
                   value={equipGearId}
+                  disabled={isAway}
                   onChange={e => setEquipGearId(e.target.value)}
                 >
                   {availableGear.map(g => (
@@ -231,7 +294,7 @@ export function ActivityDossier({
                 <button
                   type="button"
                   className="btn btn-sm"
-                  disabled={!equipGearId || busyKey === 'equip'}
+                  disabled={isAway || !equipGearId || busyKey === 'equip'}
                   onClick={() =>
                     onAction(
                       'equip',
@@ -255,6 +318,7 @@ export function ActivityDossier({
                   <select
                     className="field-select compact-select"
                     value={healItemId}
+                    disabled={isAway}
                     onChange={e => setHealItemId(e.target.value)}
                   >
                     {healItems.map(([id, def]) => (
@@ -266,7 +330,7 @@ export function ActivityDossier({
                   <button
                     type="button"
                     className="btn btn-sm"
-                    disabled={busyKey === 'heal'}
+                    disabled={isAway || busyKey === 'heal'}
                     onClick={() =>
                       onAction(
                         'heal',
@@ -283,7 +347,7 @@ export function ActivityDossier({
               <button
                 type="button"
                 className="btn btn-sm"
-                disabled={Boolean(res.water_stasis) || busyKey === 'rest'}
+                disabled={isAway || Boolean(res.water_stasis) || busyKey === 'rest'}
                 onClick={() =>
                   onAction(
                     'rest',
@@ -505,6 +569,8 @@ export function ActivityDossier({
                 {scavengers.map(s => {
                   const bgName = bgCat[s.background_id]?.name || 'Nhân sự';
                   const active = selectedScav?.id === s.id;
+                  const exp = activeExpByScav.get(s.id);
+                  const mission = exp ? formatMissionInfo(exp) : null;
                   return (
                     <button
                       key={s.id}
@@ -518,10 +584,10 @@ export function ActivityDossier({
                         <span className="roster-name-row">
                           <strong>{s.name}</strong>
                           <span className={`roster-status ${s.status === 'IDLE' ? 'is-ok' : 'is-warn'}`}>
-                            {STATUS_LABELS[s.status] || s.status}
+                            {mission ? `${mission.phaseLabel} · ${mission.shortRemaining}` : STATUS_LABELS[s.status] || s.status}
                           </span>
                         </span>
-                        <small>{bgName}</small>
+                        <small>{mission ? `${bgName} · ${mission.zoneName}` : bgName}</small>
                       </span>
                     </button>
                   );
@@ -585,13 +651,18 @@ export function ActivityDossier({
               <div className="desk-slip active-exp-box">
                 <h3>Chuyến thám hiểm đang diễn ra ({activeExpeditions.length})</h3>
                 <ul className="exp-list">
-                  {activeExpeditions.map(e => (
-                    <li key={e.id}>
-                      <strong>{scavById.get(e.scavenger_id)?.name || 'Nhân sự'}</strong> →{' '}
-                      <span>{zoneById.get(e.zone_id)?.name || 'Khu vực'}</span> ·{' '}
-                      <span className="stamp stamp-warn">{STATUS_LABELS[e.phase] || e.phase}</span>
-                    </li>
-                  ))}
+                  {activeExpeditions.map(e => {
+                    const m = formatMissionInfo(e);
+                    return (
+                      <li key={e.id}>
+                        <strong>{scavById.get(e.scavenger_id)?.name || 'Nhân sự'}</strong> →{' '}
+                        <span>{m.zoneName}</span> ·{' '}
+                        <span className="stamp stamp-warn">{m.phaseLabel}</span> ·{' '}
+                        <strong>{m.remainingText}</strong>{' '}
+                        {e.phase !== 'WAITING_ORDER' && <span className="muted">(về ~{m.etaText})</span>}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}
