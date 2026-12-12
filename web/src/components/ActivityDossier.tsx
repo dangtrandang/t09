@@ -149,7 +149,8 @@ export function ActivityDossier({
     [activeExpeditions]
   );
   const timeScale = Number(data.world?.time_scale || 1);
-  const countdownTargets = [...activeExpeditions.map((e:any) => e.phase === 'WAITING_ORDER' ? Number(e.waiting_deadline_utc_ms) : Number(e.eta_utc_ms ?? (Number(e.started_at_utc_ms) + Number(e.total_duration_ms)))),Number(recruitmentPool.next_refresh_at_sim_ms)];
+  const activeUpgrade:any=data.station?.active_upgrade??null;const activeCraft:any=data.station?.active_craft??null;
+  const countdownTargets = [...activeExpeditions.map((e:any) => e.phase === 'WAITING_ORDER' ? Number(e.waiting_deadline_utc_ms) : Number(e.eta_utc_ms ?? (Number(e.started_at_utc_ms) + Number(e.total_duration_ms)))),Number(recruitmentPool.next_refresh_at_sim_ms),activeUpgrade?.finishes_at_utc_ms,activeCraft?.finishes_at_utc_ms];
   const nowMs = useLiveSimNow(Number(data.world?.sim_now_utc_ms ?? data.world?.simulatedClockUtcMs ?? Date.now()), timeScale, Number(data.world?.syncedAtMs ?? Date.now()), countdownTargets);
   const poolSeconds=Math.max(0,Math.ceil((Number(recruitmentPool.next_refresh_at_sim_ms||0)-nowMs)/1000));
   const poolCountdown=`${String(Math.floor(poolSeconds/3600)).padStart(2,'0')}:${String(Math.floor((poolSeconds%3600)/60)).padStart(2,'0')}:${String(poolSeconds%60).padStart(2,'0')}`;
@@ -457,14 +458,15 @@ export function ActivityDossier({
                 const upgradeItems=Object.entries(upgradeCost?.items??{}).map(([id,qty])=>({id,qty:Number(qty),have:inventoryMap.get(id)??0}));
                 const upgradeShortages=upgradeItems.filter(x=>x.have<x.qty);
                 const upgradePower=Number(upgradeCost?.power??0);
-                const upgradeReason=isMax?'Đã đạt cấp tối đa 4/4.':res.power_stasis?'Tê liệt Điện đang khóa nâng cấp.':upgradeShortages.length?`Thiếu ${upgradeShortages.map(x=>`${itemName(x.id)} ×${x.qty-x.have}`).join(', ')}.`:Number(res.power)<upgradePower?`Thiếu Điện: cần ${upgradePower}, hiện có ${res.power}.`:null;
+                const lockedByActiveUpgrade=Boolean(activeUpgrade&&activeUpgrade.target_id!==b.building_id);const activeUpgradeRemaining=activeUpgrade?formatCountdown(Number(activeUpgrade.finishes_at_utc_ms),nowMs):'';const activeUpgradeReal=activeUpgrade?formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale):'';
+                const upgradeReason=isMax?'Đã đạt cấp tối đa 4/4.':lockedByActiveUpgrade?`Đang thi công nâng cấp ${buildingCat[activeUpgrade.target_id]?.name||activeUpgrade.meta?.building_name||activeUpgrade.target_id} — còn ${activeUpgradeRemaining}${activeUpgradeReal?` (${activeUpgradeReal} ở ${timeScale}x)`:''}.`:activeUpgrade?'Công trình này đang được nâng cấp.':res.power_stasis?'Tê liệt Điện đang khóa nâng cấp.':upgradeShortages.length?`Thiếu ${upgradeShortages.map(x=>`${itemName(x.id)} ×${x.qty-x.have}`).join(', ')}.`:Number(res.power)<upgradePower?`Thiếu Điện: cần ${upgradePower}, hiện có ${res.power}.`:null;
                 const repairCost=b.repair_cost??null;
                 const repairItems=Object.entries(repairCost?.items??{}).map(([id,qty])=>({id,qty:Number(qty),have:inventoryMap.get(id)??0}));
                 const repairShortages=repairItems.filter(x=>x.have<x.qty);
                 const repairPower=Number(repairCost?.power??0);
                 const repairReason=repairShortages.length?`Thiếu ${repairShortages.map(x=>`${itemName(x.id)} ×${x.qty-x.have}`).join(', ')}.`:Number(res.power)<repairPower?`Thiếu Điện: cần ${repairPower}, hiện có ${res.power}.`:null;
                 const effectLabels:Record<string,string>={water_per_day:'Nước/ngày',food_per_day:'Lương thực/ngày',power_per_day:'Điện/ngày',hidden_signal_bonus_pct:'Tín hiệu bí mật',rad_clean_per_hour:'Khử xạ/giờ',max_recipe_tier:'Cấp công thức tối đa',defense_max_bonus:'Sức chứa phòng thủ',repair_discount_pct:'Giảm chi phí sửa chữa'};
-                const effectText=Object.entries(b.next_effects??{}).filter(([,v]:any)=>Number(v.delta)!==0).map(([key,v]:any)=>key==='max_recipe_tier'?`Mở khóa công thức cấp ${v.to}`:`${effectLabels[key]??key} ${Number(v.delta)>0?'+':''}${v.delta}${key.includes('_pct')?'%':''}`).join(' · ')||'Không có hiệu quả tăng thêm';
+                const effectText=Object.entries(b.next_effects??{}).filter(([,v]:any)=>Number(v.delta)!==0).map(([key,v]:any)=>key==='unlock_tier'?`Mở khóa khu vực cấp ${v.to}`:key==='max_recipe_tier'?`Mở khóa công thức cấp ${v.to}`:`${effectLabels[key]??key} ${Number(v.delta)>0?'+':''}${v.delta}${key.includes('_pct')?'%':''}`).join(' · ')||'Không có hiệu quả tăng thêm';
                 return (
                   <article className="folio-entry building-card" key={b.building_id}>
                     <SketchFrame category="buildings" id={b.building_id} title={name} compact />
@@ -478,7 +480,8 @@ export function ActivityDossier({
                     <p className="meta-line">
                       Tình trạng: <strong>{CONDITION_LABELS[b.condition] || b.condition}</strong>
                     </p>
-                    {!isMax && <div className="upgrade-preview"><strong>Hiệu quả cấp {b.next_level}:</strong><span>{effectText}</span><strong>Chi phí nâng cấp lên cấp {b.next_level}:</strong><span>{upgradeItems.map(x=><span key={x.id} className={x.have<x.qty?'cost-shortage':''}>{itemName(x.id)} ×{x.qty} (có {x.have})</span>)}{upgradePower>0&&<span className={Number(res.power)<upgradePower?'cost-shortage':''}>Điện ×{upgradePower} (có {res.power})</span>}</span></div>}
+                    {!isMax && <div className="upgrade-preview"><strong>Hiệu quả cấp {b.next_level}:</strong><span>{effectText}</span><strong>Chi phí nâng cấp lên cấp {b.next_level}:</strong><span>{upgradeItems.map(x=><span key={x.id} className={x.have<x.qty?'cost-shortage':''}>{itemName(x.id)} ×{x.qty} (có {x.have})</span>)}{upgradePower>0&&<span className={Number(res.power)<upgradePower?'cost-shortage':''}>Điện ×{upgradePower} (có {res.power})</span>}</span><strong>Thời gian thi công:</strong><span>{Number(b.upgrade_duration_minutes)>=60?`${Number(b.upgrade_duration_minutes)/60} giờ`:`${b.upgrade_duration_minutes} phút`}</span></div>}
+                    {activeUpgrade?.target_id===b.building_id&&<div className="station-job-banner"><strong>ĐANG THI CÔNG NÂNG CẤP · CẤP {activeUpgrade.target_level}</strong><span>Còn {formatCountdown(Number(activeUpgrade.finishes_at_utc_ms),nowMs)}{formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale)?` · ${formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale)} ở ${timeScale}x`:''}</span><progress max="100" value={Math.min(100,Math.max(0,((nowMs-Number(activeUpgrade.started_at_utc_ms))/(Number(activeUpgrade.finishes_at_utc_ms)-Number(activeUpgrade.started_at_utc_ms)))*100))}/></div>}
                     {isMax && <p className="muted">Công trình đã đạt cấp tối đa 4/4.</p>}
                     <div className="inline-actions">
                                                               <button
@@ -528,6 +531,7 @@ export function ActivityDossier({
         {activeTab === 'craft' && (
           <div className="tab-section crafting-tab">
             <div className="section-toolbar"><h2>Xưởng chế tạo · Bàn cấp {workbenchLevel}/4</h2></div>
+            {activeCraft&&<div className="station-job-banner"><strong>XƯỞNG ĐANG CHẾ TẠO · {RECIPE_LABELS[activeCraft.target_id]||itemName(activeCraft.meta?.output_item||activeCraft.target_id)}</strong><span>Còn {formatCountdown(Number(activeCraft.finishes_at_utc_ms),nowMs)}{formatRealRemaining(Number(activeCraft.finishes_at_utc_ms)-nowMs,timeScale)?` · ${formatRealRemaining(Number(activeCraft.finishes_at_utc_ms)-nowMs,timeScale)} ở ${timeScale}x`:''}</span><progress max="100" value={Math.min(100,Math.max(0,((nowMs-Number(activeCraft.started_at_utc_ms))/(Number(activeCraft.finishes_at_utc_ms)-Number(activeCraft.started_at_utc_ms)))*100))}/></div>}
             <div className="ledger-section">
               <h3>Kho vật tư &amp; Trang bị tại trạm</h3>
               <div className="inventory-grid">
@@ -557,7 +561,7 @@ export function ActivityDossier({
               <h3>Xưởng chế tạo (Bàn Chế Tạo cấp {workbenchLevel})</h3>
               <div className="recipe-list">
                 {Object.entries((data.catalogs?.recipes ?? {}) as Record<string, any>).map(([recipeId, recipe]) => {
-                  const lockedByPower = Boolean(res.power_stasis) && Number(recipe.power_cost) > 0;
+                  const lockedByActiveCraft=Boolean(activeCraft);const craftRemaining=activeCraft?formatCountdown(Number(activeCraft.finishes_at_utc_ms),nowMs):'';const craftReal=activeCraft?formatRealRemaining(Number(activeCraft.finishes_at_utc_ms)-nowMs,timeScale):'';const lockedByPower = Boolean(res.power_stasis);
                   const lockedByTier = workbenchLevel < Number(recipe.workbench_tier);
                   const ingText = Object.entries(recipe.ingredients ?? {})
                     .map(([id, qty]) => `${itemName(id)} ×${qty} (có ${inventoryMap.get(id) ?? 0})`)
@@ -571,14 +575,13 @@ export function ActivityDossier({
                         <strong>{RECIPE_LABELS[recipeId] || itemName(recipe.output_item)}</strong>
                         <small className="recipe-meta">
                           {ingText}
-                          {Number(recipe.power_cost) > 0 ? ` · Điện ×${recipe.power_cost}` : ' · 0 Điện'}
-                          {lockedByTier ? ` · Cần Bàn Chế Tạo cấp ${recipe.workbench_tier}` : ''}
+                          {Number(recipe.power_cost) > 0 ? ` · Điện ×${recipe.power_cost}` : ' · 0 Điện'} · Thời gian chế tạo: {recipe.craft_duration_minutes} phút{lockedByTier ? ` · Cần Bàn Chế Tạo cấp ${recipe.workbench_tier}` : ''}{lockedByActiveCraft?` · Xưởng đang chế tạo ${RECIPE_LABELS[activeCraft.target_id]||itemName(activeCraft.meta?.output_item||activeCraft.target_id)} — còn ${craftRemaining}${craftReal?` (${craftReal} ở ${timeScale}x)`:''}`:''}
                         </small>
                       </div>
                                                               <button
                         type="button"
                         className="btn btn-sm recipe-action"
-                        disabled={lockedByPower || lockedByTier || !enough || busyKey === `craft-${recipeId}`}
+                        disabled={lockedByPower || lockedByTier || !enough || lockedByActiveCraft || busyKey === `craft-${recipeId}`}
                         onClick={() =>
                           onAction(
                             `craft-${recipeId}`,
@@ -588,7 +591,7 @@ export function ActivityDossier({
                           )
                         }
                       >
-                        {lockedByPower ? 'Khóa (Tê liệt Điện)' : lockedByTier ? `Cần cấp ${recipe.workbench_tier}` : 'Chế tạo'}
+                        {lockedByPower ? 'Khóa (Tê liệt Điện)' : lockedByTier ? `Cần cấp ${recipe.workbench_tier}` : lockedByActiveCraft ? 'Xưởng đang bận' : 'Chế tạo'}
                       </button>
                     </div>
                   );

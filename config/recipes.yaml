@@ -1,6 +1,7 @@
 recipes:
   craft_herbal_medkit:
     workbench_tier: 1
+    craft_duration_minutes: 20
     output_item: "herbal_medkit"
     output_qty: 1
     ingredients: { cloth: 3, scrap_metal: 1 }
@@ -8,6 +9,7 @@ recipes:
 
   craft_repair_kit:
     workbench_tier: 1
+    craft_duration_minutes: 30
     output_item: "repair_kit"
     output_qty: 1
     ingredients: { scrap_metal: 3, cloth: 2 }
@@ -15,6 +17,7 @@ recipes:
 
   craft_stim_coffee:
     workbench_tier: 1
+    craft_duration_minutes: 10
     output_item: "stim_coffee"
     output_qty: 1
     ingredients: { canned_food: 1, clean_water: 1 }
@@ -22,6 +25,7 @@ recipes:
 
   craft_bio_medkit:
     workbench_tier: 1
+    craft_duration_minutes: 25
     output_item: "herbal_medkit"
     output_qty: 2
     ingredients: { mutant_tissue: 1, cloth: 2 }
@@ -29,6 +33,7 @@ recipes:
 
   craft_rad_away_bio:
     workbench_tier: 2
+    craft_duration_minutes: 25
     output_item: "rad_away"
     output_qty: 1
     ingredients: { mutant_herb: 2, clean_water: 1 }
@@ -36,6 +41,7 @@ recipes:
 
   craft_filter_mask:
     workbench_tier: 2
+    craft_duration_minutes: 45
     output_item: "filter_mask"
     output_qty: 1
     ingredients: { scrap_metal: 4, cloth: 4, electronic_parts: 2 }
@@ -43,6 +49,7 @@ recipes:
 
   craft_rad_suit:
     workbench_tier: 3
+    craft_duration_minutes: 60
     output_item: "rad_suit"
     output_qty: 1
     ingredients: { alloy_plate: 4, cloth: 4, electronic_parts: 3, filter_mask: 1 }

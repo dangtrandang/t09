@@ -1633,3 +1633,10 @@ pre {
 .candidate-stats { margin:6px 0; font-size:12px; font-variant-numeric:tabular-nums; }
 .roster-subtabs button { min-width:0; overflow-wrap:anywhere; }
 @media (max-width:620px) { .roster-subtabs button { flex:1 1 100%; text-align:left; } .candidate-card { grid-template-columns:64px minmax(0,1fr); gap:8px; padding:9px; } .candidate-card .sketch-frame { width:64px; } .candidate-grid { grid-template-columns:minmax(0,1fr); } }
+
+/* M8 timed station jobs */
+.station-job-banner { display:grid; gap:.5rem; margin:1rem 0; padding:1rem; border:1px solid #b97935; border-left:5px solid #d38a3e; border-radius:8px; background:linear-gradient(135deg,rgba(65,42,27,.94),rgba(35,31,26,.96)); color:#f4dfbd; box-shadow:0 8px 22px rgba(0,0,0,.2); }
+.station-job-banner strong { letter-spacing:.05em; color:#ffd18b; }
+.station-job-banner progress { width:100%; height:10px; accent-color:#d99a4c; }
+.station-job-banner span { font-variant-numeric:tabular-nums; }
+.recipe-meta { display:block; margin-top:.35rem; line-height:1.5; }

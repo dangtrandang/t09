@@ -978,3 +978,65 @@ leadership_tags:
 ### Kiá»ƒm tra nhanh khi báº¡n nÃ©m vÃ o Antigravity:
 - Nháº¯c Antigravity **viáº¿t Zod schema kiá»ƒm chá»©ng toÃ n bá»™ 14 file YAML (12 cáº¥u hÃ¬nh cÅ© + autonomy_matrix.yaml + leadership_tags.yaml) ngay lÃºc server boot (`yaml-loader.ts`)**, Ä‘á»“ng thá»i tá»± check chÃ©o ID theo gate phÃ­a trÃªn.
 * Náº¿u cáº§n tÃ´i viáº¿t tiáº¿p luÃ´n file `001_init.sql` hoáº·c `Dockerfile` + `docker-compose.yml` máº«u Ä‘á»ƒ báº¡n bá» sáºµn vÃ o thÆ° má»¥c cho Antigravity cháº¡y nhanh hÆ¡n, cá»© nÃ³i nhÃ©.
+
+
+---
+
+## Mốc 8 — Thời lượng thi công và chế tạo (đồng bộ với `config/*.yaml`)
+
+Các giá trị dưới đây là nguồn mô tả bổ sung; cấu hình đang chạy nằm trong `config/buildings.yaml` và `config/recipes.yaml`.
+
+### Nâng cấp công trình
+
+Thời lượng gắn với cấp đích: cấp 1 → 2 mất 60 phút; cấp 2 → 3 mất 180 phút; cấp 3 → 4 mất 360 phút. Mọi công trình dùng cùng lịch này. Ví dụ cấu hình cấp đích:
+
+```yaml
+2: { unlock_tier: 2, upgrade_duration_minutes: 60, upgrade_cost: { items: { scrap_metal: 8 }, power: 10 } }
+3: { unlock_tier: 3, upgrade_duration_minutes: 180, upgrade_cost: { items: { scrap_metal: 12 }, power: 16 } }
+4: { unlock_tier: 4, upgrade_duration_minutes: 360, upgrade_cost: { items: { alloy_plate: 6 }, power: 24 } }
+```
+
+### Chế tạo tại Xưởng
+
+| Công thức | Thời gian |
+| --- | ---: |
+| Cà phê đặc dã chiến | 10 phút |
+| Bộ sơ cứu thảo dược | 20 phút |
+| Bộ đồ nghề sửa trang bị | 30 phút |
+| Bộ sơ cứu sinh học ×2 | 25 phút |
+| Thuốc giải xạ sinh học | 25 phút |
+| Mặt nạ lọc khí độc | 45 phút |
+| Đồ bảo hộ chống xạ | 60 phút |
+
+Mỗi loại công việc có tối đa một job `IN_PROGRESS` cho mỗi Trạm. Chi phí vật tư/Điện bị trừ lúc bắt đầu; nâng cấp hoặc sản phẩm chỉ được ghi nhận khi `finishes_at_utc_ms` tới hạn và `advanceTimeline(simNow)` đồng bộ job. Thay đổi cấu trúc bảng phải thêm migration mới; migration `001`–`007` là bất biến.
+
+
+---
+
+## Mốc 8 — Thời lượng thi công và chế tạo (đồng bộ với `config/*.yaml`)
+
+Các giá trị dưới đây là phần hướng dẫn bổ sung; cấu hình đang chạy nằm trong `config/buildings.yaml` và `config/recipes.yaml`.
+
+### Nâng cấp công trình
+
+Thời lượng gắn với cấp đích: cấp 1 → 2 mất 60 phút; cấp 2 → 3 mất 180 phút; cấp 3 → 4 mất 360 phút. Mọi công trình dùng cùng lịch này. Ví dụ cấu hình cấp đích:
+
+```yaml
+2: { unlock_tier: 2, upgrade_duration_minutes: 60, upgrade_cost: { items: { scrap_metal: 8 }, power: 10 } }
+3: { unlock_tier: 3, upgrade_duration_minutes: 180, upgrade_cost: { items: { scrap_metal: 12 }, power: 16 } }
+4: { unlock_tier: 4, upgrade_duration_minutes: 360, upgrade_cost: { items: { alloy_plate: 6 }, power: 24 } }
+```
+
+### Chế tạo tại Xưởng
+
+| Công thức | Thời gian |
+| --- | ---: |
+| Cà phê đặc dã chiến | 10 phút |
+| Bộ sơ cứu thảo dược | 20 phút |
+| Bộ đồ nghề sửa trang bị | 30 phút |
+| Bộ sơ cứu sinh học ×2 | 25 phút |
+| Thuốc giải xạ sinh học | 25 phút |
+| Mặt nạ lọc khí độc | 45 phút |
+| Đồ bảo hộ chống xạ | 60 phút |
+
+Mỗi loại công việc có tối đa một job `IN_PROGRESS` cho mỗi Trạm. Chi phí vật tư/Điện bị trừ lúc bắt đầu; nâng cấp hoặc sản phẩm chỉ được ghi nhận khi `finishes_at_utc_ms` tới hạn và `advanceTimeline(simNow)` đồng bộ job. Thay đổi cấu trúc bảng phải thêm migration mới; migration `001`–`007` là bất biến.
