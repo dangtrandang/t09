@@ -94,7 +94,7 @@ describe('M11 UX, WebP assets, HTTP compression/cache, solar_grid defense_max & 
     app = buildServer({ db, clock: () => realNow, logger: false });
 
     db.db.prepare("UPDATE scavengers SET hp=60,stamina=20,morale=60,radiation=10,last_recovery_at_utc_ms=?,recovery_hp_rem=0,recovery_stamina_rem=0,recovery_morale_rem=0,recovery_rad_rem=0 WHERE id='scav-cautious'").run(START);
-    db.db.prepare("UPDATE scavengers SET hp=95,stamina=90,morale=90,radiation=0,last_recovery_at_utc_ms=? WHERE id='scav-loyal'").run(START);
+    db.db.prepare("UPDATE scavengers SET hp=88,stamina=90,morale=90,radiation=0,last_recovery_at_utc_ms=? WHERE id='scav-loyal'").run(START);
     db.db.prepare("UPDATE scavengers SET status='ON_EXPEDITION',hp=50,stamina=30,morale=50,radiation=10,last_recovery_at_utc_ms=? WHERE id='scav-pragmatic'").run(START);
 
     // Advance 4 hours in 12 small 20-minute real-clock steps through GET /api/state to prove zero fractional loss
@@ -110,10 +110,10 @@ describe('M11 UX, WebP assets, HTTP compression/cache, solar_grid defense_max & 
     expect(after4h.morale).toBe(68);  // 60 + 2*4
     expect(after4h.radiation).toBe(8);// 10 - 0.5*4
 
-    // High morale (90) should not be pulled down to 80
+    // High morale (90) should not be pulled down to 80; caps obey personal max_hp (92) & max_stamina (112)
     const loyal4h = db.db.prepare("SELECT hp,stamina,morale FROM scavengers WHERE id='scav-loyal'").get() as any;
-    expect(loyal4h.hp).toBe(100);
-    expect(loyal4h.stamina).toBe(100);
+    expect(loyal4h.hp).toBe(92);
+    expect(loyal4h.stamina).toBe(112);
     expect(loyal4h.morale).toBe(90);
 
     // Non-IDLE scavenger should NOT passively recover
@@ -124,10 +124,10 @@ describe('M11 UX, WebP assets, HTTP compression/cache, solar_grid defense_max & 
     const advRes = await app.inject({ method: 'POST', url: '/api/admin/time-advance', payload: { hours: 12 } });
     expect(advRes.statusCode).toBe(200);
     const after16h = db.db.prepare("SELECT hp,stamina,morale,radiation FROM scavengers WHERE id='scav-cautious'").get() as any;
-    expect(after16h.stamina).toBe(100);
+    expect(after16h.stamina).toBe(108); // scav-cautious personal max_stamina = 108
     expect(after16h.hp).toBe(92);       // 68 + 2*12
-    expect(after16h.morale).toBe(80);  // capped at 80
-    expect(after16h.radiation).toBe(2);// 8 - 0.5*12
+    expect(after16h.morale).toBe(80);   // capped at 80
+    expect(after16h.radiation).toBe(2); // 8 - 0.5*12
   });
 
   it('caps passive stamina at 60 during food_stasis and slows HP / pauses rad clean during water_stasis', () => {

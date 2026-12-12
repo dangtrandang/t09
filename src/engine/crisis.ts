@@ -49,6 +49,17 @@ export function addThreatPressure(database:GameDatabase,worldId:string,system:st
   return {pressure,crisisId,queued:false};
  });
 }
+export function reduceThreatPressure(database:GameDatabase,worldId:string,system:string,amount:number,nowUtcMs:number):number {
+ if(!Number.isFinite(amount)||amount<=0) return 0;
+ return database.transaction(()=>{
+  const state=threatState(database,worldId,system);
+  const next=Math.max(0,Number(state.pressure)-Math.round(amount));
+  const lockedState=['CRISIS_ACTIVE','COOLDOWN_48H','QUEUED_FROZEN'].includes(state.state);
+  const nextState=lockedState?state.state:next<=0?'DORMANT':next>=config.rules.foreshadow_2_threshold?'FORESHADOW_2':next>=config.rules.foreshadow_1_threshold?'FORESHADOW_1':'BUILDING_PRESSURE';
+  database.db.prepare('UPDATE threat_states SET pressure=?,state=?,updated_at_utc_ms=? WHERE world_id=? AND threat_system=?').run(next,nextState,nowUtcMs,worldId,system);
+  return next;
+ });
+}
 export function resolveCrisis(database:GameDatabase,worldId:string,crisisId:string,optionId:string,nowUtcMs:number):unknown {
  const ledger=new EventLedger(database);
  return database.transaction(()=>{

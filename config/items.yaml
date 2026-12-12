@@ -70,3 +70,6 @@ items:
   mutant_herb:
     name: "Thảo dược đột biến"
     category: "bio_material"
+  mutant_crystal:
+    name: "Tinh thạch dị biến"
+    category: "bio_material"

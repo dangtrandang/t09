@@ -13,8 +13,8 @@
   - `M7–M8`: Hiển thị chi phí nâng cấp & điều kiện mở khu vực, bể ứng viên tuyển mộ xoay vòng 12h (`recruit_pool_candidates`), hàng đợi thi công nâng cấp & chế tạo theo thời gian thực (`station_jobs`).
   - `M9`: Xác thực Chỉ huy (HttpOnly cookie), giải ngũ Scavenger, chân dung 1:1, icon chế tạo, unlock audio trên mobile.
   - `M10–M10.1`: Android installable PWA, VAPID Web Push + Background timeline ticker, Tiếp tế Trạm 09 từ kho (kèm thanh gợi ý 1-click) & sửa độ bền trang bị bằng `repair_kit`.
-- **Database Migration cuối cùng hiện có:** `src/db/migrations/010_m11_passive_recovery.sql`
-  - **Bắt buộc:** Mọi migration mới từ `M12` trở đi **phải đánh số tuần tự từ `011_` trở đi** (`011_*.sql`, `012_*.sql`, ...). Không sửa các migration `001_`–`010_` đã áp dụng.
+- **Database Migration cuối cùng hiện có:** `src/db/migrations/011_m12_scavenger_diversity.sql`
+  - **Bắt buộc:** Mọi migration mới từ `M13` trở đi **phải đánh số tuần tự từ `012_` trở đi** (`012_*.sql`, `013_*.sql`, ...). Không sửa các migration `001_`–`011_` đã áp dụng.
 - **Trạng thái Ảnh minh họa (`web/public/assets/sketches/`):**
   - Hiện có **`28/30` slot ảnh `.webp`** (tổng **`1.24 MB`**, giảm `92.7%` từ `16.99 MB`, `0` lỗi 404 cascade).
   - Còn thiếu **`2` ảnh chân dung nghề tuyển mới**: `scavengers/mechanic.webp` và `scavengers/night_guard.webp` (thuộc `ASSETS-FINAL`).
@@ -26,12 +26,13 @@
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
 - **Ngày cập nhật:** 2026-12-12
-- **Trạng thái hiện tại:** **Hoàn tất trọn vẹn Mốc `M11` (`M11.1` → `M11.6`)** — 28 ảnh `.webp` (`1.24 MB`), `@fastify/compress` + `Cache-Control` 7 ngày, gỡ `Chạy nhịp sinh tồn`, gom `⚙ Thiết bị`, fix `solar_grid` `defense_max` (`55/70/85/100`), dọn wall-of-text & 0 lỗi 404 cascade, thêm Tự hồi phục thụ động tại Trạm (`010_m11_passive_recovery.sql`).
-- **Mốc / Task ID đang mở:** Sẵn sàng khởi động **`M12.1`** (Giai đoạn B — Đa dạng Scavenger `R/SR/SSR`, Người Thức Tỉnh & Lý do Chiến đấu) hoặc **`ASSETS-FINAL`** (sinh nốt 2 ảnh `mechanic`/`night_guard`).
-- **Files vừa hoàn tất ở M11:** `src/db/migrations/010_m11_passive_recovery.sql`, `src/db/connection.ts`, `src/engine/station.ts`, `src/engine/expedition.ts`, `src/api/app.ts`, `web/public/sw.js`, `web/public/assets/sketches/**/*.webp`, `web/src/assets/resolver.ts`, `web/src/components/SketchFrame.tsx`, `web/src/components/CraftOutputIcon.tsx`, `web/src/components/TopCommandBar.tsx`, `web/src/components/PriorityDesk.tsx`, `web/src/components/ActivityDossier.tsx`, `web/src/lib/i18n.ts`, `web/src/style.css`, `tests/m11_ux_recovery.test.ts`, `tests/migration.test.ts`, `tests/m10_pwa_push.test.ts`.
-- **Test / Build gần nhất:** `validate:config` PASS · `typecheck` PASS · `vitest` 20/20 files (68/68 tests) PASS · `npm run build` PASS · Chrome CDP xác nhận `0` lỗi 404, `image/webp` + `Cache-Control: public, max-age=604800`, `Content-Encoding: zstd/gzip`.
+- **Trạng thái hiện tại:** **Hoàn tất trọn vẹn Mốc `M11` (`6/6`) và Mốc `M12` (`6/6`)** — Scavenger hạng `R/SR/SSR` với `max_hp`/`max_stamina`/tốc độ/chiến lực/loot riêng, 8 Nội tại (`Perks`), nối đủ modifier 5 nghề `backgrounds.yaml`, **Người Thức Tỉnh** dùng `mutant_crystal` (3 bậc), tái cân bằng 4 chiến thuật + `rewards_on_victory`, và hiển thị *Thưởng vs Cái giá* trên thẻ `CHỜ CHỈ THỊ`.
+- **Trạng thái `ASSETS-FINAL`:** Đã thử gọi `image-generator` cho 2 chân dung `mechanic` và `night_guard` nhưng gặp lỗi quota **`429 RESOURCE_EXHAUSTED`** (reset sau ~2h24m). Đã dừng ngay không retry; giữ nguyên `[ ] ASSETS-FINAL` để chạy lại khi quota hồi.
+- **Mốc / Task ID đang mở:** Sẵn sàng khởi động **`M13.1`** (Giai đoạn C — Nối đủ 5 weather modifiers, RSS Thời tiết/Tin tức + LLM, Story Tapes & Blind Vault) hoặc thử lại **`ASSETS-FINAL`** sau khi hết giới hạn quota ảnh.
+- **Files vừa hoàn tất ở M12:** `src/db/migrations/011_m12_scavenger_diversity.sql`, `config/items.yaml`, `config/backgrounds.yaml`, `config/combat_p2.yaml`, `12file.md`, `src/config/schemas.ts`, `src/config/validator.ts`, `src/engine/crisis.ts`, `src/engine/station.ts`, `src/engine/expedition.ts`, `src/engine/autonomy.ts`, `src/api/app.ts`, `src/sim/balance.ts`, `web/src/lib/i18n.ts`, `web/src/components/PriorityDesk.tsx`, `web/src/components/ActivityDossier.tsx`, `web/src/style.css`, `tests/m12_diversity_combat.test.ts`, `tests/migration.test.ts`, `tests/m10_1_resupply_repair.test.ts`, `tests/m11_ux_recovery.test.ts`.
+- **Test / Build gần nhất:** `validate:config` PASS (14 YAML) · `typecheck` PASS · `vitest` 21/21 files (73/73 tests) PASS · `npm run build` PASS · `npm run simulate:balance` xác nhận *no strategy is dominant across all tracked axes* · Chrome CDP `1440px` & `375px` PASS (`overflowX: false`, `0` lỗi 404, `0` runtime errors).
 - **Ghi chú bàn giao cho phiên kế tiếp:**
-  - Bắt đầu **`M12.1`** với migration **`011_m12_scavenger_diversity.sql`** (không sửa `001`–`010`).
+  - Mọi migration mới ở `M13+` bắt buộc đánh số từ **`012_*.sql`** trở đi.
   - Khi sang `M14`, cần chốt nhanh 3 điểm Nhóm B trong `01-world-design.md` (định mức tiêu hao tài nguyên của cư dân, khung 3–4 dân khởi đầu, ngưỡng đình công/lật đổ) trước khi viết migration.
 
 ---
@@ -119,7 +120,7 @@
 
 > **Mục tiêu:** Biến từng Scavenger thành nhân sự có cá tính thực chiến khác biệt (không còn 100/100 giống hệt nhau), mở vòng lặp săn **Tinh thạch dị biến** để đột phá **Người Thức Tỉnh**, và tạo lý do rõ ràng/đánh đổi thật giữa `FIGHT` vs `COUNTERMEASURE` vs `RETREAT` vs `NEGOTIATE`.
 
-- [ ] **`M12.1` — Migration `011_` & Mở rộng Schema/Chỉ số Đa dạng cho Scavenger (`R/SR/SSR`, `Perks`)**
+- [x] **`M12.1` — Migration `011_` & Mở rộng Schema/Chỉ số Đa dạng cho Scavenger (`R/SR/SSR`, `Perks`)**
   - **Nội dung:**
     - Tạo migration `src/db/migrations/011_m12_scavenger_diversity.sql` bổ sung vào `scavengers` (và `recruit_pool_candidates`):
       - Trần & chỉ số riêng: `max_hp`, `max_stamina`, `speed` (hoặc `speed_pct`), `base_combat_power`, `loot_bonus_pct`.
@@ -130,7 +131,7 @@
   - **File dự kiến:** `src/db/migrations/011_m12_scavenger_diversity.sql`, `config/scavenger_rarities.yaml` (hoặc `config/backgrounds.yaml`), `src/config/schemas.ts`, `src/config/loader.ts`, `src/api/app.ts`, `src/engine/station.ts`, `src/engine/expedition.ts`.
   - **Tiêu chí hoàn thành (DoD):** Mỗi Scavenger có `max_hp`, `max_stamina`, tốc độ, chiến lực, khả năng loot, hạng `R/SR/SSR` và nội tại riêng; hồi máu/nghỉ ngơi chặn đúng theo `max_hp`/`max_stamina` cá nhân; migration chạy an toàn trên DB có sẵn dữ liệu cũ.
 
-- [ ] **`M12.2` — Nối `9/12` Modifier Nghề nghiệp từ `backgrounds.yaml` vào Engine thực chiến**
+- [x] **`M12.2` — Nối `9/12` Modifier Nghề nghiệp từ `backgrounds.yaml` vào Engine thực chiến**
   - **Nội dung:** Hiện thực hóa toàn bộ modifier đang bị bỏ quên của 5 nghề trong `config/backgrounds.yaml`:
     - `courier`: `expedition_time_pct` (-15% thời gian đi), `combat_power_pct` (-10% sức chiến đấu).
     - `night_guard`: `climbing_time_pct` (+10% thời gian ở zone `needs_climbing: true`), `bad_weather_morale_bonus` (+5 tinh thần khi thời tiết xấu).
@@ -140,14 +141,14 @@
   - **File dự kiến:** `src/engine/expedition.ts`, `src/engine/station.ts`, `src/engine/heartbeat.ts` (nếu cần).
   - **Tiêu chí hoàn thành (DoD):** 12/12 modifier trong `backgrounds.yaml` đều có hiệu ứng thực tế trong engine và có unit test kiểm chứng từng nghề.
 
-- [ ] **`M12.3` — Cơ chế Người Thức Tỉnh & Tinh thạch Dị biến (`mutant_crystal`)**
+- [x] **`M12.3` — Cơ chế Người Thức Tỉnh & Tinh thạch Dị biến (`mutant_crystal`)**
   - **Nội dung:**
     - Thêm vật phẩm `mutant_crystal` (**Tinh thạch dị biến**) vào `config/items.yaml` (và `i18n.ts`).
     - Xây dựng action `POST /api/actions/station/awaken` + hàm engine `awakenScavenger()` trong `src/engine/station.ts`: tiêu hao `mutant_crystal` (+ vật tư sinh học/điện tùy bậc) cho Scavenger đang `IDLE` tại Trạm để **Thức Tỉnh / Đột phá** (tăng `max_hp`, `max_stamina`, `base_combat_power`, `loot_bonus_pct`, mở khóa/nâng cấp Nội tại Thức Tỉnh; ghi nhận `SCAVENGER_AWAKENED` vào `event_ledger`).
   - **File dự kiến:** `config/items.yaml`, `config/scavenger_rarities.yaml`, `src/engine/station.ts`, `src/api/app.ts`, `web/src/lib/i18n.ts`.
   - **Tiêu chí hoàn thành (DoD):** Có vòng lặp hoàn chỉnh Săn Tinh thạch → Thức Tỉnh Scavenger → tăng sức mạnh/nội tại rõ rệt; không lỗi khi không đủ nguyên liệu hoặc nhân sự đang đi vắng.
 
-- [ ] **`M12.4` — Tái cân bằng Kỳ ngộ, Nối `combat_p2.yaml` (`rewards_on_victory`) & Sửa đánh đổi 4 phương án**
+- [x] **`M12.4` — Tái cân bằng Kỳ ngộ, Nối `combat_p2.yaml` (`rewards_on_victory`) & Sửa đánh đổi 4 phương án**
   - **Nội dung:**
     - **Chọn mối đe dọa thực địa có trọng số** theo `zone.threat_exposure` bằng `DeterministicRng` (thay vì luôn chọn cứng 1 loại địch cao nhất).
     - **Nối `combat_p2.yaml` (`force_mult`, `risk_mult`, `rewards_on_victory`) vào `resolveEncounter()`:**
@@ -162,14 +163,14 @@
   - **File dự kiến:** `config/combat_p2.yaml`, `src/engine/expedition.ts`, `src/engine/crisis.ts` (hàm giảm pressure an toàn), `src/engine/autonomy.ts`.
   - **Tiêu chí hoàn thành (DoD):** `RETREAT` không còn thắng áp đảo mọi trục; `FIGHT` là nguồn chính săn `mutant_tissue`, `mutant_herb`, `mutant_crystal` và Gear; `COUNTERMEASURE` và `NEGOTIATE` có chi phí và tác động DB thật.
 
-- [ ] **`M12.5` — UI Thẻ `CHỜ CHỈ THỊ` Minh bạch Thưởng/Phạt & Hồ sơ Scavenger `R/SR/SSR`**
+- [x] **`M12.5` — UI Thẻ `CHỜ CHỈ THỊ` Minh bạch Thưởng/Phạt & Hồ sơ Scavenger `R/SR/SSR`**
   - **Nội dung:**
     - Trên `PriorityDesk.tsx` (thẻ `CHỜ CHỈ THỊ`): hiển thị rõ **Loại địch + Ước lượng tương quan lực lượng + Phần thưởng độc quyền nếu Giao tranh vs Chi phí Đối sách/Thương lượng vs Cái giá nếu Rút lui** (cập nhật API `/api/state` trả `encounter_preview` từ server, giữ nguyên tắc Facts-First).
     - Trên `ActivityDossier.tsx` (Tab `Đội ngũ` & `Ứng viên chiêu mộ`): hiển thị badge Hạng **`R / SR / SSR`**, thanh `HP / max_hp`, `Thể lực / max_stamina`, tốc độ, chiến lực, thưởng loot, Nội tại nghề & Perk riêng, trạng thái **Người Thức Tỉnh** và nút Đột phá bằng Tinh thạch.
   - **File dự kiến:** `src/api/app.ts`, `web/src/components/PriorityDesk.tsx`, `web/src/components/ActivityDossier.tsx`, `web/src/lib/i18n.ts`, `web/src/style.css`.
   - **Tiêu chí hoàn thành (DoD):** Người chơi nhìn vào thẻ `CHỜ CHỈ THỊ` biết ngay tại sao nên Đánh / Dùng đối sách / Thương lượng hay Rút lui; hồ sơ từng Scavenger nhìn rõ sự khác biệt ngay từ cái nhìn đầu tiên.
 
-- [ ] **`M12.6` — Balance Simulation & Kiểm thử M12**
+- [x] **`M12.6` — Balance Simulation & Kiểm thử M12**
   - **Nội dung:** Cập nhật `src/sim/balance.ts` phản ánh công thức thật của `resolveEncounter`, chạy `npm run simulate:balance` xác nhận **Anti-Dominant Choice** (không phương án nào thống trị tuyệt đối mọi tình huống); chạy full test + build + commit local.
   - **Tiêu chí hoàn thành (DoD):** Balance simulator xác nhận không có dominant strategy; toàn bộ test & build pass.
 
@@ -305,7 +306,7 @@
 | :--- | :---: | :--- | :---: | :---: |
 | **`M1` → `M10.1`** | Core + P2 nền + PWA | Engine nền, Web Companion, Push, Resupply | Hoàn tất | `100%` |
 | **`M11`** | **Giai đoạn A** | UX Boong-ke, Dọn Wall-of-text, Tối ưu Ảnh & Tự hồi phục | Hoàn tất | `6 / 6` |
-| **`M12`** | **Giai đoạn B** | Scavenger `R/SR/SSR`, Thức Tỉnh & Cân bằng Chiến đấu | Chưa bắt đầu | `0 / 6` |
+| **`M12`** | **Giai đoạn B** | Scavenger `R/SR/SSR`, Thức Tỉnh & Cân bằng Chiến đấu | Hoàn tất | `6 / 6` |
 | **`M13`** | **Giai đoạn C** | RSS Thời tiết/Tin tức + LLM, Story Tapes & Blind Vault | Chưa bắt đầu | `0 / 6` |
 | **`M14`** | **Giai đoạn D** | Dân cư, Thủ Trạm 2 lớp, Xung đột & Station Identity | Chưa bắt đầu | `0 / 6` |
 | **`ASSETS-FINAL`** | Bổ sung | 2 ảnh nghề (`mechanic`, `night_guard`) → `30/30` `.webp` | Chưa bắt đầu | `0 / 1` |

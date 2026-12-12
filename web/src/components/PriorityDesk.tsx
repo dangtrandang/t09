@@ -90,7 +90,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
         </pre>
       </section>
 
-      {returnReports.length > 0 && <section className="priority-group return-reports"><div className="group-title">Báo cáo chuyến đi vừa về ({returnReports.length})</div>{returnReports.map((r:any) => <article className="desk-slip return-report-card" key={r.id}><div className="card-head"><h3>Phiếu kết quả · {r.scavenger_name}</h3><span className="stamp stamp-ok">ĐÃ VỀ TRẠM</span></div><p className="meta-line">Khu vực: <strong>{r.zone_name}</strong> · Thời lượng: {Math.round(Number(r.duration_ms||0)/60000)} phút</p><h4>Nhật ký hành trình</h4><ol className="journey-log">{(r.journey_logs||[]).map((log:any,i:number)=><li key={i}><time>{new Date(Number(log.at)).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time> {log.text}</li>)}</ol>{r.recovered_gear?.length>0&&<div className="recovered-gear"><strong>Di vật đã thu hồi:</strong> {r.recovered_gear.map((g:any)=>g.name).join(', ')} (từ tín hiệu của {r.recovered_from})</div>}<h4>Chiến lợi phẩm</h4><p>{r.loot_empty?'Không thu được vật phẩm nào':(r.loot||[]).map((x:any)=>`${data.catalogs?.items?.[x.item_id]?.name||x.item_id} ×${x.qty}`).join(', ')}</p><p className="meta-line">Thay đổi: Máu {r.stat_changes?.hp>=0?'+':''}{r.stat_changes?.hp} · Thể lực {r.stat_changes?.stamina>=0?'+':''}{r.stat_changes?.stamina} · Tinh thần {r.stat_changes?.morale>=0?'+':''}{r.stat_changes?.morale} · Nhiễm xạ {r.stat_changes?.radiation>=0?'+':''}{r.stat_changes?.radiation}</p><button className="btn" type="button" disabled={busyKey===`ack-${r.id}`} onClick={()=>onAction(`ack-${r.id}`,`/api/actions/expedition-report/${r.id}/ack`,{},'Đã lưu báo cáo hành trình vào sổ.')}>Đã xem · Lưu sổ</button></article>)}</section>}
+      {returnReports.length > 0 && <section className="priority-group return-reports"><div className="group-title">Báo cáo chuyến đi vừa về ({returnReports.length})</div>{returnReports.map((r:any) => <article className="desk-slip return-report-card" key={r.id}><div className="card-head"><h3>Phiếu kết quả · {r.scavenger_name}</h3><span className="stamp stamp-ok">ĐÃ VỀ TRẠM</span></div><p className="meta-line">Khu vực: <strong>{r.zone_name}</strong> · Thời lượng: {Math.round(Number(r.duration_ms||0)/60000)} phút</p><h4>Nhật ký hành trình</h4><ol className="journey-log">{(r.journey_logs||[]).map((log:any,i:number)=><li key={i}><time>{new Date(Number(log.at)).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time> {log.text}</li>)}</ol>{r.gained_gear?.length>0&&<div className="recovered-gear"><strong>Trang bị thu được:</strong> {r.gained_gear.map((g:any)=>`${g.name} (${g.rarity})`).join(', ')}</div>}{r.recovered_gear?.length>0&&<div className="recovered-gear"><strong>Di vật đã thu hồi:</strong> {r.recovered_gear.map((g:any)=>g.name).join(', ')} (từ tín hiệu của {r.recovered_from})</div>}<h4>Chiến lợi phẩm</h4><p>{r.loot_empty?'Không thu được vật phẩm nào':(r.loot||[]).map((x:any)=>`${data.catalogs?.items?.[x.item_id]?.name||x.item_id} ×${x.qty}`).join(', ')}</p><p className="meta-line">Thay đổi: Máu {r.stat_changes?.hp>=0?'+':''}{r.stat_changes?.hp} · Thể lực {r.stat_changes?.stamina>=0?'+':''}{r.stat_changes?.stamina} · Tinh thần {r.stat_changes?.morale>=0?'+':''}{r.stat_changes?.morale} · Nhiễm xạ {r.stat_changes?.radiation>=0?'+':''}{r.stat_changes?.radiation}</p><button className="btn" type="button" disabled={busyKey===`ack-${r.id}`} onClick={()=>onAction(`ack-${r.id}`,`/api/actions/expedition-report/${r.id}/ack`,{},'Đã lưu báo cáo hành trình vào sổ.')}>Đã xem · Lưu sổ</button></article>)}</section>}
 
       {!hasUrgent && (
         <div className="empty-desk">
@@ -188,9 +188,10 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
             const remaining = `Tự quyết sau: ${formatCountdown(e.waiting_deadline_utc_ms, nowMs)}${realRemainingLabel(Number(e.waiting_deadline_utc_ms))}`;
             const waitingLabel = WAITING_TYPE_LABELS[e.waiting_type] || 'Chờ chỉ thị';
             const pendingEvent = e.pending_event ?? {};
+            const enc = e.encounter_preview ?? null;
             const exposure = pendingEvent.threatExposure ?? {};
-            const threatId = Object.keys(exposure).sort((a,b) => Number(exposure[b]) - Number(exposure[a]))[0];
-            const threatName = threatId ? threats[threatId]?.name : null;
+            const threatId = enc?.threatId || pendingEvent.threatId || Object.keys(exposure).sort((a,b) => Number(exposure[b]) - Number(exposure[a]))[0];
+            const threatName = enc?.threatName || (threatId ? threats[threatId]?.name : null);
             const encounterTitle = pendingEvent.kind === 'ENCOUNTER'
               ? `Đụng độ ${threatName || 'mối đe dọa chưa rõ'}`
               : pendingEvent.kind === 'BLIND_VAULT' ? 'Phát hiện Kho Bí Mật' : 'Sự cố hiện trường';
@@ -204,36 +205,38 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                 <p className="meta-line">
                   Nhân sự: <strong>{scav?.name || 'Chưa rõ'}</strong> · {waitingLabel}
                 </p>
-                <p className="encounter-detail">{encounterTitle}</p>
+                <p className="encounter-detail">
+                  {encounterTitle}
+                  {enc && (
+                    <span className={`matchup-pill ${enc.powerRatioLabel === 'Áp đảo' ? 'is-ok' : enc.powerRatioLabel === 'Bất lợi' ? 'is-danger' : 'is-warn'}`}>
+                      Chiến lực {enc.scavengerPower} vs {enc.threatRating} · {enc.powerRatioLabel}
+                    </span>
+                  )}
+                </p>
                 <p className="meta-line">
                   Thời gian chờ còn lại: <strong>{remaining}</strong>
                 </p>
                 <div className="risk-box">
                   <div>
-                    Ước lượng rủi ro: <strong>{e.risk?.threatEstimate ?? '—'}/100</strong>
-                  </div>
-                  <div>
-                    Đối sách khắc chế:{' '}
-                    <strong>{e.risk?.countermeasureAvailable ? 'Đã sẵn có vật tư' : 'Chưa đủ vật tư'}</strong>
-                  </div>
-                  <div>
-                    Tính cách: <strong>{TRAIT_LABELS[trait] || 'Thực dụng'}</strong> —{' '}
-                    <span>{TRAIT_AUTONOMY_HINT[trait] || 'Tự quyết theo tình hình thực tế'}</span>
+                    Ước lượng rủi ro: <strong>{e.risk?.threatEstimate ?? '—'}/100</strong> · Tính cách:{' '}
+                    <strong>{TRAIT_LABELS[trait] || 'Thực dụng'}</strong>
                   </div>
                 </div>
-                <p className="order-action-label">Chọn chỉ thị thực địa:</p>
+                <p className="order-action-label">Chọn chỉ thị thực địa (Thưởng vs Cái giá):</p>
                 <div className="action-stack order-action-stack">
                   {(threatId === 'roaming_raiders'
                     ? (['FIGHT', 'COUNTERMEASURE', 'RETREAT', 'NEGOTIATE'] as const)
                     : (['FIGHT', 'COUNTERMEASURE', 'RETREAT'] as const)
                   ).map(act => {
                     const reqKey = `order-${e.id}-${act}`;
+                    const actPreview = enc?.actions?.[act] ?? null;
+                    const disabled = busyKey === reqKey || (actPreview ? !actPreview.available : false);
                     return (
                       <button
                         key={act}
                         type="button"
-                        className="btn btn-action"
-                        disabled={busyKey === reqKey}
+                        className={`btn btn-action order-tactic-${act.toLowerCase()}`}
+                        disabled={disabled}
                         onClick={() =>
                           onAction(
                             reqKey,
@@ -243,8 +246,18 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                           )
                         }
                       >
-                        <span>{busyKey === reqKey ? 'Đang gửi lệnh...' : TACTIC_LABELS[act]}</span>
-                        <small>{TACTIC_TRADEOFF[act]}</small>
+                        <span className="tactic-title-row">
+                          <strong>{busyKey === reqKey ? 'Đang gửi lệnh...' : TACTIC_LABELS[act]}</strong>
+                          {actPreview?.disabledReason && <span className="tactic-disabled-tag">{actPreview.disabledReason}</span>}
+                        </span>
+                        {actPreview ? (
+                          <>
+                            <small className="tactic-reward">{actPreview.rewardSummary}</small>
+                            <small className="tactic-cost">{actPreview.costRiskSummary}</small>
+                          </>
+                        ) : (
+                          <small>{TACTIC_TRADEOFF[act]}</small>
+                        )}
                       </button>
                     );
                   })}

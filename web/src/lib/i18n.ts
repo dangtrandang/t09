@@ -127,6 +127,7 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   SCAVENGER_RESTED: 'Cho nhân sự nghỉ ngơi',
   SCAVENGER_RECRUITED: 'Tuyển nhân sự mới',
   SCAVENGER_DISCHARGED: 'Giải ngũ nhân sự',
+  SCAVENGER_AWAKENED: 'Đột phá Người Thức Tỉnh',
   CORPSE_BEACON_RECOVERED: 'Thu hồi tín hiệu thi thể',
   BLIND_VAULT_DISCOVERED: 'Phát hiện kho bí mật',
   BLIND_VAULT_CLAIMED: 'Mở kho bí mật',
@@ -189,7 +190,27 @@ export const ITEM_FALLBACK_LABELS: Record<string, string> = {
   story_tape: 'Băng ghi âm Ngày Tắt Lưới',
   mutant_tissue: 'Mô sinh học biến dị',
   mutant_herb: 'Thảo dược đột biến',
+  mutant_crystal: 'Tinh thạch dị biến',
 };
+
+export const SCAVENGER_RARITY_LABELS: Record<string, string> = {
+  R: 'R',
+  SR: 'SR',
+  SSR: 'SSR',
+};
+
+export const AWAKENING_ROMAN: Record<number, string> = {
+  1: 'I',
+  2: 'II',
+  3: 'III',
+};
+
+export function formatSpeedLabel(speedPct: number): string {
+  const n = Number(speedPct || 0);
+  if (n < 0) return `Nhanh +${Math.abs(n)}%`;
+  if (n > 0) return `Chậm -${n}%`;
+  return 'Chuẩn';
+}
 
 export function localizeGearName(name: string): string {
   return GEAR_NAME_LABELS[name] || name;

@@ -25,7 +25,12 @@ export const schemas = {
  recipes: obj({ recipes:z.record(text,recipeSchema) }),
  zones: obj({ zones:z.record(text,zoneSchema) }),
  gear: obj({ slots:z.array(z.enum(['weapon','armor','accessory'])), rarities:z.record(text,obj({ affix_min:num,affix_max:num,max_durability:num })), affixes:z.record(text,obj({ min:num,max:num,stack:z.literal('additive'),cap:num })), durability_wear:obj({ normal_trip:z.tuple([num,num]),combat_extra:z.tuple([num,num]) }) }),
- backgrounds: obj({ backgrounds:z.record(text,obj({ name:text,modifiers:numMap,radio_tone:text })) }),
+ backgrounds: obj({
+  backgrounds:z.record(text,obj({ name:text,modifiers:numMap,radio_tone:text })),
+  rarities:z.record(z.enum(['R','SR','SSR']),obj({ label:text,weight:num,perk_count:num,max_hp:z.tuple([num,num]),max_stamina:z.tuple([num,num]),speed_pct:z.tuple([num,num]),base_combat_power:z.tuple([num,num]),loot_bonus_pct:z.tuple([num,num]) })),
+  perks:z.record(text,obj({ name:text,description:text,effects:numMap })),
+  awakening:obj({ max_stage:num,stages:z.record(text,obj({ title:text,cost:obj({ items:itemQty,power:num }),bonuses:obj({ max_hp:num,max_stamina:num,base_combat_power:num,loot_bonus_pct:num,speed_pct:num }),unlock_perk:text })) })
+ }),
  weather_p2: obj({ weather_codes:z.record(text,obj({ name:text,esp_bulletin:text,web_bulletin:text,modifiers:obj({ power_delta:num,water_delta:num,food_delta:num,stamina_cap_delta:num,rad_per_leg_delta:num,loot_bonus_pct:num,expedition_time_pct:num,threat_bias:numMap,combat_modifiers:numMap }) })), keyword_rules:z.array(obj({ keywords:z.array(text),weather_code:text })) }),
  threats_p2: obj({ rules:obj({ foreshadow_1_threshold:num,foreshadow_2_threshold:num,crisis_threshold:num,max_pressure:num,max_pending_crises:num,cooldown_hours:num,raider_soft_deadline_hours:z.literal(36),default_soft_deadline_hours:z.literal(24),allowed_soft_deadline_hours:z.array(z.union([z.literal(24),z.literal(36)])),stage_escalation:obj({ from:z.literal(1),to:z.literal(2),on_deadline:text,auto_resolve_loss:z.literal(false) }),stage_option_schema:obj({ id:z.literal('string'),cost:z.literal('object'),locked:z.literal('boolean') }),raider_late_negotiate_surcharge_pct:num,max_prepared_mitigation_pct:num }), systems:z.record(text,threatSystem) }),
  combat_p2: obj({ threat_ratings:numMap,severity_multiplier_step:num,base_defender_hp_floor:num,defender_min_eligible_hp:num,tactics:z.record(text,obj({ label:text,force_mult:num,risk_mult:num,costs:z.record(text,cost).optional() })),rewards_on_victory:z.record(text,obj({ items:z.record(text,z.tuple([num,num])),gear_drop_chance:num })) }),

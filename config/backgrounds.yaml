@@ -37,3 +37,85 @@ backgrounds:
       bad_weather_morale_bonus: 5
       climbing_time_pct: 10
     radio_tone: "Cảnh giác cao, báo rõ góc khuất và lối thoát hiểm."
+
+rarities:
+  R:
+    label: "Hạng R · Thực địa"
+    weight: 65
+    perk_count: 1
+    max_hp: [88, 108]
+    max_stamina: [88, 108]
+    speed_pct: [-6, 4]
+    base_combat_power: [17, 23]
+    loot_bonus_pct: [0, 8]
+  SR:
+    label: "Hạng SR · Tinh nhuệ"
+    weight: 27
+    perk_count: 1
+    max_hp: [104, 124]
+    max_stamina: [104, 122]
+    speed_pct: [-12, -2]
+    base_combat_power: [23, 30]
+    loot_bonus_pct: [8, 16]
+  SSR:
+    label: "Hạng SSR · Dị nhân"
+    weight: 8
+    perk_count: 2
+    max_hp: [120, 142]
+    max_stamina: [118, 138]
+    speed_pct: [-18, -8]
+    base_combat_power: [29, 38]
+    loot_bonus_pct: [16, 26]
+
+perks:
+  predator_instinct:
+    name: "Bản năng săn mồi"
+    description: "+18% chiến lực trước Thú biến dị · +15% tỉ lệ Tinh thạch"
+    effects: { beast_power_pct: 18, crystal_drop_bonus_pct: 15 }
+  botanical_bane:
+    name: "Khắc tinh bào tử"
+    description: "+15% chiến lực trước Thực vật biến dị · +20% kháng xạ sinh học"
+    effects: { flora_power_pct: 15, bio_rad_resist_pct: 20 }
+  urban_ghost:
+    name: "Bóng ma đô thị"
+    description: "-12% rủi ro thực địa · giữ thêm 25% chiến lợi phẩm khi buộc rút lui"
+    effects: { risk_reduction_pct: 12, retreat_loot_keep_pct: 25 }
+  scrap_mastery:
+    name: "Bàn tay thợ rèn"
+    description: "-20% hao mòn trang bị · +15% hiệu quả gom nguyên liệu"
+    effects: { durability_wear_reduction_pct: 20, loot_bonus_pct: 15 }
+  field_triage:
+    name: "Sơ cứu chiến trường"
+    description: "+25% hiệu quả vật phẩm hồi phục · tự hồi +6 HP khi về trạm an toàn"
+    effects: { med_heal_bonus_pct: 25, safe_trip_hp_regen: 6 }
+  swift_runner:
+    name: "Chân chạy đường dài"
+    description: "-10% thời gian hành quân · giảm 4 thể lực tiêu hao mỗi chuyến"
+    effects: { expedition_time_pct: -10, stamina_cost_reduction: 4 }
+  crystal_resonance:
+    name: "Cộng hưởng Tinh thạch"
+    description: "+25% tỉ lệ rơi Tinh thạch dị biến · +6 chiến lực nền"
+    effects: { crystal_drop_bonus_pct: 25, flat_combat_power: 6 }
+  iron_will:
+    name: "Ý chí sắt thép"
+    description: "-20% sát thương nhận vào khi giao tranh trực diện"
+    effects: { combat_damage_reduction_pct: 20 }
+
+awakening:
+  max_stage: 3
+  stages:
+    1:
+      title: "Thức Tỉnh Bậc I · Khơi mở Giác quan"
+      cost: { items: { mutant_crystal: 2, mutant_tissue: 1 }, power: 6 }
+      bonuses: { max_hp: 12, max_stamina: 10, base_combat_power: 6, loot_bonus_pct: 6, speed_pct: -4 }
+      unlock_perk: "crystal_resonance"
+    2:
+      title: "Thức Tỉnh Bậc II · Biến đổi Sinh học"
+      cost: { items: { mutant_crystal: 4, mutant_herb: 2 }, power: 10 }
+      bonuses: { max_hp: 16, max_stamina: 14, base_combat_power: 8, loot_bonus_pct: 8, speed_pct: -4 }
+      unlock_perk: "iron_will"
+    3:
+      title: "Thức Tỉnh Bậc III · Người Dẫn Sóng"
+      cost: { items: { mutant_crystal: 7, energy_core: 1 }, power: 15 }
+      bonuses: { max_hp: 22, max_stamina: 18, base_combat_power: 12, loot_bonus_pct: 12, speed_pct: -6 }
+      unlock_perk: "predator_instinct"

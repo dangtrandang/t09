@@ -1042,3 +1042,21 @@ Thời lượng gắn với cấp đích: cấp 1 → 2 mất 60 phút; cấp 2 
 | Đồ bảo hộ chống xạ | 60 phút |
 
 Mỗi loại công việc có tối đa một job `IN_PROGRESS` cho mỗi Trạm. Chi phí vật tư/Điện bị trừ lúc bắt đầu; nâng cấp hoặc sản phẩm chỉ được ghi nhận khi `finishes_at_utc_ms` tới hạn và `advanceTimeline(simNow)` đồng bộ job. Thay đổi cấu trúc bảng phải thêm migration mới; migration `001`–`007` là bất biến.
+
+---
+
+## Mốc 12 — Đa dạng Scavenger (`R/SR/SSR`), Nội tại, Người Thức Tỉnh & Phần thưởng Chiến đấu (đồng bộ với `config/*.yaml`)
+
+Các cấu hình mở rộng dưới đây được nạp và kiểm chứng Zod trực tiếp từ `config/items.yaml`, `config/backgrounds.yaml`, và `config/combat_p2.yaml` (giữ nguyên đúng 14 file YAML chuẩn):
+
+- **`config/items.yaml`:** Bổ sung `mutant_crystal` (*Tinh thạch dị biến*, `category: bio_material`) dùng để đột phá **Người Thức Tỉnh** và chiêu mộ ứng viên hạng `SSR`.
+- **`config/backgrounds.yaml`:** Mở rộng thêm 3 khối cấu hình bắt buộc:
+  - `rarities` (`R` 65% / `SR` 27% / `SSR` 8%): biên chỉ số riêng (`max_hp`, `max_stamina`, `speed_pct`, `base_combat_power`, `loot_bonus_pct`, `perk_count`).
+  - `perks` (8 nội tại deterministic): `predator_instinct`, `botanical_bane`, `urban_ghost`, `scrap_mastery`, `field_triage`, `swift_runner`, `crystal_resonance`, `iron_will`.
+  - `awakening` (3 bậc đột phá): tiêu hao `mutant_crystal` + vật tư sinh học/lõi năng lượng + Điện để tăng trần chỉ số và mở khóa nội tại Thức Tỉnh.
+- **`config/combat_p2.yaml`:**
+  - `tactics.NEGOTIATE.costs.roaming_raiders`: `{ items: { canned_food: 1, clean_water: 1 }, power: 0 }` (có giảm khi `red_crow` thân thiện).
+  - `rewards_on_victory`:
+    - `mutant_beast`: `mutant_tissue: [1, 2]`, `mutant_crystal: [1, 2]`, `gear_drop_chance: 0.15`
+    - `mutant_flora`: `mutant_herb: [1, 2]`, `mutant_crystal: [1, 2]`, `gear_drop_chance: 0.08`
+    - `roaming_raiders`: `battery_cell: [1, 2]`, `electronic_parts: [1, 2]`, `map_fragment: [0, 1]`, `gear_drop_chance: 0.35`

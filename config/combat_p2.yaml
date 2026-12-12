@@ -28,14 +28,16 @@ tactics:
     label: "Đàm phán nộp cống"
     force_mult: 1.00
     risk_mult: 0.00
+    costs:
+      roaming_raiders: { items: { canned_food: 1, clean_water: 1 }, power: 0 }
 
 rewards_on_victory:
   mutant_beast:
-    items: { mutant_tissue: [1, 2] }
+    items: { mutant_tissue: [1, 2], mutant_crystal: [1, 2] }
     gear_drop_chance: 0.15
   mutant_flora:
-    items: { mutant_herb: [1, 2] }
-    gear_drop_chance: 0.05
+    items: { mutant_herb: [1, 2], mutant_crystal: [1, 2] }
+    gear_drop_chance: 0.08
   roaming_raiders:
-    items: { battery_cell: [1, 1], map_fragment: [0, 1] }
-    gear_drop_chance: 0.30
+    items: { battery_cell: [1, 2], electronic_parts: [1, 2], map_fragment: [0, 1] }
+    gear_drop_chance: 0.35

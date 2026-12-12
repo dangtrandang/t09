@@ -1,0 +1,180 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { buildServer } from '../src/api/app.js';
+import { GameDatabase } from '../src/db/connection.js';
+import { advanceExpedition, claimExpedition, dispatchExpedition, getEncounterPreview, previewExpedition, resolveEncounter } from '../src/engine/expedition.js';
+import { awakenScavenger, ensureRecruitPool, healScavenger, recruitScavenger, repairGear, restScavenger } from '../src/engine/station.js';
+import { runBalanceSimulation } from '../src/sim/balance.js';
+
+const START = 1_800_000_000_000;
+
+describe('M12 Scavenger R/SR/SSR diversity, background perks, Awakening & balanced combat rewards', () => {
+  let app: any;
+  let db: GameDatabase;
+
+  afterEach(async () => {
+    if (app) await app.close();
+    app = undefined;
+    db = undefined as any;
+  });
+
+  function forceEncounter(worldId: string, scavengerId: string, zoneId: string, threatId: string, now = START) {
+    const d = dispatchExpedition(db, worldId, scavengerId, zoneId, now);
+    const row = db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(d.expeditionId) as any;
+    const encounterAt = Number(row.started_at_utc_ms) + Number(row.total_duration_ms) * 0.3;
+    const remaining = Number(row.total_duration_ms) * 0.7;
+    db.db
+      .prepare("UPDATE expeditions SET phase='WAITING_ORDER',waiting_type='FIELD',paused_at_utc_ms=?,waiting_deadline_utc_ms=?,remaining_trip_ms=?,eta_return_utc_ms=0,pending_event_json=? WHERE id=?")
+      .run(encounterAt, encounterAt + 12 * 3_600_000, remaining, JSON.stringify({ kind: 'ENCOUNTER', zoneId, threatId, threatExposure: { [threatId]: 15 } }), d.expeditionId);
+    return { expeditionId: d.expeditionId, encounterAt, remaining };
+  }
+
+  it('gives distinct R/SR/SSR stats, perks & dynamic max_hp/max_stamina to starters and recruits', async () => {
+    db = new GameDatabase(':memory:');
+    app = buildServer({ db, clock: () => START, logger: false });
+
+    const state = (await app.inject({ method: 'GET', url: '/api/state' })).json();
+    const scavs = state.roster.scavengers;
+    const maxHps = new Set(scavs.map((s: any) => s.max_hp));
+    const powers = new Set(scavs.map((s: any) => s.base_combat_power));
+    expect(maxHps.size).toBeGreaterThanOrEqual(3);
+    expect(powers.size).toBeGreaterThanOrEqual(3);
+    expect(scavs.every((s: any) => ['R', 'SR', 'SSR'].includes(s.rarity))).toBe(true);
+    expect(scavs.every((s: any) => Array.isArray(s.perks) && s.perks.length >= 1)).toBe(true);
+
+    const pool = ensureRecruitPool(db, 'station-09', START);
+    expect(pool.candidates.length).toBeGreaterThanOrEqual(4);
+    const picked = pool.candidates[0];
+    expect(['R', 'SR', 'SSR']).toContain(picked.rarity);
+    expect(picked.perks.length).toBeGreaterThanOrEqual(1);
+    expect(picked.stats.max_hp).toBeGreaterThan(0);
+
+    for (const [item, qty] of Object.entries(picked.cost.items)) {
+      db.db.prepare('INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,?,?) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=excluded.quantity').run('station-09', item, Number(qty) + 5);
+    }
+    const recruited = recruitScavenger(db, 'station-09', picked.id, START + 10);
+    expect(recruited.rarity).toBe(picked.rarity);
+    expect(recruited.perks).toEqual(picked.perks);
+    const saved = db.db.prepare('SELECT max_hp,max_stamina,rarity,base_combat_power FROM scavengers WHERE id=?').get(recruited.id) as any;
+    expect(saved.max_hp).toBe(picked.stats.max_hp);
+    expect(saved.max_stamina).toBe(picked.stats.max_stamina);
+    expect(saved.base_combat_power).toBe(picked.stats.base_combat_power);
+  });
+
+  it('wires profession modifiers (courier speed, night_guard climb, field_medic heal, mechanic rest/repair)', async () => {
+    db = new GameDatabase(':memory:');
+    app = buildServer({ db, clock: () => START, logger: false });
+
+    // Courier (scav-loyal) has -15% bg + -8% personal + -10% swift_runner -> faster than 15m
+    const courierPrev = previewExpedition(db, 'station-09', 'scav-loyal', 'old_tenement');
+    expect(courierPrev.durationMin).toBeLessThan(15);
+
+    // Night guard (scav-reckless) has +10% climbing time at container_port (55m -> 61m)
+    db.db.prepare("UPDATE buildings SET level=3 WHERE world_id='station-09' AND building_id='radio_station'").run();
+    db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','map_fragment',2) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=2").run();
+    const guardPrev = previewExpedition(db, 'station-09', 'scav-reckless', 'container_port');
+    expect(guardPrev.durationMin).toBeGreaterThan(55);
+
+    // Field medic (scav-cautious) heals with +30% bg + 25% field_triage = +55% on herbal_medkit (+30 -> +47)
+    db.db.prepare("UPDATE scavengers SET hp=30 WHERE id='scav-cautious'").run();
+    db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','herbal_medkit',3) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=3").run();
+    const healed = healScavenger(db, 'station-09', 'scav-cautious', 'herbal_medkit', START + 5);
+    expect(healed.hp).toBe(77); // 30 + round(30 * 1.55) = 77
+
+    // Mechanic (scav-pragmatic) spends 3 water on rest (not 2) and boosts repair_kit +25% (12 -> 15)
+    db.db.prepare("UPDATE scavengers SET stamina=40 WHERE id='scav-pragmatic'").run();
+    const restRes = restScavenger(db, 'station-09', 'scav-pragmatic', START + 6);
+    expect(restRes.cost.water).toBe(3);
+
+    db.db.prepare("UPDATE gear_items SET durability=50 WHERE id='gear-knife'").run();
+    const repRes = repairGear(db, 'station-09', 'gear-knife', START + 7);
+    expect(repRes.repaired).toBe(15); // 12 * 1.25 = 15
+  });
+
+  it('awakens a Scavenger with mutant_crystal, boosting max stats, power and unlocking a perk', async () => {
+    db = new GameDatabase(':memory:');
+    app = buildServer({ db, clock: () => START, logger: false });
+
+    // Without crystals -> blocked
+    const failRes = await app.inject({ method: 'POST', url: '/api/actions/station/awaken', payload: { scavengerId: 'scav-reckless' } });
+    expect(failRes.statusCode).toBe(400);
+
+    db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','mutant_crystal',5) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=5").run();
+    db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','mutant_tissue',3) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=3").run();
+
+    const before = db.db.prepare("SELECT max_hp,max_stamina,base_combat_power,loot_bonus_pct,awakening_stage FROM scavengers WHERE id='scav-reckless'").get() as any;
+    const res = await app.inject({ method: 'POST', url: '/api/actions/station/awaken', payload: { scavengerId: 'scav-reckless' } });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.awakening_stage).toBe(1);
+    expect(body.max_hp).toBe(before.max_hp + 12);
+    expect(body.max_stamina).toBe(before.max_stamina + 10);
+    expect(body.base_combat_power).toBe(before.base_combat_power + 6);
+    expect(body.perks).toContain('crystal_resonance');
+
+    const crystalsLeft = Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id='station-09' AND item_id='mutant_crystal'").get() as any).quantity);
+    expect(crystalsLeft).toBe(3); // 5 - 2
+  });
+
+  it('rewards FIGHT with exclusive bio/crystals, makes RETREAT pay a real cost, and applies real COUNTERMEASURE/NEGOTIATE DB effects', async () => {
+    db = new GameDatabase(':memory:');
+    app = buildServer({ db, clock: () => START, logger: false });
+
+    // 1) FIGHT vs mutant_beast -> exclusive mutant_tissue + mutant_crystal + threat +5
+    const fExp = forceEncounter('station-09', 'scav-reckless', 'old_tenement', 'mutant_beast', START);
+    const preview = getEncounterPreview(db, 'station-09', db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(fExp.expeditionId));
+    expect(preview.threatId).toBe('mutant_beast');
+    expect(preview.actions.FIGHT.rewardSummary).toContain('Tinh thạch dị biến');
+    expect(preview.actions.RETREAT.costRiskSummary).toContain('Mất');
+
+    const fightRes = resolveEncounter(db, fExp.expeditionId, 'FIGHT', fExp.encounterAt + 1000);
+    const bonusIds = fightRes.result.bonusLoot.map((x: any) => x.item_id);
+    expect(bonusIds).toContain('mutant_tissue');
+    expect(bonusIds).toContain('mutant_crystal');
+    expect(fightRes.result.threatDelta).toBe(5);
+    const beastPressureAfterFight = Number((db.db.prepare("SELECT pressure FROM threat_states WHERE world_id='station-09' AND threat_system='mutant_beast'").get() as any).pressure);
+    expect(beastPressureAfterFight).toBe(5);
+
+    // 2) COUNTERMEASURE vs mutant_beast -> actually reduces threat pressure in DB
+    db.db.prepare("UPDATE threat_states SET pressure=25 WHERE world_id='station-09' AND threat_system='mutant_beast'").run();
+    const cmExp = forceEncounter('station-09', 'scav-pragmatic', 'old_tenement', 'mutant_beast', START + 5000);
+    resolveEncounter(db, cmExp.expeditionId, 'COUNTERMEASURE', cmExp.encounterAt + 1000);
+    const beastPressureAfterCm = Number((db.db.prepare("SELECT pressure FROM threat_states WHERE world_id='station-09' AND threat_system='mutant_beast'").get() as any).pressure);
+    expect(beastPressureAfterCm).toBe(15); // 25 - 10
+
+    // 3) RETREAT vs mutant_beast -> no 50% speed shortcut, drains -10 stamina, +3 pursuit threat, 0 exclusive drops
+    const retExp = forceEncounter('station-09', 'scav-cautious', 'old_tenement', 'mutant_beast', START + 10_000);
+    const stamBeforeRetreat = Number((db.db.prepare("SELECT stamina FROM scavengers WHERE id='scav-cautious'").get() as any).stamina);
+    const retRes = resolveEncounter(db, retExp.expeditionId, 'RETREAT', retExp.encounterAt + 1000);
+    expect(retRes.result.bonusLoot).toHaveLength(0);
+    expect(retRes.result.lootMultiplier).toBeLessThanOrEqual(0.5);
+    const stamAfterRetreat = Number((db.db.prepare("SELECT stamina FROM scavengers WHERE id='scav-cautious'").get() as any).stamina);
+    expect(stamAfterRetreat).toBe(Math.max(0, stamBeforeRetreat - 10));
+    const expRowAfterRetreat = db.db.prepare('SELECT remaining_trip_ms FROM expeditions WHERE id=?').get(retExp.expeditionId) as any;
+    expect(Number(expRowAfterRetreat.remaining_trip_ms)).toBe(retExp.remaining); // no 50% shortcut
+
+    // 4) NEGOTIATE vs roaming_raiders -> spends canned_food + clean_water, increases red_crow trust (+3), lowers raider pressure (-8)
+    db.db.prepare("INSERT INTO threat_states(world_id,threat_system,pressure,state,updated_at_utc_ms) VALUES('station-09','roaming_raiders',20,'BUILDING_PRESSURE',?) ON CONFLICT(world_id,threat_system) DO UPDATE SET pressure=20").run(START);
+    const crowBefore = Number((db.db.prepare("SELECT trust_score FROM external_npcs WHERE world_id='station-09' AND npc_id='red_crow'").get() as any).trust_score);
+    const negExp = forceEncounter('station-09', 'scav-loyal', 'abandoned_market', 'roaming_raiders', START + 20_000);
+    const negRes = resolveEncounter(db, negExp.expeditionId, 'NEGOTIATE', negExp.encounterAt + 1000);
+    expect(negRes.result.hpDelta).toBe(0);
+    expect(negRes.result.itemsSpent).toEqual({ canned_food: 1, clean_water: 1 });
+    const crowAfter = Number((db.db.prepare("SELECT trust_score FROM external_npcs WHERE world_id='station-09' AND npc_id='red_crow'").get() as any).trust_score);
+    expect(crowAfter).toBe(crowBefore + 3);
+    const raiderPressure = Number((db.db.prepare("SELECT pressure FROM threat_states WHERE world_id='station-09' AND threat_system='roaming_raiders'").get() as any).pressure);
+    expect(raiderPressure).toBe(12); // 20 - 8
+
+    // Claim FIGHT expedition and verify mutant_crystal lands in inventory
+    const fRow = db.db.prepare('SELECT eta_return_utc_ms FROM expeditions WHERE id=?').get(fExp.expeditionId) as any;
+    advanceExpedition(db, fExp.expeditionId, Number(fRow.eta_return_utc_ms) + 1);
+    const claimed = claimExpedition(db, fExp.expeditionId, Number(fRow.eta_return_utc_ms) + 2);
+    expect(claimed.loot.some((x: any) => x.item_id === 'mutant_crystal')).toBe(true);
+    expect(Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id='station-09' AND item_id='mutant_crystal'").get() as any).quantity)).toBeGreaterThanOrEqual(1);
+  });
+
+  it('proves Anti-Dominant Choice in M12 balance simulator across 1,000 scenarios', () => {
+    const out = runBalanceSimulation(1000);
+    expect(out).toContain('no strategy is dominant across all tracked axes');
+    expect(out).toContain('Exclusive');
+  });
+});
