@@ -10,6 +10,56 @@ import './style.css';
 
 type MobileView = 'desk' | DossierTab;
 
+function MobileNavIcon({ kind }: { kind: MobileView }) {
+  if (kind === 'station') {
+    return (
+      <svg className="mnav-icon" viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M3 9.5 10 3.5l7 6V16.5H3V9.5Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M8 16.5v-4.5h4v4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (kind === 'desk') {
+    return (
+      <svg className="mnav-icon" viewBox="0 0 20 20" aria-hidden="true">
+        <rect x="4" y="3.5" width="12" height="13.5" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M7.5 3.5V2.5h5v1M7 8.5h6M7 12h4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (kind === 'roster') {
+    return (
+      <svg className="mnav-icon" viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="7.5" cy="7" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M3 16c.5-2.6 2.3-4 4.5-4s4 1.4 4.5 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        <circle cx="13.8" cy="7.6" r="2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        <path d="M13.2 12.2c1.8.3 3.2 1.5 3.8 3.8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (kind === 'zones') {
+    return (
+      <svg className="mnav-icon" viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="10" cy="10" r="6.8" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        <path d="m12.8 7.2-1.7 4.5-4.5 1.7 1.7-4.5 4.5-1.7Z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (kind === 'craft') {
+    return (
+      <svg className="mnav-icon" viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M12.8 4.2a3.3 3.3 0 0 0-3.9 4.5L4.2 13.4a1.6 1.6 0 1 0 2.3 2.3l4.7-4.7a3.3 3.3 0 0 0 4.5-3.9l-2 2-1.8-1.8 1.9-2.1Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="mnav-icon" viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M4.5 3.5h9a2 2 0 0 1 2 2v11h-9a2 2 0 0 0-2 2v-15Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M7.5 7.5h5M7.5 10.8h5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function App() {
   const [data, setData] = useState<any | null>(null);
   const [commanderAuth,setCommanderAuth]=useState<{loaded:boolean;required:boolean;authenticated:boolean}>({loaded:false,required:false,authenticated:false});
@@ -17,7 +67,7 @@ function App() {
   const [loadError, setLoadError] = useState('');
   const [isAdmin, setIsAdmin] = useState(window.location.pathname === '/admin');
   const [desktopTab, setDesktopTab] = useState<DossierTab>('station');
-  const [mobileView, setMobileView] = useState<MobileView>('desk');
+  const [mobileView, setMobileView] = useState<MobileView>('station');
   const [token, setToken] = useState(() => localStorage.getItem('t09-admin-token') || '');
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
@@ -118,7 +168,7 @@ function App() {
   };
 
   const loginCommander = async (event:React.FormEvent) => {event.preventDefault();setLockError('');try{const result:any=await apiRequest('/api/auth/login',{method:'POST',body:{password:lockPassword}});setCommanderAuth({loaded:true,required:Boolean(result.required),authenticated:Boolean(result.authenticated)});setLockPassword('');await refresh(true);}catch(err:any){setLockError(err.message||'Không thể mở khóa hồ sơ.');}};
-  const lockStation = async () => {try{await apiRequest('/api/auth/logout',{method:'POST',body:{}});}finally{setCommanderAuth(current=>({...current,loaded:true,required:true,authenticated:false}));setData(null);setDesktopTab('station');setMobileView('desk');}};
+  const lockStation = async () => {try{await apiRequest('/api/auth/logout',{method:'POST',body:{}});}finally{setCommanderAuth(current=>({...current,loaded:true,required:true,authenticated:false}));setData(null);setDesktopTab('station');setMobileView('station');}};
 
   if(!commanderAuth.loaded){
     return <main className="dossier loading-screen"><h1>TRẠM 09 — XÁC THỰC CHỈ HUY</h1><p>Đang kiểm tra trạng thái niêm phong hồ sơ...</p></main>;
@@ -216,56 +266,42 @@ function App() {
 
       {!isAdmin && (
         <nav className="mobile-bottom-nav" aria-label="Điều hướng di động">
-          <button
-            type="button"
-            className={mobileView === 'desk' ? 'is-active' : ''}
-            onClick={() => setMobileView('desk')}
-          >
-            Cần ký{urgentCount > 0 ? ` (${urgentCount})` : ''}
-          </button>
-          <button
-            type="button"
-            className={mobileView === 'station' ? 'is-active' : ''}
-            onClick={() => {
-              setDesktopTab('station');
-              setMobileView('station');
-            }}
-          >
-            Trạm 09
-          </button>
-          <button
-            type="button"
-            className={mobileView === 'roster' ? 'is-active' : ''}
-            onClick={() => {
-              setDesktopTab('roster');
-              setMobileView('roster');
-            }}
-          >
-            Đội ngũ
-          </button>
-          <button
-            type="button"
-            className={mobileView === 'zones' ? 'is-active' : ''}
-            onClick={() => {
-              setDesktopTab('zones');
-              setMobileView('zones');
-            }}
-          >
-            Khu vực
-          </button>
-          <button type="button" className={mobileView === 'craft' ? 'is-active' : ''} onClick={() => { setDesktopTab('craft'); setMobileView('craft'); }}>
-            Chế tạo
-          </button>
-          <button
-            type="button"
-            className={mobileView === 'world' ? 'is-active' : ''}
-            onClick={() => {
-              setDesktopTab('world');
-              setMobileView('world');
-            }}
-          >
-            Hồ sơ
-          </button>
+          {(
+            [
+              { id: 'station', label: 'Trạm 09' },
+              { id: 'desk', label: 'Cần ký', badge: urgentCount },
+              { id: 'roster', label: 'Đội ngũ' },
+              { id: 'zones', label: 'Khu vực' },
+              { id: 'craft', label: 'Chế tạo' },
+              { id: 'world', label: 'Sổ cái' },
+            ] as Array<{ id: MobileView; label: string; badge?: number }>
+          ).map(item => {
+            const isActive = mobileView === item.id;
+            const hasUrgent = Boolean(item.badge && item.badge > 0);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`${isActive ? 'is-active' : ''} ${hasUrgent ? 'has-urgent' : ''}`.trim()}
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() => {
+                  if (item.id !== 'desk') setDesktopTab(item.id);
+                  setMobileView(item.id);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                <span className="mnav-icon-wrap">
+                  <MobileNavIcon kind={item.id} />
+                  {hasUrgent && (
+                    <span className="mnav-badge" aria-label={`${item.badge} việc cần xử lý`}>
+                      {item.badge! > 9 ? '9+' : item.badge}
+                    </span>
+                  )}
+                </span>
+                <span className="mnav-label">{item.label}</span>
+              </button>
+            );
+          })}
         </nav>
       )}
     </main>

@@ -31,26 +31,27 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: var(--desk);
-  color: var(--ink);
-  font-family: var(--font-serif);
-  overflow-x: hidden;
-}
-
-.dossier {
-  max-width: 1480px;
-  min-height: 100vh;
-  margin: 0 auto;
-  padding: 22px 28px 36px;
+  min-height: 100%;
   background-color: var(--paper);
   background-image:
     radial-gradient(rgba(96, 78, 52, 0.075) 0.65px, transparent 0.65px),
     radial-gradient(rgba(120, 96, 62, 0.04) 1px, transparent 1px),
     linear-gradient(180deg, rgba(255, 250, 238, 0.38) 0%, rgba(214, 199, 170, 0.18) 100%);
   background-size: 7px 7px, 19px 19px, 100% 100%;
-  box-shadow:
-    inset 0 0 60px rgba(92, 72, 46, 0.14),
-    0 0 54px rgba(0, 0, 0, 0.62);
+  background-attachment: fixed;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  overflow-x: hidden;
+}
+
+.dossier {
+  width: 100%;
+  max-width: none;
+  min-height: 100vh;
+  margin: 0;
+  padding: 16px clamp(16px, 3vw, 48px) 40px;
+  background: transparent;
+  box-shadow: none;
 }
 
 .loading-screen {
@@ -1275,7 +1276,7 @@ pre {
    =========================== */
 @media (max-width: 1023px) {
   .dossier {
-    padding: 12px 12px 78px;
+    padding: 12px 12px 86px;
     box-shadow: none;
   }
 
@@ -1323,30 +1324,98 @@ pre {
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 20;
+    z-index: 40;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    background: var(--desk);
-    border-top: 2px solid var(--ink-border);
-    padding-bottom: env(safe-area-inset-bottom);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: rgba(246, 241, 230, 0.96);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid rgba(74, 67, 58, 0.3);
+    box-shadow: 0 -4px 18px rgba(34, 26, 18, 0.14);
   }
 
   .mobile-bottom-nav button {
-    min-height: 50px;
-    border: 0;
-    border-right: 1px solid #3c3630;
-    background: var(--paper);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    min-width: 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
     color: var(--ink-muted);
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 600;
-    padding: 6px 2px;
+    letter-spacing: -0.01em;
+    padding: 5px 2px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .mobile-bottom-nav button.has-urgent:not(.is-active) {
+    background: rgba(158, 42, 43, 0.1);
+    border-color: rgba(158, 42, 43, 0.28);
+    color: var(--red);
   }
 
   .mobile-bottom-nav button.is-active {
-    background: var(--card);
-    color: var(--ink);
-    box-shadow: inset 0 3px 0 var(--amber);
+    background: var(--ink);
+    color: #FAF6EC;
+    border-color: var(--ink);
+    box-shadow: 0 2px 8px rgba(30, 27, 24, 0.22);
+  }
+
+  .mnav-icon-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 20px;
+  }
+
+  .mnav-icon {
+    width: 18px;
+    height: 18px;
+    display: block;
+  }
+
+  .mnav-badge {
+    position: absolute;
+    top: -5px;
+    right: -8px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--red);
+    color: #FFFDF8;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    box-shadow: 0 0 0 2px rgba(246, 241, 230, 0.96);
+  }
+
+  .mobile-bottom-nav button.is-active .mnav-badge {
+    background: #E09132;
+    color: #1E1B18;
+    box-shadow: 0 0 0 2px var(--ink);
+  }
+
+  .mnav-label {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.1;
   }
 }
 
@@ -1614,8 +1683,6 @@ pre {
 .beacon-alert small { line-height:1.45; }
 .recovered-gear { padding:10px 12px; margin:9px 0; border-left:4px solid #bd914f; background:#f4ecd9; }
 .fallen-legacy { padding:12px; margin:12px 0; background:#eee8dc; border:1px solid var(--ink-border); }
-.mobile-bottom-nav { grid-template-columns:repeat(6,minmax(0,1fr)); }
-.mobile-bottom-nav button { min-height:44px; min-width:0; padding:5px 2px; font-size:11px; white-space:nowrap; }
 @media (max-width:620px) { .recipe-row { grid-template-columns:minmax(0,1fr) auto; gap:6px; } .recipe-action { width:88px; min-width:88px; font-size:11px; } .folder-tabs { overflow-x:auto; } }
 
 /* M7 cost, lock-reason, and candidate pool details */
@@ -3403,9 +3470,9 @@ pre {
 
 .weather-atmosphere-layer {
   position: absolute;
-  left: -10px;
-  right: -10px;
-  top: -18px;
+  left: calc(-1 * clamp(16px, 3vw, 48px));
+  right: calc(-1 * clamp(16px, 3vw, 48px));
+  top: -16px;
   bottom: -36px;
   z-index: 0;
   pointer-events: none;
@@ -3959,10 +4026,10 @@ pre {
   color: #8b1e1a;
 }
 
-@media (max-width: 680px) {
+@media (max-width: 1023px) {
   .weather-atmosphere-layer {
-    left: -6px;
-    right: -6px;
+    left: -12px;
+    right: -12px;
     top: -12px;
     bottom: -24px;
   }
