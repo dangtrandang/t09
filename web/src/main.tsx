@@ -219,6 +219,9 @@ function App() {
           >
             Khu vực
           </button>
+          <button type="button" className={mobileView === 'craft' ? 'is-active' : ''} onClick={() => { setDesktopTab('craft'); setMobileView('craft'); }}>
+            Chế tạo
+          </button>
           <button
             type="button"
             className={mobileView === 'world' ? 'is-active' : ''}

@@ -1572,3 +1572,16 @@ pre {
 .journey-log { padding-left:22px; line-height:1.55; }
 .journey-log time { font-variant-numeric:tabular-nums; font-weight:700; margin-right:6px; }
 @media (max-width:620px) { .command-bar-top { align-items:flex-start; flex-direction:column; } .bar-actions { width:100%; justify-content:flex-start; gap:5px; } .bar-actions > .btn,.ambient-toggle { font-size:11px; padding:6px 7px; } .ambient-volume input { width:44px; } .ambient-track-skip { min-width:23px; padding:5px 3px; } .ambient-track-name { max-width:28px; } .ambient-error { position:static; } }
+
+/* M5.7 dedicated craft tab and stable recipe action column */
+.recipe-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; }
+.recipe-copy { min-width:0; overflow-wrap:anywhere; }
+.recipe-action { width:112px; min-width:112px; white-space:nowrap; justify-self:end; }
+.crafting-tab > .ledger-section { order:-1; }
+.beacon-alert { display:grid; gap:5px; padding:11px 13px; margin:10px 0; border:1px solid #9a7650; background:#f3ead8; color:#34271e; border-radius:6px; }
+.beacon-alert small { line-height:1.45; }
+.recovered-gear { padding:10px 12px; margin:9px 0; border-left:4px solid #bd914f; background:#f4ecd9; }
+.fallen-legacy { padding:12px; margin:12px 0; background:#eee8dc; border:1px solid var(--ink-border); }
+.mobile-bottom-nav { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.mobile-bottom-nav button { min-height:44px; min-width:0; padding:5px 2px; font-size:11px; white-space:nowrap; }
+@media (max-width:620px) { .recipe-row { grid-template-columns:minmax(0,1fr) auto; gap:6px; } .recipe-action { width:88px; min-width:88px; font-size:11px; } .folder-tabs { overflow-x:auto; } }

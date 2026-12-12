@@ -18,8 +18,9 @@ import {
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
 import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
+import { cleanJourneyLogs } from '../lib/journey';
 
-export type DossierTab = 'station' | 'roster' | 'zones' | 'world';
+export type DossierTab = 'station' | 'roster' | 'zones' | 'craft' | 'world';
 
 interface ActivityDossierProps {
   data: any;
@@ -54,7 +55,7 @@ export function ActivityDossier({
   const activeExpeditions: any[] = (data.expeditions ?? []).filter(
     (e: any) => !['COMPLETED', 'FAILED_DEAD'].includes(e.phase)
   );
-  const beacons: any[] = data.corpse_beacons ?? [];
+  const beacons: any[] = (data.corpse_beacons ?? []).filter((b:any)=>b.active);
   const buildingCat = data.catalogs?.buildings ?? {};
   const itemCat = data.catalogs?.items ?? {};
   const bgCat = data.catalogs?.backgrounds ?? {};
@@ -235,7 +236,7 @@ export function ActivityDossier({
           <p className="meta-line">
             Tính cách: <strong>{(s.traits ?? []).map((t: string) => TRAIT_LABELS[t] || t).join(', ')}</strong>
           </p>
-          {(() => { const last=(data.priority_queue?.return_reports??[]).find((r:any)=>r.scavenger_id===s.id || r.scavenger_name===s.name); return last ? <div className="mission-box"><div className="mission-box-title">Chuyến đi gần nhất</div><strong>{last.zone_name}</strong><ul className="journey-log">{(last.journey_logs||[]).slice(-3).map((log:any,i:number)=><li key={i}>{log.text}</li>)}</ul><div>{last.loot_empty?'Không thu được vật phẩm nào':(last.loot||[]).map((x:any)=>`${itemName(x.item_id)} ×${x.qty}`).join(', ')}</div></div> : null; })()}
+          {(() => { const last=(data.priority_queue?.return_reports??[]).find((r:any)=>r.scavenger_id===s.id || r.scavenger_name===s.name); return last ? <div className="mission-box"><div className="mission-box-title">Chuyến đi gần nhất</div><strong>{last.zone_name}</strong><ul className="journey-log">{cleanJourneyLogs(last.journey_logs||[]).slice(-3).map((log:any,i:number)=><li key={i}>{log.text}</li>)}</ul><div>{last.loot_empty?'Không thu được vật phẩm nào':(last.loot||[]).map((x:any)=>`${itemName(x.item_id)} ×${x.qty}`).join(', ')}</div></div> : null; })()}
           <p className="autonomy-note">
             Hết hạn chờ chỉ thị (12 giờ / 24 giờ): {TRAIT_AUTONOMY_HINT[trait] || 'Tự chọn phương án an toàn nhất.'}
           </p>
@@ -373,6 +374,7 @@ export function ActivityDossier({
             ['station', 'Trạm 09'],
             ['roster', 'Đội ngũ'],
             ['zones', 'Khu vực'],
+            ['craft', 'Chế tạo'],
             ['world', 'Thế giới & Sổ cái'],
           ] as [DossierTab, string][]
         ).map(([id, label]) => (
@@ -488,50 +490,12 @@ export function ActivityDossier({
                 );
               })}
             </div>
+          </div>
+        )}
 
-            <div className="dossier-sheet">
-              <h3>Xưởng chế tạo (Bàn Chế Tạo cấp {workbenchLevel})</h3>
-              <div className="recipe-list">
-                {Object.entries((data.catalogs?.recipes ?? {}) as Record<string, any>).map(([recipeId, recipe]) => {
-                  const lockedByPower = Boolean(res.power_stasis) && Number(recipe.power_cost) > 0;
-                  const lockedByTier = workbenchLevel < Number(recipe.workbench_tier);
-                  const ingText = Object.entries(recipe.ingredients ?? {})
-                    .map(([id, qty]) => `${itemName(id)} ×${qty} (có ${inventoryMap.get(id) ?? 0})`)
-                    .join(' · ');
-                  const enough = Object.entries(recipe.ingredients ?? {}).every(
-                    ([id, qty]) => (inventoryMap.get(id) ?? 0) >= Number(qty)
-                  );
-                  return (
-                    <div className="recipe-row" key={recipeId}>
-                      <div>
-                        <strong>{RECIPE_LABELS[recipeId] || itemName(recipe.output_item)}</strong>
-                        <small className="recipe-meta">
-                          {ingText}
-                          {Number(recipe.power_cost) > 0 ? ` · Điện ×${recipe.power_cost}` : ' · 0 Điện'}
-                          {lockedByTier ? ` · Cần Bàn Chế Tạo cấp ${recipe.workbench_tier}` : ''}
-                        </small>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        disabled={lockedByPower || lockedByTier || !enough || busyKey === `craft-${recipeId}`}
-                        onClick={() =>
-                          onAction(
-                            `craft-${recipeId}`,
-                            '/api/actions/station/craft',
-                            { recipeId },
-                            `Đã chế tạo thành công ${itemName(recipe.output_item)} ×${recipe.output_qty}.`
-                          )
-                        }
-                      >
-                        {lockedByPower ? 'Khóa (Tê liệt Điện)' : lockedByTier ? `Cần cấp ${recipe.workbench_tier}` : 'Chế tạo'}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
+        {activeTab === 'craft' && (
+          <div className="tab-section crafting-tab">
+            <div className="section-toolbar"><h2>Xưởng chế tạo · Bàn cấp {workbenchLevel}/4</h2></div>
             <div className="ledger-section">
               <h3>Kho vật tư &amp; Trang bị tại trạm</h3>
               <div className="inventory-grid">
@@ -557,12 +521,55 @@ export function ActivityDossier({
                 </div>
               )}
             </div>
+            <div className="dossier-sheet">
+              <h3>Xưởng chế tạo (Bàn Chế Tạo cấp {workbenchLevel})</h3>
+              <div className="recipe-list">
+                {Object.entries((data.catalogs?.recipes ?? {}) as Record<string, any>).map(([recipeId, recipe]) => {
+                  const lockedByPower = Boolean(res.power_stasis) && Number(recipe.power_cost) > 0;
+                  const lockedByTier = workbenchLevel < Number(recipe.workbench_tier);
+                  const ingText = Object.entries(recipe.ingredients ?? {})
+                    .map(([id, qty]) => `${itemName(id)} ×${qty} (có ${inventoryMap.get(id) ?? 0})`)
+                    .join(' · ');
+                  const enough = Object.entries(recipe.ingredients ?? {}).every(
+                    ([id, qty]) => (inventoryMap.get(id) ?? 0) >= Number(qty)
+                  );
+                  return (
+                    <div className="recipe-row" key={recipeId}>
+                      <div className="recipe-copy">
+                        <strong>{RECIPE_LABELS[recipeId] || itemName(recipe.output_item)}</strong>
+                        <small className="recipe-meta">
+                          {ingText}
+                          {Number(recipe.power_cost) > 0 ? ` · Điện ×${recipe.power_cost}` : ' · 0 Điện'}
+                          {lockedByTier ? ` · Cần Bàn Chế Tạo cấp ${recipe.workbench_tier}` : ''}
+                        </small>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm recipe-action"
+                        disabled={lockedByPower || lockedByTier || !enough || busyKey === `craft-${recipeId}`}
+                        onClick={() =>
+                          onAction(
+                            `craft-${recipeId}`,
+                            '/api/actions/station/craft',
+                            { recipeId },
+                            `Đã chế tạo thành công ${itemName(recipe.output_item)} ×${recipe.output_qty}.`
+                          )
+                        }
+                      >
+                        {lockedByPower ? 'Khóa (Tê liệt Điện)' : lockedByTier ? `Cần cấp ${recipe.workbench_tier}` : 'Chế tạo'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
           </div>
         )}
 
         {activeTab === 'roster' && (
           <div className="tab-section">
-            <h2>Đội ngũ Trạm 09 ({scavengers.length})</h2>
+            <h2>Đội ngũ Trạm 09 ({scavengers.length})</h2>{(data.fallen??[]).length>0&&<section className="fallen-legacy"><h3>Di sản của người đã hy sinh</h3>{data.fallen.map((f:any)=><p key={f.id}><strong>{f.name}</strong> · {f.zone_name} · {f.beacon?.recovered?'Di vật đã thu hồi về kho':f.beacon?.active?'Trang bị vẫn nằm ngoài hiện trường':'Không còn tín hiệu di vật'}</p>)}</section>}
             <div className="roster-layout">
               <div className="roster-list" role="listbox" aria-label="Danh sách nhân sự">
                 {scavengers.map(s => {
@@ -725,7 +732,7 @@ export function ActivityDossier({
                       <div><dt>Chiến lợi phẩm</dt><dd>{lootList || 'Chưa ghi nhận'}</dd></div>
                     </dl>
                     {beacon && (
-                      <p className="beacon-alert">✕ Tín hiệu thi thể: {beacon.scavenger_name} (có trang bị rơi)</p>
+                      <div className="beacon-alert"><strong>✕ Di vật của {beacon.scavenger_name}</strong><div>{(beacon.gear??[]).map((g:any)=>localizeGearName(g.name)).join(', ')||'Không còn trang bị thu hồi được'}</div><small>Cơ chế thu hồi: Cử nhân sự tới khu vực này và hoàn tất chuyến thám hiểm trở về Trạm an toàn để tự động thu hồi toàn bộ trang bị rơi về kho.</small></div>
                     )}
                     <button
                       type="button"
@@ -749,7 +756,7 @@ export function ActivityDossier({
               <div className="dossier-sheet dispatch-panel" role="dialog" aria-modal="true" aria-label="Lập Lệnh Thám Hiểm">
                 <button type="button" className="btn" onClick={()=>setDispatchOpen(false)}>Đóng ×</button>
                 <h3>Lập Lệnh Thám Hiểm · {selectedZone.name}</h3>
-                <p className="meta-line">{TIER_LABELS[selectedZone.tier] || `Cấp ${selectedZone.tier}`}</p>
+                <p className="meta-line">{TIER_LABELS[selectedZone.tier] || `Cấp ${selectedZone.tier}`}</p>{(()=>{const b=beacons.find((x:any)=>x.zone_id===selectedZone.id);return b?<div className="beacon-alert"><strong>Di vật của {b.scavenger_name}</strong><div>{(b.gear??[]).map((g:any)=>localizeGearName(g.name)).join(', ')||'Không còn trang bị thu hồi được'}</div><small>Cơ chế thu hồi: Cử nhân sự tới khu vực này và hoàn tất chuyến thám hiểm trở về Trạm an toàn để tự động thu hồi toàn bộ trang bị rơi về kho.</small></div>:null;})()}
                 {idleScavengers.length === 0 ? (
                   <p className="muted">Hiện không có nhân sự rảnh tại trạm.</p>
                 ) : (
