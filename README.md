@@ -2,7 +2,7 @@
 
 **Trạm 09** là game quản lý sinh tồn hậu tận thế chạy trên web. Người chơi điều hành một căn cứ, giữ ổn định các nguồn lực, nâng cấp công trình, trang bị và điều phối đội Scavenger tới những khu vực nguy hiểm để tìm vật tư, giải quyết sự cố và khám phá bí mật. Trạng thái thế giới được lưu bền vững trong SQLite; giao diện web và máy chủ cùng dùng một nguồn dữ liệu.
 
-> **Tình trạng dự án:** bản hiện tại gồm game server Fastify/TypeScript, React web companion, SQLite migrations, dữ liệu game YAML, Docker image workflow và bộ test. Các sự kiện quan trọng được mô phỏng bằng seed xác định và ghi vào Event Ledger. Tính năng đồng bộ chính xác thứ tự timeline khi tăng tốc thời gian / Autonomy đang được rà soát; không nên xem các ca tua qua đồng thời nhiều deadline là đã được xác nhận cho bản này.
+> **Tình trạng dự án:** bản hiện tại gồm game server Fastify/TypeScript, React web companion, SQLite migrations, dữ liệu game YAML, Docker image workflow và bộ test. Các sự kiện quan trọng được mô phỏng bằng seed xác định và ghi vào Event Ledger. Timeline dùng một luồng đồng bộ nhân quả chung cho state, action, heartbeat và lệnh tua thời gian; kỳ ngộ `WAITING_ORDER` đóng băng thời gian hành trình cho tới khi có quyết định hoặc Autonomy xử lý.
 
 ## Mục lục
 
@@ -96,13 +96,13 @@ Game dùng seed xác định cho các kết quả mô phỏng. Với cùng seed,
 | Bàn Chế Tạo (`workbench`) | Mở cấp công thức và giảm một số chi phí ở cấp cao. |
 | Lưới Pin & Phòng Thủ (`solar_grid`) | Tạo Điện và mở rộng giới hạn Phòng thủ. |
 
-Chi phí nâng cấp, hiệu suất, hiệu ứng thời tiết, công thức và vật phẩm đặt trong `config/*.yaml`; giao diện Admin có thể xem nội dung cấu hình máy chủ đang nạp.
+Chi phí nâng cấp, hiệu suất, hiệu ứng thời tiết, công thức và vật phẩm đặt trong `config/*.yaml`; giao diện Admin có thể xem nội dung cấu hình máy chủ đang nạp. Tab **Trạm 09** hiển thị hiệu quả cấp kế tiếp, chi phí nâng cấp/sửa chữa/gia cố, lượng đang có, phần thiếu và lý do khóa thao tác (ví dụ thiếu tài nguyên hoặc Tê liệt Điện).
 
 ## Đội Scavenger và thám hiểm
 
 ### Nhân sự
 
-Mỗi người có HP, Thể lực, Nhiễm xạ, Tinh thần, nghề và Trait. Nghề cung cấp lợi thế/trade-off khác nhau; Trait định hướng cách nhân vật tự quyết khi Commander không kịp phản hồi. Chỉ nhân sự còn sống được tính vào giới hạn đội hình; cap hiện tại là **6 người còn sống**. Chiêu mộ trong phiên bản hiện tại miễn phí. Người đã hy sinh được lưu ở tab **Di sản · Đã hy sinh**, không còn tính vào cap và không xuất hiện trong đội hình hoạt động.
+Mỗi người có HP, Thể lực, Nhiễm xạ, Tinh thần, nghề và Trait. Nghề cung cấp lợi thế/trade-off khác nhau; Trait định hướng cách nhân vật tự quyết khi Commander không kịp phản hồi. Chỉ nhân sự còn sống (status khác `DEAD` và HP lớn hơn 0) được tính vào giới hạn đội hình; cap hiện tại là **6 người còn sống**. Chiêu mộ cần trả đúng tài nguyên/vật tư ghi trên hồ sơ ứng viên. Hồ sơ được tạo thành pool **4–6 ứng viên**, làm mới theo đồng hồ mô phỏng mỗi 12 giờ; thời gian còn lại hiển thị trên giao diện. Người đã hy sinh được lưu ở tab **Di sản · Đã hy sinh**, không còn tính vào cap và không xuất hiện trong đội hình hoạt động.
 
 Trang bị gồm các slot vũ khí, giáp và phụ kiện. Độ bền về 0 làm trang bị tạm mất hiệu lực, không xóa vật phẩm; có thể sửa bằng vật tư/công thức phù hợp. Điều trị và nghỉ ngơi tiêu thụ vật tư theo hành động.
 
@@ -119,7 +119,7 @@ Trang bị gồm các slot vũ khí, giáp và phụ kiện. Độ bền về 0 
 | 4 | Phòng Thí Nghiệm Nghiên Cứu | 75 phút | Radio cấp 4, cần Đồ bảo hộ chống xạ |
 | 4 | Tháp Phát Sóng | 90 phút | Radio cấp 4 và yêu cầu manh mối/cốt truyện |
 
-Thời lượng và yêu cầu chính thức được định nghĩa trong `config/zones.yaml` (bảng trên là hướng dẫn tổng quan). Các pha chuyến đi gồm di chuyển ra ngoài, khảo sát, quay về và chờ nhận kết quả. Sự cố có thể tạm dừng hành trình và yêu cầu Commander chọn phương án; cửa sổ FIELD mặc định 12 giờ, STRATEGIC 24 giờ. Khi kỳ ngộ được tự quyết, game tạo báo cáo Autonomy gồm vấn đề, thời gian chờ, lý do, hành động và kết quả/hậu quả.
+Thời lượng và yêu cầu chính thức được định nghĩa trong `config/zones.yaml` (bảng trên là hướng dẫn tổng quan). Khu vực chưa mở khóa sẽ nêu điều kiện cụ thể, chẳng hạn cấp Radio tối thiểu hoặc vật phẩm cần có trong kho. Với Trạm Biến Áp, Mảnh bản đồ là điều kiện sở hữu và **không bị tiêu hao** khi điều động. Các pha chuyến đi gồm di chuyển ra ngoài, khảo sát, quay về và chờ nhận kết quả. Sự cố có thể tạm dừng hành trình và yêu cầu Commander chọn phương án; khi `WAITING_ORDER`, ETA hành trình được đóng băng. Cửa sổ FIELD mặc định 12 giờ, STRATEGIC 24 giờ. Khi kỳ ngộ được tự quyết, game tạo báo cáo Autonomy gồm vấn đề, thời gian chờ, lý do, hành động và kết quả/hậu quả.
 
 ### Hy sinh và Corpse Beacon
 
@@ -139,7 +139,7 @@ Nhân sự có thể hy sinh ngoài thực địa khi HP cạn. Trạm, kho, b�
 Giao diện chính chia thành:
 
 - **Trạm 09:** tổng quan căn cứ, tài nguyên, công trình, thời tiết và trạng thái vận hành.
-- **Đội ngũ:** đội hình sống, hồ sơ chỉ số/trang bị/điều trị, chiêu mộ; sub-tab Di sản cho người đã hy sinh.
+- **Đội ngũ:** ba sub-tab **Đội hình hiện tại**, **Chiêu mộ** (pool ứng viên, chi phí và đồng hồ làm mới 12 giờ) và **Di sản · Đã hy sinh**; hồ sơ còn có chỉ số/trang bị/điều trị.
 - **Khu vực:** lưới khu vực, loot/rủi ro/điều kiện và modal lập lệnh thám hiểm.
 - **Chế tạo:** công thức, nguyên liệu và thao tác chế tạo.
 - **Thế giới & Sổ cái:** NPC, hoạt động và lịch sử lãnh đạo tùy dữ liệu.
@@ -158,7 +158,7 @@ Các thao tác **Đặt lại thế giới** xóa tiến trình hiện tại và
 
 ## Âm nhạc nền
 
-Các file âm thanh được đặt tại `web/public/assets/audio/`. Server liệt kê `.mp3`, `.ogg`, `.wav` qua `GET /api/audio/tracks` theo thứ tự tên file. Thêm file có quyền sử dụng vào thư mục này rồi build/deploy lại để playlist nhận file mới. Trình duyệt cần tương tác người dùng để cho phép phát âm thanh; nếu danh sách trống hoặc codec không phát được, giao diện phải báo trạng thái thay vì giả vờ đang phát.
+Các file âm thanh được đặt tại `web/public/assets/audio/`. Server liệt kê `.mp3`, `.ogg`, `.wav` qua `GET /api/audio/tracks` theo thứ tự tên file ổn định, cả ở development lẫn Docker. Playlist tự chuyển bài khi bài hiện tại kết thúc; nút trước/kế tiếp cho phép đổi bài thủ công. Thêm file có quyền sử dụng vào thư mục này rồi build/deploy lại để playlist nhận file mới. Trình duyệt cần tương tác người dùng để cho phép phát âm thanh; nếu danh sách trống hoặc codec không phát được, giao diện phải báo trạng thái thay vì giả vờ đang phát.
 
 ## Phát triển và kiểm thử
 
@@ -180,7 +180,7 @@ Các lệnh thường dùng:
 | `npm run simulate:balance` | Chạy mô phỏng audit cân bằng. |
 | `npm start` | Chạy server đã build. |
 
-Trước khi gửi thay đổi, nên chạy lần lượt `validate:config`, `typecheck`, `test`, `build`, và `git diff --check`. Test hiện bao phủ migration, state/engine, timeline, API, âm thanh và hồi quy giao diện/nghiệp vụ. Không sửa migration đã chạy trên môi trường production; thay đổi schema cần migration mới, tăng version và kiểm tra nâng cấp dữ liệu cũ.
+Trước khi gửi thay đổi, nên chạy lần lượt `validate:config`, `typecheck`, `test`, `build`, và `git diff --check`. Test bao phủ migration, state/engine, timeline, API, âm thanh và hồi quy giao diện/nghiệp vụ; bộ kiểm tra hiện có 52 test. Migration `007_m7_recruit_pool.sql` bổ sung trạng thái chu kỳ và ứng viên chiêu mộ. Không sửa migration đã chạy trên môi trường production; thay đổi schema cần migration mới, tăng version và kiểm tra nâng cấp dữ liệu cũ.
 
 ## Docker, Dockge và GHCR
 
@@ -247,7 +247,7 @@ Schema body/validation là nguồn chính xác cho từng lệnh; xem `src/api/a
 ## Giới hạn đã biết
 
 - RSS/LLM không phải dependency bắt buộc của game loop và mặc định tắt; không kỳ vọng nội dung động từ nguồn ngoài nếu chưa cấu hình/tích hợp.
-- `time_scale` và tua giờ là công cụ mô phỏng mạnh. Với một lần nhảy qua nhiều sự kiện/deadline, timeline Expedition/Autonomy cần được kiểm chứng cho đúng thứ tự nhân quả trước khi dựa vào nó trong production. Báo lỗi kèm seed, phase, thời gian mô phỏng và log liên quan để có thể tái lập.
+- `time_scale` và tua giờ là công cụ mô phỏng mạnh. Timeline tuần tự xử lý các mốc nhân quả và đóng băng ETA Expedition trong `WAITING_ORDER`; vẫn nên sao lưu database trước khi thử nghiệm tua thời gian dài trên thế giới đang chơi thật. Báo lỗi kèm seed, phase, thời gian mô phỏng và log liên quan để có thể tái lập.
 - Local development dùng dữ liệu database tách biệt với volume production. Không copy database live vào test hoặc chạy reset trên nhầm instance.
 - `GAME_BUILD_SPEC.md` là tài liệu thiết kế/lịch sử rộng hơn; README này mô tả route, lệnh và cách deploy theo repository hiện tại.
 
