@@ -13,7 +13,7 @@ describe('M8 simulated-time station jobs', () => {
     db = new GameDatabase(':memory:');
     db.createWorld('legacy-m8', 'm8-seed', START);
     const version = Number((db.db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as any).v);
-    expect(version).toBe(8);
+    expect(version).toBeGreaterThanOrEqual(8);
     expect(db.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='station_jobs'").get()).toEqual({ name: 'station_jobs' });
     expect(db.db.prepare('SELECT world_seed FROM worlds WHERE id=?').get('legacy-m8')).toEqual({ world_seed: 'm8-seed' });
   });

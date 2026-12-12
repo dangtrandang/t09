@@ -19,6 +19,7 @@ import {
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
 import { CraftOutputIcon } from './CraftOutputIcon';
+import { PwaPushPanel } from './PwaPushPanel';
 import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
 import { cleanJourneyLogs } from '../lib/journey';
 
@@ -417,6 +418,7 @@ export function ActivityDossier({
               title="Bàn chỉ huy Trạm 09"
               subtitle="Không gian hầm sinh tồn trung tâm"
             />
+            <PwaPushPanel />
             <div className="section-toolbar">
               <h2>Công trình Trạm 09</h2>
               <div className="inline-actions">

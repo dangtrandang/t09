@@ -1958,3 +1958,111 @@ pre {
     justify-self: stretch;
   }
 }
+
+/* M10: PWA Install & Web Push Panel (Tactical Dossier Strip) */
+.pwa-push-panel {
+  margin: 12px 0 6px;
+  padding: 12px 14px;
+  background: #FAF6EC;
+  border: 1px solid var(--rule-strong);
+  border-left: 3px solid var(--steel);
+  box-shadow: var(--shadow-soft);
+}
+
+.pwa-push-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pwa-push-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.push-status-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-bottom: 2px solid currentColor;
+}
+
+.push-status-badge.is-ok {
+  color: var(--green);
+  background: rgba(45, 90, 61, 0.08);
+}
+
+.push-status-badge.is-warn {
+  color: var(--amber);
+  background: rgba(180, 101, 29, 0.08);
+}
+
+.push-status-badge.is-danger {
+  color: var(--red);
+  background: rgba(158, 42, 43, 0.09);
+}
+
+.pwa-push-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.btn.is-push-active {
+  background: #3e5143;
+  color: #f5f2ed;
+  border-color: #2d5a3d;
+}
+
+.btn.is-push-active:hover:not(:disabled) {
+  background: #2f4034;
+}
+
+.pwa-install-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.pwa-push-notice {
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  border-left: 3px solid var(--ink-border);
+}
+
+.pwa-push-notice.is-ok {
+  background: rgba(45, 90, 61, 0.09);
+  border-left-color: var(--green);
+  color: #1c3d28;
+}
+
+.pwa-push-notice.is-err {
+  background: rgba(158, 42, 43, 0.09);
+  border-left-color: var(--red);
+  color: #771d1e;
+}
+
+@media (max-width: 620px) {
+  .pwa-push-panel {
+    padding: 10px 11px;
+  }
+
+  .pwa-push-actions {
+    width: 100%;
+  }
+
+  .pwa-push-actions .btn {
+    flex: 1 1 auto;
+  }
+}

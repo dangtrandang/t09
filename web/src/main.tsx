@@ -258,4 +258,20 @@ function App() {
   );
 }
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', ev => {
+    ev.preventDefault();
+    (window as any).__t09DeferredInstallPrompt = ev;
+  });
+  if ('serviceWorker' in navigator) {
+    const registerSw = () => {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
+        /* ignore SW registration failure in unsupported contexts */
+      });
+    };
+    if (document.readyState === 'complete') registerSw();
+    else window.addEventListener('load', registerSw, { once: true });
+  }
+}
+
 createRoot(document.getElementById('root')!).render(<App />);
