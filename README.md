@@ -35,7 +35,20 @@ docker compose pull
 docker compose up -d
 ```
 
-Mặc định service sử dụng image `ghcr.io/dangtrandang/t09:latest`, cổng `3010` với `network_mode: host`, và lưu database tại `./data/realchill.db` trên host. Truy cập địa chỉ/domain đã cấu hình reverse proxy trỏ tới cổng đó. Kiểm tra trạng thái:
+Mọi tùy chọn RSS/LLM trong Compose/.env chỉ là **fallback khởi tạo** khi chưa lưu cấu hình Web; để trống vẫn chạy bình thường bằng fallback nội bộ. Sau khi lưu qua `/admin`, SQLite là nguồn ưu tiên và thay đổi có hiệu lực ngay, không cần sửa `.env` hoặc restart container. API key chỉ nhập tại Web UI và không được trả về nguyên văn.
+
+```dotenv
+RSS_ENABLED=0
+LLM_ENABLED=0
+RSS_FEEDS=https://vnexpress.net/rss/tin-moi-nhat.rss
+LLM_PROVIDER=openai
+LLM_API_KEY=
+LLM_BASE_URL=
+LLM_MODEL=
+COMMANDER_PASSWORD=
+```
+
+`WEATHER_LAT`, `WEATHER_LON`, `WEATHER_LOCATION` là fallback vị trí thời tiết. Cấu hình chính được quản lý trong **Quản trị → RSS Thời tiết & LLM** (`/admin`): bật/tắt RSS và LLM, chọn preset/tọa độ, quản lý danh sách feed, provider/model/base URL, lưu hoặc xóa API key, và gọi **Test LLM** trực tiếp. Cấu hình lưu bền vững trong SQLite (`app_settings`) và áp dụng ngay; GET không trả raw key, chỉ trả trạng thái đã lưu và giá trị che. POST không ghi đè key đã lưu nếu ô key rỗng; chỉ thao tác xóa mới xóa key.
 
 ```powershell
 docker compose ps
@@ -142,23 +155,25 @@ Nhân sự có thể hy sinh ngoài thực địa khi HP cạn. Trạm, kho, b�
   - **Thương lượng (`NEGOTIATE`):** chỉ hiển thị khi gặp *Phiến quân*, tiêu hao thật `Đồ hộp + Nước sạch` (giảm khi Quạ Đỏ thân thiện), `0` HP mất, **tăng thật `+3` tin cậy Quạ Đỏ** và **trừ `-8` áp lực Phiến quân**.
 - **Ba hệ đe dọa:** Thú Biến Dị, Thực Vật Biến Dị và Phiến Quân Lang Thang. Áp lực tích tụ có thể tạo các manh mối báo trước, sau đó mở Crisis; hàng đợi Crisis được giới hạn và có thời gian hồi riêng.
 - **Khủng hoảng:** người chơi lựa chọn phương án xử lý và trả chi phí. Khủng hoảng Phiến Quân có cửa sổ mềm dài hơn; hết hạn có thể chuyển giai đoạn, không đồng nghĩa tự động xử thua.
-- **Thời tiết:** có các mã thời tiết cấu hình sẵn, ảnh hưởng tài nguyên và/hoặc chuyến đi. Tích hợp RSS/LLM mặc định tắt; engine có dữ liệu fallback xác định.
-- **NPC bên ngoài:** Old Hung, Dr. Mai, Tuấn Spark và Red Crow có độ tin cậy, vị trí, giao dịch và lịch sử tương tác. Tác động từng giao dịch/cửa sổ được cấu hình trong YAML.
-- **Blind Vault:** các khám phá có thể chứa loot, sự kiện hoặc mảnh truyện. Nội dung chưa mở được bảo vệ khỏi API Admin công khai.
+- **Thời tiết động (M13):** modifier thời tiết tác động thực tế lên thời lượng, loot, thể lực, nhiễm xạ, chiến đấu và áp lực đe dọa; bảng Lợi/Hại được hiển thị ở thanh chỉ huy và modal lập lệnh. RSS thời tiết/Open-Meteo, RSS tin tức và LLM là side-channel tùy chọn, mặc định tắt; mọi fetch ngoài transaction, có timeout/cache và fallback YAML xác định.
+- **RSS News + LLM Facts-first:** khi bật cấu hình, tin RSS có thể tạo bản tin radio và lựa chọn kỳ ngộ Trạm 09 theo archetype đã kiểm soát; LLM chỉ viết nội dung trong giới hạn, còn engine quyết định hiệu ứng. RSS/LLM lỗi hoặc tắt thì dùng template/fallback, không làm gián đoạn game loop.
+- **Story Tapes:** kho 8 chương tuyến truyện “Ngày Tắt Lưới”, giải mã tuần tự bằng băng ghi âm và Điện; không nhập lore thủ công.
+- **Blind Vault:** khám phá có lựa chọn ảnh hưởng HP, nhiễm xạ, vật phẩm/trang bị; lựa chọn chờ lệnh được nối tiếp chuyến đi và payload `SEALED` không lộ qua Admin.
+
 - **Event Ledger:** lưu sự kiện, điều kiện, seed, kết quả và hệ quả để hỗ trợ kiểm tra lịch sử.
 
 ## Các tab và giao diện
 
 Giao diện chính chia thành:
 
-- **Thanh chỉ huy đầu trang:** hiển thị tài nguyên Trạm kèm tooltip `?` giải thích ngưỡng bảo toàn `10/20`, dải bản tin sóng ngắn thời tiết (`web_bulletin`), đề xuất tiếp tế khẩn 1 chạm khi thiếu tài nguyên, nút nhạc nền và ngăn **`⚙ Thiết bị`** gọn (chứa Cài App PWA, bật/tắt & gửi thử Thông báo đẩy).
+- **Thanh chỉ huy đầu trang:** hiển thị tài nguyên Trạm, tooltip ngưỡng `10/20`, bản tin radio thời tiết và popover lợi/hại thời tiết, đề xuất tiếp tế nhanh, nhạc nền và cài đặt thiết bị/PWA.
 - **Trạm 09:** tổng quan căn cứ, dải trạng thái **tự hồi phục tự nhiên tại Trạm**, cụm **Tiếp tế khẩn**, nút **Gia cố phòng thủ** gọn kèm chi phí/trạng thái, và 5 công trình (khung ảnh `.webp` vuông `1:1`, tiến độ/đếm ngược nâng cấp). *(Nút dev `Chạy nhịp sinh tồn` đã được đưa gọn hoàn toàn sang `/admin`.)*
 - **Đội ngũ:** ba sub-tab **Đội hình hiện tại** (badge Hạng `R/SR/SSR`, `Máu/max_hp`, `Thể lực/max_stamina`, dải chiến lực/tốc độ/loot, Nội tại riêng, khối **Đột phá Người Thức Tỉnh**, trang bị, hồi phục & giải ngũ), **Chiêu mộ** (ứng viên `R/SR/SSR` kèm chỉ số/nội tại và đồng hồ làm mới 12 giờ) và **Di sản · Đã hy sinh**.
-- **Khu vực:** lưới khu vực, loot/rủi ro/điều kiện mở khóa (hợp nhất lý do khóa, không lặp) và modal lập lệnh thám hiểm hiển thị thời gian & thể lực thực tế theo nghề/nội tại nhân sự.
-- **Chế tạo:** kho vật tư & trang bị tại Trạm, danh sách công thức kèm biểu tượng thành phẩm `60×60px` (`CraftOutputIcon` SVG phác thảo nét mực, 0 lỗi 404), nguyên liệu, thời gian chế tạo và tiến độ món đang chế tạo tại Xưởng.
-- **Thế giới & Sổ cái:** biểu đồ 6 phong cách lãnh đạo, NPC bên ngoài (khung chân dung `.webp` vuông `1:1`), và hồ sơ Blind Vault / băng ghi âm.
-- **Khay Việc Cần Ký:** điện tín mới nhất, báo cáo chuyến về (gồm cả Trang bị chiến lợi phẩm), Khủng hoảng, lệnh **CHỜ CHỈ THỊ** hiển thị rõ *Thưởng thắng vs Cái giá rút lui*, phiếu tường trình 5 phần đã Việt hóa (không còn raw JSON) và đề nghị từ NPC bên ngoài.
-- **Quản trị & Mô phỏng (`/admin`):** điều khiển tốc độ, tua giờ, chạy Heartbeat, tạo kịch bản thử, xem Ledger/14 cấu hình YAML và đặt lại thế giới.
+- **Khu vực:** lưới khu vực, loot/rủi ro/điều kiện mở khóa và modal lập lệnh thám hiểm có bảng lợi/hại thời tiết, thời gian/thể lực/xạ dự kiến.
+- **Chế tạo:** kho vật tư & trang bị, biểu tượng thành phẩm và tiến độ món đang chế tạo.
+- **Thế giới & Sổ cái:** biểu đồ lãnh đạo, NPC, hồ sơ Blind Vault, kho 8 chương Story Tapes (giải mã tuần tự, không nhập văn bản thủ công) và lưu trữ tín hiệu RSS.
+- **Khay Việc Cần Ký:** điện tín, báo cáo chuyến đi, Crisis, lệnh CHỜ CHỈ THỊ (bao gồm lựa chọn Blind Vault riêng), báo cáo Autonomy và kỳ ngộ RSS.
+- **Quản trị & Mô phỏng (`/admin`):** thời gian, Heartbeat, kịch bản thử, cấu hình feeds thời tiết/RSS/LLM và thống kê Blind Vault chỉ đếm trạng thái; không lộ payload `SEALED`.
 
 Giao diện có thanh điều hướng mobile và được kiểm tra responsive. Playlist nền có nút bài trước/kế tiếp, phát lặp theo danh sách và báo lỗi rõ khi không thể tải/phát âm thanh.
 
@@ -208,7 +223,7 @@ Các lệnh thường dùng:
 | `npm run simulate:balance` | Chạy mô phỏng audit cân bằng. |
 | `npm start` | Chạy server đã build. |
 
-Trước khi đẩy thay đổi, quy trình chuẩn chạy lần lượt `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`). Test bao phủ migration, state/engine, timeline, API, xác thực `COMMANDER_PASSWORD`, giải ngũ Scavenger, tiếp tế thoát Tê liệt & sửa độ bền trang bị (`repair_kit`), nén HTTP & cache ảnh `.webp`, tự hồi phục thụ động tại Trạm, đa dạng Scavenger `R/SR/SSR`, modifier 5 nghề, Người Thức Tỉnh (`mutant_crystal`), cân bằng phần thưởng chiến đấu/rút lui, âm thanh, tuyển dụng, hàng đợi thi công/chế tạo và PWA/Web Push; lần chạy gần nhất ghi nhận **73 test trên 21 file**. Migrations hiện tại đi từ `001_init.sql` đến `011_m12_scavenger_diversity.sql` (trong đó `007` thêm bể ứng viên 12h, `008` thêm `station_jobs`, `009` thêm PWA/Web Push, `010` thêm tự hồi phục thụ động & đồng bộ `defense_max`, và `011` thêm `R/SR/SSR`, chỉ số trần riêng, nội tại và Thức Tỉnh). Không sửa migration đã chạy trên môi trường production; mọi thay đổi schema mới bắt buộc đánh số từ `012_` trở đi.
+Trước khi đẩy thay đổi, quy trình chuẩn chạy `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`). Test bao phủ migration, state/engine, timeline, API, xác thực, M11/M12 và M13 (weather modifiers, ingest mock RSS/Open-Meteo/LLM + fallback, cấu hình ingest SQLite/API key, News Signals Facts-first, 8 Story Tapes, Blind Vault an toàn), cùng PWA/Web Push; hiện có **79 tests trên 22 file**. Migrations hiện tại từ `001_init.sql` đến `012_m13_world_rss_lore.sql`; migration tiếp theo bắt đầu `013_`. Không sửa migration đã chạy trên production.
 
 ## Docker, Dockge và GHCR
 
@@ -227,7 +242,7 @@ Trong UI Dockge, thao tác Update cần kéo image mới; nếu workflow chưa t
 
 - **Gameplay/config:** `config/*.yaml`, được load/validate lúc server khởi động. Thay đổi config phải qua `npm run validate:config`.
 - **Database:** SQLite; mặc định local là `data/t09.sqlite`, container dùng `/app/data/realchill.db`.
-- **Migrations:** `src/db/migrations/001_init.sql` trở đi được áp dụng theo version. Các file migration cũ là lịch sử schema; không sửa ngược migration đã triển khai. Thêm migration mới để mở rộng schema an toàn.
+- **Migrations:** hiện tới `012_m13_world_rss_lore.sql` (M13 bổ sung cấu hình địa điểm thời tiết, Story Tapes và bảng tín hiệu RSS); migration tiếp theo bắt đầu `013_`. Các migration cũ là lịch sử schema; không sửa ngược migration đã triển khai.
 - **Logs:** `docker compose logs`; Event Ledger là lịch sử sự kiện trong DB, không thay thế backup.
 - **Backup:** dừng/đóng băng ghi nếu có thể rồi sao lưu file SQLite cùng các file `-wal`/`-shm` khi tồn tại, hoặc dùng SQLite backup API thích hợp. Không đặt database production trong container filesystem không có volume.
 
@@ -248,7 +263,8 @@ Các route hiện hành nằm trong `src/api/app.ts` (không nhầm với API ve
 | `POST /api/actions/heartbeat` | Chạy nhịp sinh tồn thủ công. |
 | `POST /api/actions/station/*` | Công trình (`building`), tiếp tế khẩn 1 chạm/lẻ (`resupply`), sửa độ bền trang bị (`repair-gear`), chế tạo (`craft`), trang bị (`equip`), hồi phục (`heal`, `rest`), đột phá Người Thức Tỉnh (`awaken`), chiêu mộ (`recruit`) và giải ngũ (`discharge`). |
 | `POST /api/actions/crisis/:id/resolve` | Chọn phương án giải quyết Crisis. |
-| `/api/admin/*` | Điều khiển thời gian, tài nguyên thử nghiệm, ledger, cấu hình và reset; cần token nếu cấu hình. |
+| `/api/admin/ingest-settings` (GET/POST), `/api/admin/llm/test` (POST) | Đọc/lưu RSS + LLM bền vững trong SQLite và kiểm thử provider; GET không trả API key nguyên văn, key rỗng giữ key cũ, chỉ `clear_api_key: true` mới xóa. Bảo vệ bằng ADMIN_TOKEN (nếu cấu hình) và Commander auth. |
+| `/api/admin/*` | Điều khiển mô phỏng, cấu hình, thống kê Blind Vault; `/api/admin/world-feeds` tương thích cấu hình RSS/LLM/địa điểm cũ và `/api/admin/weather/refresh` làm mới tín hiệu. Cần token nếu máy chủ cấu hình `ADMIN_TOKEN`. |
 
 Schema body/validation là nguồn chính xác cho từng lệnh; xem `src/api/app.ts` và component tương ứng. API Admin không nên public trực tiếp ra Internet mà không có reverse proxy/TLS và secret mạnh.
 

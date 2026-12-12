@@ -14,6 +14,9 @@ export function validateCrossReferences(c: Configs): void {
  for(const [tactic,tDef] of Object.entries(c.combat_p2.tactics) as [string,any][]) if(tDef.costs) for(const [threat,cDef] of Object.entries(tDef.costs) as [string,any][]) { assertRef(threats.has(threat),`combat tactic ${tactic} threat ${threat}`); if(cDef.items) for(const itemId of Object.keys(cDef.items)) assertRef(items.has(itemId),`combat tactic ${tactic} item ${itemId}`); }
  const perkIds = new Set(Object.keys(c.backgrounds.perks ?? {}));
  for(const [st,sDef] of Object.entries(c.backgrounds.awakening?.stages ?? {}) as [string,any][]) { assertRef(perkIds.has(sDef.unlock_perk),`awakening stage ${st} unlock_perk ${sDef.unlock_perk}`); for(const itemId of Object.keys(sDef.cost.items)) assertRef(items.has(itemId),`awakening stage ${st} item ${itemId}`); }
+ for(const entry of c.blind_vault_fallback.entries as any[]) for(const choice of entry.choices as any[]) for(const itemId of Object.keys(choice.outcome.items??{})) assertRef(items.has(itemId),`blind_vault ${entry.id} item ${itemId}`);
+ const tapeChapters = new Set<number>();
+ for(const t of c.story_tapes.tapes as any[]) { assertRef(!tapeChapters.has(t.chapter),`duplicate story_tape chapter ${t.chapter}`); tapeChapters.add(t.chapter); }
  const tags = c.leadership_tags.leadership_tags;
  for(const [key,value] of Object.entries(tags.mapping) as [string,any][]) { assertRef(validMappingKeys.has(key),`unknown leadership mapping trigger/action ${key}`); if(Array.isArray(value)) for(const tag of value) assertRef(allowedTags.has(tag),`leadership mapping ${key} has invalid tag ${tag}`); }
  const autonomy = c.autonomy_matrix.autonomy_matrix; const lines = autonomy.telegraph_template.replace(/\\n/g,'\n').split(/\r?\n/).length;

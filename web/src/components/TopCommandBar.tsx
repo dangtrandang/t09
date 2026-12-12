@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AmbientMusicToggle } from './AmbientMusicToggle';
 import { PwaPushPanel } from './PwaPushPanel';
-import { formatDayClock } from '../lib/i18n';
+import { WEATHER_SOURCE_LABELS, formatDayClock, formatWeatherEffects } from '../lib/i18n';
 import { computeSuggestedResupply } from '../lib/resupply';
 
 interface TopCommandBarProps {
@@ -41,15 +41,20 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
   const weatherCatalog = data.catalogs?.weather?.[weather?.weather_code];
   const weatherName = weatherCatalog?.name || 'Thời tiết ổn định';
   const weatherBulletin = weather?.web_bulletin || weatherCatalog?.web_bulletin || '';
+  const weatherModifiers = weather?.modifiers ?? weatherCatalog?.modifiers ?? {};
+  const weatherEffects = formatWeatherEffects(weatherModifiers);
+  const weatherSourceLabel = WEATHER_SOURCE_LABELS[weather?.source || 'DETERMINISTIC_FALLBACK'] || 'Cảm biến nội bộ';
   const anyStasis = Boolean(res.water_stasis || res.power_stasis || res.food_stasis);
   const suggested = computeSuggestedResupply(data, true);
   const [deviceOpen, setDeviceOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
+  const [weatherOpen, setWeatherOpen] = useState(false);
   const deviceRef = useRef<HTMLDivElement | null>(null);
   const legendRef = useRef<HTMLDivElement | null>(null);
+  const weatherRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!deviceOpen && !legendOpen) return;
+    if (!deviceOpen && !legendOpen && !weatherOpen) return;
     const onPointerDown = (ev: MouseEvent) => {
       if (deviceOpen && deviceRef.current && !deviceRef.current.contains(ev.target as Node)) {
         setDeviceOpen(false);
@@ -57,11 +62,15 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
       if (legendOpen && legendRef.current && !legendRef.current.contains(ev.target as Node)) {
         setLegendOpen(false);
       }
+      if (weatherOpen && weatherRef.current && !weatherRef.current.contains(ev.target as Node)) {
+        setWeatherOpen(false);
+      }
     };
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') {
         setDeviceOpen(false);
         setLegendOpen(false);
+        setWeatherOpen(false);
       }
     };
     document.addEventListener('mousedown', onPointerDown);
@@ -70,7 +79,7 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [deviceOpen, legendOpen]);
+  }, [deviceOpen, legendOpen, weatherOpen]);
 
   return (
     <header className="command-bar">
@@ -87,13 +96,55 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
             <span>{formatDayClock(data.world.simulatedClockUtcMs)}</span>
             {Number(data.world.time_scale || 1) > 1 && <span className="stamp stamp-danger">TỐC ĐỘ MÔ PHỎNG: {data.world.time_scale}x</span>}
             <span className="meta-sep" aria-hidden="true">·</span>
-            <span>{weatherName}</span>
+            <div className="weather-trigger-wrap" ref={weatherRef}>
+              <button
+                type="button"
+                className={`weather-trigger ${weatherOpen ? 'is-open' : ''}`}
+                aria-expanded={weatherOpen}
+                aria-controls="weather-effects-popover"
+                onClick={() => setWeatherOpen(v => !v)}
+              >
+                <span>{weatherName}</span>
+                <span className="weather-caret" aria-hidden="true">▾</span>
+              </button>
+              {weatherOpen && (
+                <div id="weather-effects-popover" className="weather-popover" role="region" aria-label="Tác động thời tiết hôm nay">
+                  <div className="device-popover-head">
+                    <strong>{weatherName}</strong>
+                    <button type="button" className="toast-close" onClick={() => setWeatherOpen(false)} aria-label="Đóng">×</button>
+                  </div>
+                  <p className="weather-source-note">{weatherSourceLabel}</p>
+                  {weatherBulletin && <p className="weather-popover-desc">{weatherBulletin}</p>}
+                  <div className="weather-chips">
+                    {weatherEffects.pros.map((p, i) => (
+                      <span key={`p-${i}`} className="wchip wchip-pro">▲ {p}</span>
+                    ))}
+                    {weatherEffects.cons.map((c, i) => (
+                      <span key={`c-${i}`} className="wchip wchip-con">▼ {c}</span>
+                    ))}
+                    {weatherEffects.pros.length === 0 && weatherEffects.cons.length === 0 && (
+                      <span className="wchip">Ổn định · Không có biến động mạnh</span>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-          {weatherBulletin && (
-            <p className="weather-bulletin" title={weatherBulletin}>
-              <span className="weather-bulletin-tag">SÓNG NGẮN</span>
-              <span>{weatherBulletin}</span>
-            </p>
+          {(weatherBulletin || weatherEffects.pros.length > 0 || weatherEffects.cons.length > 0) && (
+            <div className="weather-bulletin-row">
+              {weatherBulletin && (
+                <p className="weather-bulletin" title={weatherBulletin}>
+                  <span className="weather-bulletin-tag">SÓNG NGẮN</span>
+                  <span>{weatherBulletin}</span>
+                </p>
+              )}
+              {(weatherEffects.pros.length > 0 || weatherEffects.cons.length > 0) && (
+                <div className="weather-inline-chips" aria-label="Tóm tắt lợi hại thời tiết">
+                  {weatherEffects.pros.slice(0, 2).map((p, i) => <span key={`ip-${i}`} className="wchip wchip-pro">▲ {p}</span>)}
+                  {weatherEffects.cons.slice(0, 2).map((c, i) => <span key={`ic-${i}`} className="wchip wchip-con">▼ {c}</span>)}
+                </div>
+              )}
+            </div>
           )}
         </div>
 

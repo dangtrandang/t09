@@ -9,6 +9,7 @@ import {
   GEAR_SLOT_LABELS,
   ITEM_FALLBACK_LABELS,
   LEADERSHIP_LABELS,
+  NEWS_SOURCE_LABELS,
   RECIPE_LABELS,
   SCAVENGER_RARITY_LABELS,
   STATUS_LABELS,
@@ -18,6 +19,7 @@ import {
   formatDayClock,
   formatRemainingHours,
   formatSpeedLabel,
+  formatWeatherEffects,
   localizeGearName,
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
@@ -81,7 +83,6 @@ export function ActivityDossier({
   const [equipGearId, setEquipGearId] = useState<string>('');
   const [healItemId, setHealItemId] = useState<string>('herbal_medkit');
   const [rosterView, setRosterView] = useState<'active' | 'recruit' | 'legacy'>('active');
-  const [tapeText, setTapeText] = useState<string>('');
   const [dischargeConfirmId,setDischargeConfirmId]=useState<string>('');
 
   const recruitmentPool: any = data.recruit_pool ?? { candidates: [], next_refresh_at_sim_ms: 0 };
@@ -123,6 +124,17 @@ export function ActivityDossier({
   const availableGear = allGear.filter(g => !g.is_equipped_by && Number(g.durability) > 0);
   const storyTapeCount = inventoryMap.get('story_tape') ?? 0;
   const mapFragmentCount = inventoryMap.get('map_fragment') ?? 0;
+  const storyTapesSummary = data.story_tapes_summary ?? {
+    decoded_count: (data.story_tapes ?? []).length,
+    total: Number(data.catalogs?.story_tapes_meta?.total ?? 8),
+    decode_cost: data.catalogs?.story_tapes_meta?.decode_cost ?? { power: 2 },
+    next_chapter: null,
+    tapes: data.story_tapes ?? [],
+  };
+  const decodePowerCost = Number(storyTapesSummary.decode_cost?.power ?? 2);
+  const weatherObj = data.station?.weather;
+  const weatherDef = data.catalogs?.weather?.[weatherObj?.weather_code];
+  const weatherEffects = formatWeatherEffects(weatherObj?.modifiers ?? weatherDef?.modifiers ?? {});
 
   useEffect(() => {
     if (!availableGear.some(g => g.id === equipGearId)) {
@@ -1054,6 +1066,15 @@ export function ActivityDossier({
                     )}
 
                     {riskError && <p className="inline-error">{riskError}</p>}
+                    {(weatherEffects.pros.length > 0 || weatherEffects.cons.length > 0) && (
+                      <div className="weather-dispatch-strip" aria-label="Ảnh hưởng thời tiết lên chuyến đi">
+                        <strong>Thời tiết ({weatherDef?.name || weatherObj?.weather_code || 'Ổn định'}):</strong>
+                        <div className="weather-chips">
+                          {weatherEffects.pros.map((p, i) => <span key={`dp-${i}`} className="wchip wchip-pro">▲ {p}</span>)}
+                          {weatherEffects.cons.map((c, i) => <span key={`dc-${i}`} className="wchip wchip-con">▼ {c}</span>)}
+                        </div>
+                      </div>
+                    )}
                     {riskPreview && (
                       <div className="risk-box">
                         <div>
@@ -1061,7 +1082,8 @@ export function ActivityDossier({
                           <strong>{riskPreview.durationMin} phút</strong> · Tốn thể lực: <strong>{riskPreview.staminaCost}</strong>
                         </div>
                         <div>
-                          Thưởng Loot: <strong>+{riskPreview.lootBonusPct ?? 0}%</strong> · Đối sách khắc chế:{' '}
+                          Thưởng Loot: <strong>+{Number(riskPreview.lootBonusPct ?? 0) + Number(riskPreview.weatherLootBonusPct ?? 0)}%</strong> · Xạ dự kiến:{' '}
+                          <strong>+{riskPreview.effectiveRadGain ?? 0}</strong> · Đối sách:{' '}
                           <strong>{riskPreview.countermeasureAvailable ? 'Có sẵn vật tư' : 'Chưa có sẵn'}</strong>
                         </div>
                       </div>
@@ -1188,50 +1210,79 @@ export function ActivityDossier({
                 </div>
               )}
 
-              {storyTapeCount > 0 && (
-                <div className="sub-block">
-                  <div className="sub-label">Giải mã Băng ghi âm</div>
-                  <div className="recruit-row">
-                    <input
-                      type="text"
-                      className="field-input"
-                      placeholder="Ghi chú nội dung băng giải mã..."
-                      value={tapeText}
-                      onChange={e => setTapeText(e.target.value)}
-                    />
-                                                            <button
+              <div className="sub-block story-tapes-block">
+                <div className="story-tape-head">
+                  <div className="sub-label">
+                    Kho Băng ghi âm Cốt truyện ({storyTapesSummary.decoded_count}/{storyTapesSummary.total} chương)
+                  </div>
+                  <div className="story-tape-progress" aria-hidden="true">
+                    <span style={{ width: `${Math.min(100, Math.round((storyTapesSummary.decoded_count / Math.max(1, storyTapesSummary.total)) * 100))}%` }} />
+                  </div>
+                </div>
+                {storyTapesSummary.next_chapter ? (
+                  <div className="story-decode-bar">
+                    <div className="story-decode-meta">
+                      <strong>Chương tiếp theo: #{storyTapesSummary.next_chapter.chapter} — {storyTapesSummary.next_chapter.title}</strong>
+                      <small className="muted">
+                        Chi phí: 1 Băng ghi âm (có {storyTapeCount}) · {decodePowerCost} Điện (có {res.power})
+                      </small>
+                    </div>
+                    <button
                       type="button"
-                      className="btn btn-primary"
-                      disabled={busyKey === 'decode-tape'}
-                      onClick={async () => {
-                        await onAction(
+                      className="btn btn-primary btn-sm"
+                      disabled={storyTapeCount < 1 || Number(res.power) < decodePowerCost || busyKey === 'decode-tape'}
+                      onClick={() =>
+                        onAction(
                           'decode-tape',
                           '/api/actions/vault/decode',
-                          {
-                            tapeId: `tape-${Date.now().toString(36)}`,
-                            loreText: tapeText.trim() || 'Bản ghi âm thực địa được giải mã tại Trạm Radio.',
-                          },
-                          'Đã giải mã băng ghi âm vào hồ sơ mật.'
-                        );
-                        setTapeText('');
-                      }}
+                          {},
+                          `Đã giải mã Chương #${storyTapesSummary.next_chapter.chapter}: ${storyTapesSummary.next_chapter.title}.`
+                        )
+                      }
                     >
-                      Giải mã băng
+                      {busyKey === 'decode-tape' ? 'Đang giải mã...' : `Giải mã băng (#${storyTapesSummary.next_chapter.chapter})`}
                     </button>
+                  </div>
+                ) : (
+                  <p className="muted">Đã giải mã toàn bộ {storyTapesSummary.total} chương hồ sơ mật của Trạm 09.</p>
+                )}
+
+                {(storyTapesSummary.tapes ?? []).length > 0 && (
+                  <div className="story-tapes-list">
+                    {(storyTapesSummary.tapes ?? []).map((t: any) => (
+                      <article className="story-tape-card" key={t.tape_id}>
+                        <div className="card-head">
+                          <strong>CHƯƠNG {String(t.chapter || 0).padStart(2, '0')} · {t.title}</strong>
+                          {t.zone_hint && <span className="stamp stamp-steel">{t.zone_hint}</span>}
+                        </div>
+                        {t.speaker && <p className="story-tape-speaker">Nguồn ghi âm: {t.speaker}</p>}
+                        <p className="story-tape-body">{t.lore_text}</p>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {(data.world_news_history ?? []).length > 0 && (
+                <div className="sub-block">
+                  <div className="sub-label">Lưu trữ Sóng ngắn RSS / LLM</div>
+                  <div className="news-archive-list">
+                    {(data.world_news_history ?? []).map((n: any) => (
+                      <div className="vault-item" key={n.id}>
+                        <p className="meta-line">
+                          <strong>{n.radio_headline}</strong>{' '}
+                          <span className={`stamp ${n.status === 'RESOLVED' ? 'stamp-ok' : 'stamp-steel'}`}>
+                            {NEWS_SOURCE_LABELS[n.source] || n.source}
+                          </span>
+                        </p>
+                        <p className="card-desc">{n.radio_body}</p>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
 
-              {(data.story_tapes ?? []).length > 0 && (
-                <div className="sub-block">
-                  <div className="sub-label">Nhật ký đã giải mã</div>
-                  {(data.story_tapes ?? []).map((t: any) => (
-                    <p className="meta-line" key={t.tape_id}>• {t.lore_text}</p>
-                  ))}
-                </div>
-              )}
-
-              {(data.blind_vault ?? []).length === 0 && (data.story_tapes ?? []).length === 0 && storyTapeCount === 0 && (
+              {(data.blind_vault ?? []).length === 0 && (storyTapesSummary.tapes ?? []).length === 0 && storyTapeCount === 0 && (
                 <p className="muted">Chưa phát hiện kho bí mật hoặc băng ghi âm nào. Hãy cử nhân sự thám hiểm các khu vực cấp cao hơn.</p>
               )}
             </div>

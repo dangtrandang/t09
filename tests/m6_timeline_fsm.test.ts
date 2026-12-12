@@ -16,6 +16,7 @@ describe('M6 causal expedition timeline', () => {
     db = new GameDatabase(':memory:');
     let real = START;
     app = buildServer({ db, clock: () => real, logger: false });
+    db.db.prepare("UPDATE daily_weather SET weather_code='SCAVENGER_BOOM' WHERE world_id='station-09'").run();
     const dispatch = await app.inject({ method: 'POST', url: '/api/actions/dispatch', payload: { scavengerId: 'scav-cautious', zoneId: 'old_tenement' } });
     expect(dispatch.statusCode).toBe(200);
     const id = dispatch.json().expeditionId;

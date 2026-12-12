@@ -132,8 +132,64 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   BLIND_VAULT_DISCOVERED: 'Phát hiện kho bí mật',
   BLIND_VAULT_CLAIMED: 'Mở kho bí mật',
   STORY_TAPE_DECODED: 'Giải mã băng ghi âm',
+  WORLD_NEWS_SIGNAL: 'Bản tin sóng ngắn RSS/LLM',
+  WORLD_NEWS_RESOLVED: 'Xử lý kỳ ngộ sóng ngắn',
   WORLD_RESET: 'Đặt lại thế giới',
 };
+
+export const WEATHER_SOURCE_LABELS: Record<string, string> = {
+  OPEN_METEO: 'Thời tiết thật (Open-Meteo)',
+  OPEN_METEO_LLM: 'Open-Meteo + LLM',
+  RSS_KEYWORD: 'RSS Thời tiết',
+  RSS_LLM: 'RSS + LLM',
+  DETERMINISTIC_FALLBACK: 'Cảm biến nội bộ Trạm 09',
+};
+
+export const NEWS_SOURCE_LABELS: Record<string, string> = {
+  RSS_LLM: 'RSS + LLM',
+  RSS_TEMPLATE: 'RSS Sóng ngắn',
+  FALLBACK: 'Sóng dự phòng',
+};
+
+export function formatWeatherEffects(modifiers: any): { pros: string[]; cons: string[] } {
+  const pros: string[] = [];
+  const cons: string[] = [];
+  if (!modifiers || typeof modifiers !== 'object') return { pros, cons };
+  const n = (v: any) => Number(v ?? 0);
+
+  if (n(modifiers.power_delta) > 0) pros.push(`+${n(modifiers.power_delta)} Điện/ngày`);
+  else if (n(modifiers.power_delta) < 0) cons.push(`${n(modifiers.power_delta)} Điện/ngày`);
+
+  if (n(modifiers.water_delta) > 0) pros.push(`+${n(modifiers.water_delta)} Nước/ngày`);
+  else if (n(modifiers.water_delta) < 0) cons.push(`${n(modifiers.water_delta)} Nước/ngày`);
+
+  if (n(modifiers.food_delta) > 0) pros.push(`+${n(modifiers.food_delta)} Lương thực/ngày`);
+  else if (n(modifiers.food_delta) < 0) cons.push(`${n(modifiers.food_delta)} Lương thực/ngày`);
+
+  if (n(modifiers.loot_bonus_pct) > 0) pros.push(`+${n(modifiers.loot_bonus_pct)}% Loot`);
+  else if (n(modifiers.loot_bonus_pct) < 0) cons.push(`${n(modifiers.loot_bonus_pct)}% Loot`);
+
+  if (n(modifiers.expedition_time_pct) < 0) pros.push(`Di chuyển nhanh +${Math.abs(n(modifiers.expedition_time_pct))}%`);
+  else if (n(modifiers.expedition_time_pct) > 0) cons.push(`Di chuyển chậm +${n(modifiers.expedition_time_pct)}%`);
+
+  if (n(modifiers.rad_per_leg_delta) < 0) pros.push(`Giảm ${Math.abs(n(modifiers.rad_per_leg_delta))} Xạ/chuyến`);
+  else if (n(modifiers.rad_per_leg_delta) > 0) cons.push(`+${n(modifiers.rad_per_leg_delta)} Xạ/chuyến`);
+
+  if (n(modifiers.stamina_cap_delta) > 0) pros.push(`+${n(modifiers.stamina_cap_delta)} Trần Thể lực`);
+  else if (n(modifiers.stamina_cap_delta) < 0) cons.push(`${n(modifiers.stamina_cap_delta)} Trần Thể lực`);
+
+  const cm = modifiers.combat_modifiers ?? {};
+  if (n(cm.beastPowerPct) > 0) cons.push(`Thú biến dị +${n(cm.beastPowerPct)}% lực`);
+  else if (n(cm.beastPowerPct) < 0) pros.push(`Thú biến dị ${n(cm.beastPowerPct)}% lực`);
+
+  if (n(cm.floraRadPct) > 0) cons.push(`Thực vật +${n(cm.floraRadPct)}% xạ`);
+  else if (n(cm.floraRadPct) < 0) pros.push(`Thực vật ${n(cm.floraRadPct)}% xạ`);
+
+  if (n(cm.raiderAggroPct) > 0) cons.push(`Phiến quân +${n(cm.raiderAggroPct)}% lực`);
+  else if (n(cm.raiderAggroPct) < 0) pros.push(`Phiến quân ${n(cm.raiderAggroPct)}% lực`);
+
+  return { pros, cons };
+}
 
 export const GEAR_NAME_LABELS: Record<string, string> = {
   'Field Knife': 'Dao dã chiến',

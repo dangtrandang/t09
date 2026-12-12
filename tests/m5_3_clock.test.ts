@@ -17,6 +17,8 @@ describe('M5.3 simulation countdown', () => {
     expect(audioTracks.statusCode).toBe(200);
     expect(Array.isArray(audioTracks.json().tracks)).toBe(true);
     const start = initial.world.sim_now_utc_ms;
+    // Pin a 0% expedition_time_pct weather so travel clock scaling stays isolated from weather speed modifiers.
+    db.db.prepare("UPDATE daily_weather SET weather_code='SCAVENGER_BOOM' WHERE world_id=?").run(initial.world.id);
     const dispatch = await app.inject({ method: 'POST', url: '/api/actions/dispatch', payload: { scavengerId: 'scav-cautious', zoneId } });
     expect(dispatch.statusCode).toBe(200);
     const id = dispatch.json().expeditionId;

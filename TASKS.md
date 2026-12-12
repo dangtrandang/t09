@@ -13,8 +13,8 @@
   - `M7–M8`: Hiển thị chi phí nâng cấp & điều kiện mở khu vực, bể ứng viên tuyển mộ xoay vòng 12h (`recruit_pool_candidates`), hàng đợi thi công nâng cấp & chế tạo theo thời gian thực (`station_jobs`).
   - `M9`: Xác thực Chỉ huy (HttpOnly cookie), giải ngũ Scavenger, chân dung 1:1, icon chế tạo, unlock audio trên mobile.
   - `M10–M10.1`: Android installable PWA, VAPID Web Push + Background timeline ticker, Tiếp tế Trạm 09 từ kho (kèm thanh gợi ý 1-click) & sửa độ bền trang bị bằng `repair_kit`.
-- **Database Migration cuối cùng hiện có:** `src/db/migrations/011_m12_scavenger_diversity.sql`
-  - **Bắt buộc:** Mọi migration mới từ `M13` trở đi **phải đánh số tuần tự từ `012_` trở đi** (`012_*.sql`, `013_*.sql`, ...). Không sửa các migration `001_`–`011_` đã áp dụng.
+- **Database Migration cuối cùng hiện có:** `src/db/migrations/012_m13_world_rss_lore.sql`
+  - **Bắt buộc:** Mọi migration mới từ `M14` trở đi bắt đầu `013_` trở đi. Không sửa các migration `001_`–`012_` đã áp dụng.
 - **Trạng thái Ảnh minh họa (`web/public/assets/sketches/`):**
   - Hiện có **`28/30` slot ảnh `.webp`** (tổng **`1.24 MB`**, giảm `92.7%` từ `16.99 MB`, `0` lỗi 404 cascade).
   - Còn thiếu **`2` ảnh chân dung nghề tuyển mới**: `scavengers/mechanic.webp` và `scavengers/night_guard.webp` (thuộc `ASSETS-FINAL`).
@@ -26,14 +26,12 @@
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
 - **Ngày cập nhật:** 2026-12-12
-- **Trạng thái hiện tại:** **Hoàn tất trọn vẹn Mốc `M11` (`6/6`) và Mốc `M12` (`6/6`)** — Scavenger hạng `R/SR/SSR` với `max_hp`/`max_stamina`/tốc độ/chiến lực/loot riêng, 8 Nội tại (`Perks`), nối đủ modifier 5 nghề `backgrounds.yaml`, **Người Thức Tỉnh** dùng `mutant_crystal` (3 bậc), tái cân bằng 4 chiến thuật + `rewards_on_victory`, và hiển thị *Thưởng vs Cái giá* trên thẻ `CHỜ CHỈ THỊ`.
+- **Trạng thái hiện tại:** **M13 đã hoàn tất (`6/6`)** — automated gates PASS; CDP 1440px/375px xác nhận weather TopCommandBar/Modal, Story Tape, RSS/LLM `/admin`, Blind Vault `WAITING_ORDER` với đúng 3 lựa chọn và resolve thành công; `overflowX: false`, 0 lỗi 404/runtime. Cấu hình ingest được lưu trong SQLite qua `/admin`, không cần sửa `.env`/restart khi đổi.
 - **Trạng thái `ASSETS-FINAL`:** Đã thử gọi `image-generator` cho 2 chân dung `mechanic` và `night_guard` nhưng gặp lỗi quota **`429 RESOURCE_EXHAUSTED`** (reset sau ~2h24m). Đã dừng ngay không retry; giữ nguyên `[ ] ASSETS-FINAL` để chạy lại khi quota hồi.
-- **Mốc / Task ID đang mở:** Sẵn sàng khởi động **`M13.1`** (Giai đoạn C — Nối đủ 5 weather modifiers, RSS Thời tiết/Tin tức + LLM, Story Tapes & Blind Vault) hoặc thử lại **`ASSETS-FINAL`** sau khi hết giới hạn quota ảnh.
-- **Files vừa hoàn tất ở M12:** `src/db/migrations/011_m12_scavenger_diversity.sql`, `config/items.yaml`, `config/backgrounds.yaml`, `config/combat_p2.yaml`, `12file.md`, `src/config/schemas.ts`, `src/config/validator.ts`, `src/engine/crisis.ts`, `src/engine/station.ts`, `src/engine/expedition.ts`, `src/engine/autonomy.ts`, `src/api/app.ts`, `src/sim/balance.ts`, `web/src/lib/i18n.ts`, `web/src/components/PriorityDesk.tsx`, `web/src/components/ActivityDossier.tsx`, `web/src/style.css`, `tests/m12_diversity_combat.test.ts`, `tests/migration.test.ts`, `tests/m10_1_resupply_repair.test.ts`, `tests/m11_ux_recovery.test.ts`.
-- **Test / Build gần nhất:** `validate:config` PASS (14 YAML) · `typecheck` PASS · `vitest` 21/21 files (73/73 tests) PASS · `npm run build` PASS · `npm run simulate:balance` xác nhận *no strategy is dominant across all tracked axes* · Chrome CDP `1440px` & `375px` PASS (`overflowX: false`, `0` lỗi 404, `0` runtime errors).
-- **Ghi chú bàn giao cho phiên kế tiếp:**
-  - Mọi migration mới ở `M13+` bắt buộc đánh số từ **`012_*.sql`** trở đi.
-  - Khi sang `M14`, cần chốt nhanh 3 điểm Nhóm B trong `01-world-design.md` (định mức tiêu hao tài nguyên của cư dân, khung 3–4 dân khởi đầu, ngưỡng đình công/lật đổ) trước khi viết migration.
+- **Mốc / Task ID đang mở:** Không còn task M13. Mốc tiếp theo là `M14.1`; giữ `ASSETS-FINAL` pending do quota.
+- **Files vừa hoàn tất ở M13:** `012_m13_world_rss_lore.sql`, `src/services/ingestSettings.ts`, `src/services/llmTest.ts`, endpoints `/api/admin/ingest-settings` và `/api/admin/llm/test`, `AdminConsole.tsx`, các service RSS/weather/LLM, Story Tapes, Blind Vault, `tools/m13_cdp_check.mjs`.
+- **Test / Build gần nhất:** `validate:config` PASS (15 YAML) · `typecheck` PASS · `npm test` PASS (22/22 files, **79/79 tests**) · `npm run build` PASS · `npm run simulate:balance` PASS · Headless Chrome CDP PASS ở `1440px` và `375px`, bao gồm đúng 3 lựa chọn Blind Vault và resolve qua UI, 0 lỗi 404/runtime, không tràn ngang.
+- **Ghi chú bàn giao cho phiên kế tiếp:** Mọi migration mới từ `M14` bắt đầu `013_` trở đi. Dọn sạch DB QA sau kiểm chứng; không dùng dữ liệu QA trong production. Trước M14 nên chốt 3 quyết định Nhóm B trong `01-world-design.md`: định mức tiêu hao tài nguyên cư dân, khung 3–4 dân khởi đầu, ngưỡng đình công/lật đổ.
 
 ---
 
@@ -179,7 +177,7 @@
 
 > **Mục tiêu:** Đưa thế giới bên ngoài vào đời sống thật qua RSS thời tiết & tin tức (kèm LLM chuyển thể đúng chất Trạm 09, 100% có fallback), làm thời tiết ảnh hưởng rõ rệt lên đi loot/chiến đấu, và hoàn thiện hệ thống Cốt truyện (`Story Tapes` + `Blind Vault`).
 
-- [ ] **`M13.1` — Nối đủ `5` nhóm Weather Modifier bị bỏ quên vào Gameplay & UI Bảng Lợi/Hại Thời tiết**
+- [x] **`M13.1` — Nối đủ `5` nhóm Weather Modifier bị bỏ quên vào Gameplay & UI Bảng Lợi/Hại Thời tiết**
   - **Nội dung:**
     - Nối toàn bộ modifier trong `config/weather_p2.yaml` vào engine:
       - `loot_bonus_pct` → tác động số lượng/tỉ lệ loot chuyến đi (`expedition.ts`).
@@ -192,7 +190,7 @@
   - **File dự kiến:** `src/engine/expedition.ts`, `src/engine/world.ts`, `src/engine/heartbeat.ts`, `src/api/app.ts`, `web/src/components/TopCommandBar.tsx`, `web/src/components/ActivityDossier.tsx`.
   - **Tiêu chí hoàn thành (DoD):** 100% modifier trong `weather_p2.yaml` có tác động thật lên chuyến đi/chiến đấu/sản xuất và hiển thị rõ lợi/hại cho người chơi trước khi cử đội đi loot.
 
-- [ ] **`M13.2` — Async Side-Channel: RSS Thời tiết thật + Fallback YAML (`weatherIngest`)**
+- [x] **`M13.2` — Async Side-Channel: RSS Thời tiết thật + Fallback YAML (`weatherIngest`)**
   - **Nội dung:**
     - Tạo `src/services/weatherIngest.ts` chạy **hoàn toàn ngoài `withTx()`**: kéo RSS thời tiết (timeout 8s, giới hạn 256 KB), phân loại sang 12 mã thời tiết cố định bằng `keyword_rules` (`weather_p2.yaml`) hoặc LLM (nếu `llm_enabled=1`), lưu kết quả vào `daily_weather` (`source`: `RSS_LLM` | `RSS_KEYWORD` | `DETERMINISTIC_FALLBACK`, kèm `headline_raw_json`).
     - Đảm bảo lỗi mạng/timeout/parse RSS **không bao giờ** chặn `syncTimeline` hay `dailyWorldTick`.
@@ -200,7 +198,7 @@
   - **File dự kiến:** `src/services/weatherIngest.ts`, `src/engine/world.ts`, `src/api/app.ts`, `web/src/components/AdminConsole.tsx`, `.env.example`.
   - **Tiêu chí hoàn thành (DoD):** Mặc định `RSS_ENABLED=0`; khi bật + có feed hợp lệ, cập nhật `daily_weather` từ RSS; khi feed lỗi/timeout, rơi êm về `DETERMINISTIC_FALLBACK` và có test mock kiểm chứng.
 
-- [ ] **`M13.3` — RSS Tin tức ngoài đời + LLM Chuyển thể thành Sóng Radio & Kỳ ngộ Trạm 09**
+- [x] **`M13.3` — RSS Tin tức ngoài đời + LLM Chuyển thể thành Sóng Radio & Kỳ ngộ Trạm 09**
   - **Nội dung:**
     - Tạo `src/services/llmClient.ts` (hỗ trợ cấu hình API key/model qua env, timeout chặt, mặc định `LLM_ENABLED=0`) và `src/services/newsEncounterService.ts`.
     - Luồng **Facts-First**: lấy tiêu đề/tóm tắt RSS tin tức thực tế → chuyển cho LLM chuyển thể thành:
@@ -210,7 +208,7 @@
   - **File dự kiến:** `src/services/llmClient.ts`, `src/services/newsEncounterService.ts`, `src/config/schemas.ts`, `src/api/app.ts`, `web/src/components/AdminConsole.tsx`, `.env.example`.
   - **Tiêu chí hoàn thành (DoD):** Khi tắt hoặc lỗi LLM, game vận hành 100% deterministic không crash; Zod Guardrails chặn 100% payload AI bịa item/sát thương vượt ngưỡng; Admin không bao giờ lộ `payload_json` của bản ghi `SEALED`.
 
-- [ ] **`M13.4` — Kho Băng ghi âm (`Story Tapes`) & Tuyến Cốt truyện "Ngày Tắt Lưới"**
+- [x] **`M13.4` — Kho Băng ghi âm (`Story Tapes`) & Tuyến Cốt truyện "Ngày Tắt Lưới"**
   - **Nội dung:**
     - Tạo `config/story_tapes.yaml` (validate bằng Zod trong `loader.ts`) chứa chuỗi chương cốt truyện chính thức (tối thiểu 6–8 cuộn băng chia theo Tier 1→4, dẫn dắt bí mật Ngày Tắt Lưới tới `broadcast_tower`).
     - Sửa `decodeStoryTape()` (`src/engine/world.ts`): **tiêu hao `1 story_tape`** trong kho, tự động chọn cuộn băng kế tiếp chưa giải mã (deterministic, không trùng), lưu `tape_id` + tiêu đề + `lore_text` chuẩn vào `decoded_tapes`, ghi Ledger.
@@ -218,7 +216,7 @@
   - **File dự kiến:** `config/story_tapes.yaml`, `src/config/schemas.ts`, `src/config/loader.ts`, `src/engine/world.ts`, `src/api/app.ts`, `web/src/components/ActivityDossier.tsx`.
   - **Tiêu chí hoàn thành (DoD):** Giải mã băng trừ đúng 1 `story_tape`, mở đúng chương cốt truyện kế tiếp, không còn ô gõ tay thủ công, tiến độ giải mã nối sạch với điều kiện mở `broadcast_tower`.
 
-- [ ] **`M13.5` — Hoàn thiện luồng `Blind Vault` End-to-End**
+- [x] **`M13.5` — Hoàn thiện luồng `Blind Vault` End-to-End**
   - **Nội dung:**
     - Mở rộng `config/blind_vault_fallback.yaml` đa dạng hơn cho cả 4 Tier; khởi tạo pool `SEALED` khi bootstrap/reset (kèm bổ sung từ LLM nếu bật) để không phát hiện trùng lặp vô hạn 1 trong 3 mẫu cũ.
     - Sửa `claimBlindVault()` (`src/engine/world.ts`): áp dụng đầy đủ `hp_delta`, `radiation_delta`, `items`, và sinh `gear_items` khi có `gear_bonus_rarity` (tôn trọng sàn an toàn / không gây chết oan ngoài quy tắc).
@@ -226,9 +224,10 @@
   - **File dự kiến:** `config/blind_vault_fallback.yaml`, `src/engine/world.ts`, `src/engine/expedition.ts`, `src/engine/autonomy.ts`, `src/api/app.ts`, `web/src/components/PriorityDesk.tsx`, `web/src/components/ActivityDossier.tsx`.
   - **Tiêu chí hoàn thành (DoD):** Chọn phương án Blind Vault áp dụng đủ HP/Xạ/Item/Gear và giải phóng chuyến đi đang chờ lệnh; Admin chỉ xem được bộ đếm `SEALED / DISCOVERED / CLAIMED`.
 
-- [ ] **`M13.6` — Kiểm thử & Nghiệm thu M13**
-  - **Nội dung:** Unit/integration tests cho 5 weather modifiers, RSS/LLM mock + fallback, Zod Guardrails, Story Tapes & Blind Vault; chạy full `validate:config`, `typecheck`, `test`, `build` và commit local.
-  - **Tiêu chí hoàn thành (DoD):** 100% test pass, không regression các mốc trước.
+- [x] **`M13.6` — Kiểm thử & Nghiệm thu M13**
+  - **Nội dung:** Unit/integration tests cho 5 weather modifiers, RSS/LLM mock + fallback, Zod Guardrails, Story Tapes & Blind Vault; full gates `validate:config`, `typecheck`, `test`, `build`, `simulate:balance`; CDP 1440px/375px bao gồm thẻ Blind Vault live, đúng ba lựa chọn và thao tác resolve.
+  - **Kết quả:** PASS 15 YAML; typecheck; tests (sau bổ sung test settings); build; balance simulation; CDP cả hai viewport, đúng lựa chọn Mở niêm phong / Quét cẩn trọng / Bỏ qua niêm phong, resolve thành công, không 404/runtime, không tràn ngang. `/admin` lưu RSS/LLM vào SQLite, API key không trả raw, key rỗng giữ nguyên và chỉ xóa qua xác nhận rõ.
+  - **Tiêu chí hoàn thành (DoD):** 100% tests/gates và CDP pass, không regression các mốc trước.
 
 ---
 
@@ -306,6 +305,6 @@
 | **`M1` → `M10.1`** | Core + P2 nền + PWA | Engine nền, Web Companion, Push, Resupply | Hoàn tất | `100%` |
 | **`M11`** | **Giai đoạn A** | UX Boong-ke, Dọn Wall-of-text, Tối ưu Ảnh & Tự hồi phục | Hoàn tất | `6 / 6` |
 | **`M12`** | **Giai đoạn B** | Scavenger `R/SR/SSR`, Thức Tỉnh & Cân bằng Chiến đấu | Hoàn tất | `6 / 6` |
-| **`M13`** | **Giai đoạn C** | RSS Thời tiết/Tin tức + LLM, Story Tapes & Blind Vault | Chưa bắt đầu | `0 / 6` |
+| **`M13`** | **Giai đoạn C** | RSS Thời tiết/Tin tức + LLM, Story Tapes & Blind Vault | Hoàn tất | `6 / 6` |
 | **`M14`** | **Giai đoạn D** | Dân cư, Thủ Trạm 2 lớp, Xung đột & Station Identity | Chưa bắt đầu | `0 / 6` |
 | **`ASSETS-FINAL`** | Bổ sung | 2 ảnh nghề (`mechanic`, `night_guard`) → `30/30` `.webp` | Chưa bắt đầu | `0 / 1` |

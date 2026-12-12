@@ -12,6 +12,7 @@ describe('M5.1 20x regressions', () => {
     app = buildServer({ db, clock: () => realNow, logger: false });
     const initial = (await app.inject({ method: 'GET', url: '/api/state' })).json();
     const simStart = initial.world.sim_now_utc_ms;
+    db.db.prepare("UPDATE daily_weather SET weather_code='SCAVENGER_BOOM' WHERE world_id=?").run(initial.world.id);
     const dispatch = await app.inject({ method: 'POST', url: '/api/actions/dispatch', payload: { scavengerId: 'scav-cautious', zoneId: 'old_tenement' } });
     expect(dispatch.statusCode).toBe(200);
     const expeditionId = dispatch.json().expeditionId;

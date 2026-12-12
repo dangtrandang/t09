@@ -1,0 +1,453 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { buildServer } from '../src/api/app.js';
+import { GameDatabase } from '../src/db/connection.js';
+import {
+  previewExpedition,
+  dispatchExpedition,
+  advanceExpedition,
+  resolveEncounter,
+  claimExpedition,
+  getEncounterPreview,
+} from '../src/engine/expedition.js';
+import { dailyWorldTick, discoverBlindVault, claimBlindVault, decodeStoryTape, getBlindVaultAdminStats } from '../src/engine/world.js';
+import { ingestRealWeather, mapOpenMeteoToWeatherCode, matchWeatherKeywordRule } from '../src/services/weatherIngest.js';
+import { ingestNewsRssSignal, parseRssItems, resolveWorldNewsSignal } from '../src/services/newsRssIngest.js';
+import { DeterministicRng } from '../src/engine/rng.js';
+import type { FetchLike } from '../src/services/llmClient.js';
+
+const START = 1_800_000_000_000;
+const HOUR = 3_600_000;
+
+function makeMockResponse(body: any, ok = true, status = 200) {
+  const textBody = typeof body === 'string' ? body : JSON.stringify(body);
+  return {
+    ok,
+    status,
+    json: async () => (typeof body === 'string' ? JSON.parse(body) : body),
+    text: async () => textBody,
+  };
+}
+
+describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vault', () => {
+  const apps: any[] = [];
+  afterEach(async () => {
+    for (const app of apps.splice(0)) await app.close();
+  });
+
+  it('M13.1: applies all 5 weather modifier groups and daily threat_bias cleanly', () => {
+    const db = new GameDatabase(':memory:');
+    const app = buildServer({ db, clock: () => START, logger: false });
+    apps.push(app);
+    const worldId = 'station-09';
+
+    // Pin deterministic seed with no blind vault surprise
+    db.db.prepare("UPDATE worlds SET world_seed='m13-weather-seed' WHERE id=?").run(worldId);
+
+    // 1) expedition_time_pct & stamina_cap_delta & effectiveRadGain in previewExpedition
+    const storm = previewExpedition(db, worldId, 'scav-cautious', 'old_tenement', 'STATIC_STORM');
+    const breeze = previewExpedition(db, worldId, 'scav-cautious', 'old_tenement', 'COOL_BREEZE');
+    const flare = previewExpedition(db, worldId, 'scav-cautious', 'old_tenement', 'SOLAR_FLARE');
+
+    // old_tenement base = 15m. STATIC_STORM +15% => 17m; COOL_BREEZE -10% => 14m
+    expect(storm.durationMin).toBeGreaterThan(breeze.durationMin);
+    expect(storm.durationMin).toBe(17);
+    expect(breeze.durationMin).toBe(14);
+    // SOLAR_FLARE stamina_cap_delta = -15 on Mai An (max_stamina 108 => 93)
+    expect(flare.staminaCap).toBe(93);
+    // TOXIC_FOG rad_per_leg_delta = +4 on old_tenement (base rad 2 => 6)
+    const fog = previewExpedition(db, worldId, 'scav-cautious', 'old_tenement', 'TOXIC_FOG');
+    expect(fog.effectiveRadGain).toBeGreaterThan(breeze.effectiveRadGain);
+
+    // 2) combat_modifiers (beastPowerPct, floraRadPct, raiderAggroPct) in encounter preview & resolve
+    const d1 = dispatchExpedition(db, worldId, 'scav-pragmatic', 'old_tenement', START, 'ANOMALY_SPIKE');
+    db.db
+      .prepare("UPDATE expeditions SET phase='WAITING_ORDER',waiting_type='FIELD',paused_at_utc_ms=?,waiting_deadline_utc_ms=?,remaining_trip_ms=600000,pending_event_json=? WHERE id=?")
+      .run(START + 300_000, START + 12 * HOUR, JSON.stringify({ kind: 'ENCOUNTER', zoneId: 'old_tenement', threatId: 'mutant_beast' }), d1.expeditionId);
+    const expRow = db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(d1.expeditionId) as any;
+    const dispatchRecord = JSON.parse(expRow.log_json).find((entry: any) => entry.type === 'DISPATCH');
+    expect(dispatchRecord.weatherCode).toBe('ANOMALY_SPIKE');
+    const encPreview = getEncounterPreview(db, worldId, expRow);
+    expect(encPreview.threatRating).toBe(Math.round(42 * (1 + Number(encPreview.weatherModifiers?.combat_modifiers?.beastPowerPct ?? 0) / 100)));
+
+    // Switch pending threat to mutant_flora under TOXIC_FOG (+18% floraRadPct)
+    db.db
+      .prepare("UPDATE expeditions SET pending_event_json=?,log_json=? WHERE id=?")
+      .run(
+        JSON.stringify({ kind: 'ENCOUNTER', zoneId: 'old_tenement', threatId: 'mutant_flora' }),
+        JSON.stringify([{ at: START, type: 'DISPATCH', weatherCode: 'TOXIC_FOG' }]),
+        d1.expeditionId
+      );
+    const beforeRad = Number((db.db.prepare("SELECT radiation FROM scavengers WHERE id='scav-pragmatic'").get() as any).radiation);
+    const resolved = resolveEncounter(db, d1.expeditionId, 'FIGHT', START + 360_000);
+    expect(resolved.result.radiationDelta).toBeGreaterThan(0);
+    const afterRad = Number((db.db.prepare("SELECT radiation FROM scavengers WHERE id='scav-pragmatic'").get() as any).radiation);
+    expect(afterRad).toBe(beforeRad + resolved.result.radiationDelta);
+
+    // 3) loot_bonus_pct & rad_per_leg_delta on arrival + claim
+    db.db
+      .prepare("UPDATE expeditions SET phase='RETURNING',eta_return_utc_ms=?,log_json=? WHERE id=?")
+      .run(START + 900_000, JSON.stringify([{ at: START, type: 'DISPATCH', weatherCode: 'TOXIC_FOG' }]), d1.expeditionId);
+    const arrived = advanceExpedition(db, d1.expeditionId, START + 900_000);
+    expect(arrived.phase).toBe('ARRIVED_WAIT_CLAIM');
+    const preClaimRad = Number((db.db.prepare("SELECT radiation FROM scavengers WHERE id='scav-pragmatic'").get() as any).radiation);
+    claimExpedition(db, d1.expeditionId, START + 900_000);
+    const postClaimRad = Number((db.db.prepare("SELECT radiation FROM scavengers WHERE id='scav-pragmatic'").get() as any).radiation);
+    // old_tenement radiation_gain=2 + TOXIC_FOG rad_per_leg_delta=4 = +6
+    expect(postClaimRad - preClaimRad).toBe(6);
+
+    // 4) dailyWorldTick applies threat_bias
+    const nextDay = START + 25 * HOUR;
+    const nextDayKey = new Date(nextDay + HOUR).toISOString().slice(0, 10);
+    db.db
+      .prepare("INSERT OR REPLACE INTO daily_weather(world_id,day_key,weather_code,source,esp_bulletin,web_bulletin,modifiers_json,created_at_utc_ms) VALUES(?,?,'RAIDER_ALERT','OPEN_METEO','esp','web',?,?)")
+      .run(
+        worldId,
+        nextDayKey,
+        JSON.stringify({
+          power_delta: 0,
+          water_delta: 0,
+          food_delta: 0,
+          threat_bias: { mutant_beast: 0, mutant_flora: 0, roaming_raiders: 14 },
+        }),
+        nextDay
+      );
+    const raiderBefore = Number(
+      (db.db.prepare("SELECT pressure FROM threat_states WHERE world_id=? AND threat_system='roaming_raiders'").get(worldId) as any)?.pressure ?? 0
+    );
+    dailyWorldTick(db, worldId, nextDay);
+    const raiderAfter = Number(
+      (db.db.prepare("SELECT pressure FROM threat_states WHERE world_id=? AND threat_system='roaming_raiders'").get(worldId) as any)?.pressure ?? 0
+    );
+    expect(raiderAfter).toBeGreaterThan(raiderBefore);
+  });
+
+  it('M13.2: ingests Open-Meteo real weather, falls back to RSS keywords, LLM rewrite & deterministic YAML', async () => {
+    const db = new GameDatabase(':memory:');
+    const app = buildServer({ db, clock: () => START, logger: false });
+    apps.push(app);
+    const worldId = 'station-09';
+
+    expect(mapOpenMeteoToWeatherCode({ weather_code: 96, temperature_2m: 29, rain: 10, wind_speed_10m: 40 })).toBe('STATIC_STORM');
+    expect(mapOpenMeteoToWeatherCode({ weather_code: 63, temperature_2m: 26, rain: 4.2, wind_speed_10m: 12 })).toBe('ACID_RAIN');
+    expect(mapOpenMeteoToWeatherCode({ weather_code: 0, temperature_2m: 38, rain: 0, wind_speed_10m: 6 })).toBe('SOLAR_FLARE');
+    expect(matchWeatherKeywordRule('Cảnh báo mưa lớn và lũ quét ven sông')).toBe('ACID_RAIN');
+
+    // Case A: Open-Meteo success (ACID_RAIN) + LLM rewrite
+    db.db.prepare('UPDATE worlds SET rss_enabled=1, llm_enabled=1 WHERE id=?').run(worldId);
+    const mockOpenMeteoAndLlm: FetchLike = async url => {
+      if (url.includes('open-meteo.com')) {
+        return makeMockResponse({ current: { temperature_2m: 24, rain: 5.5, weather_code: 63, wind_speed_10m: 14 } });
+      }
+      if (url.includes('chat/completions')) {
+        return makeMockResponse({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  esp_bulletin: 'Mưa axit phủ mái hầm Trạm 09. Cẩn thận đường ống.',
+                  web_bulletin: 'Cảm biến ngoài trời ghi nhận cơn mưa nặng hạt tại cảng. Bụi hóa chất theo nước mưa làm chậm bước các tổ thám hiểm.',
+                }),
+              },
+            },
+          ],
+        });
+      }
+      return makeMockResponse({}, false, 404);
+    };
+    const w1 = await ingestRealWeather(db, worldId, START, {
+      fetchFn: mockOpenMeteoAndLlm,
+      force: true,
+      llmConfig: { provider: 'openai', apiKey: 'test-key', baseUrl: 'https://mock.llm/v1', model: 'gpt-4o-mini', timeoutMs: 2000 },
+    });
+    expect(w1.weather_code).toBe('ACID_RAIN');
+    expect(w1.source).toBe('OPEN_METEO_LLM');
+    expect(w1.web_bulletin).toContain('Cảm biến ngoài trời');
+
+    // Case B: Open-Meteo fails -> RSS keyword fallback
+    db.db.prepare('UPDATE worlds SET llm_enabled=0, rss_feeds_json=? WHERE id=?').run(JSON.stringify(['https://mock.rss/weather.xml']), worldId);
+    const mockRssFallback: FetchLike = async url => {
+      if (url.includes('open-meteo.com')) throw new Error('network down');
+      return makeMockResponse('<rss><channel><item><title>Nắng nóng gay gắt và bão mặt trời</title></item></channel></rss>');
+    };
+    const w2 = await ingestRealWeather(db, worldId, START + 25 * HOUR, { fetchFn: mockRssFallback, force: true });
+    expect(w2.weather_code).toBe('SOLAR_FLARE');
+    expect(w2.source).toBe('RSS_KEYWORD');
+
+    // Case C: Both Open-Meteo and RSS fail -> deterministic fallback without throwing
+    const mockTotalFail: FetchLike = async () => {
+      throw new Error('offline');
+    };
+    const w3 = await ingestRealWeather(db, worldId, START + 50 * HOUR, { fetchFn: mockTotalFail, force: true });
+    expect(w3.source).toBe('DETERMINISTIC_FALLBACK');
+  });
+
+  it('M13.3: parses RSS news, applies Facts-First LLM guardrails, falls back on malformed LLM, and resolves signal', async () => {
+    const db = new GameDatabase(':memory:');
+    const app = buildServer({ db, clock: () => START, logger: false });
+    apps.push(app);
+    const worldId = 'station-09';
+
+    const sampleRss = `<?xml version="1.0" encoding="UTF-8"?>
+      <rss version="2.0"><channel>
+        <item>
+          <title><![CDATA[Mất điện cục bộ tại khu cảng công nghiệp sau mưa giông]]></title>
+          <description><![CDATA[Nhiều trạm biến áp đang được kiểm tra khẩn cấp trong đêm.]]></description>
+          <link>https://example.vn/tin-1</link>
+        </item>
+      </channel></rss>`;
+
+    const parsed = parseRssItems(sampleRss);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].title).toContain('Mất điện cục bộ');
+
+    // Case 1: Valid LLM JSON respects Facts-First archetypes
+    db.db.prepare('UPDATE worlds SET rss_enabled=1, llm_enabled=1, rss_feeds_json=? WHERE id=?').run(JSON.stringify(['https://mock.rss/news.xml']), worldId);
+    const mockRssAndGoodLlm: FetchLike = async url => {
+      if (url.includes('mock.rss')) return makeMockResponse(sampleRss);
+      return makeMockResponse({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                radio_headline: 'Sóng ngắn 7.09 MHz · Trạm biến áp cảng ngưng phát',
+                radio_body: 'Tiếng rè tĩnh điện vang lên từ phía khu công nghiệp cũ sau cơn giông đêm qua.',
+                encounter_title: 'Tín hiệu đứt đoạn ở trạm biến áp',
+                encounter_body: 'Tổ trực radio ghi nhận chuỗi xung điện lạ từ lưới cao thế cũ. Có thể dò thu linh kiện hoặc gia cố hầm.',
+                choices: [
+                  { id: 'grab_parts', label: 'Dò tìm linh kiện', flavor: 'Định hướng máy thu tới tủ điện bị bỏ hoang.', archetype: 'SALVAGE' },
+                  { id: 'reinforce', label: 'Gia cố cửa hầm', flavor: 'Khóa kín van chắn đề phòng đột kích.', archetype: 'FORTIFY' },
+                ],
+              }),
+            },
+          },
+        ],
+      });
+    };
+
+    const sig = await ingestNewsRssSignal(db, worldId, START, {
+      fetchFn: mockRssAndGoodLlm,
+      force: true,
+      llmConfig: { provider: 'openai', apiKey: 'test-key', baseUrl: 'https://mock.llm/v1', model: 'gpt-4o-mini', timeoutMs: 2000 },
+    });
+    expect(sig.source).toBe('RSS_LLM');
+    expect(sig.choices).toHaveLength(2);
+    expect(sig.choices[0].effect_note).toContain('Linh kiện điện tử');
+
+    // Resolve via Engine-owned outcomes (SALVAGE: -3 power, +2 scrap_metal, +1 electronic_parts)
+    const powerBefore = Number((db.db.prepare('SELECT power FROM base_resources WHERE world_id=?').get(worldId) as any).power);
+    const elecBefore = Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id=? AND item_id='electronic_parts'").get(worldId) as any)?.quantity ?? 0);
+    const res = resolveWorldNewsSignal(db, worldId, sig.id, 'grab_parts', START + 60_000);
+    expect(res.status).toBe('RESOLVED');
+    expect(res.outcome.gainedItems.electronic_parts).toBe(1);
+    const powerAfter = Number((db.db.prepare('SELECT power FROM base_resources WHERE world_id=?').get(worldId) as any).power);
+    const elecAfter = Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id=? AND item_id='electronic_parts'").get(worldId) as any).quantity);
+    expect(powerBefore - powerAfter).toBe(3);
+    expect(elecAfter - elecBefore).toBe(1);
+
+    // Case 2: Malformed/out-of-bounds LLM output rejected by Zod Guardrails -> safe RSS_TEMPLATE fallback
+    const mockBadLlm: FetchLike = async url => {
+      if (url.includes('mock.rss')) return makeMockResponse(sampleRss);
+      return makeMockResponse({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                radio_headline: 'Hack',
+                choices: [{ id: 'cheat', label: 'Give 99999 gold', flavor: 'hack', archetype: 'INFINITE_LOOT' }],
+              }),
+            },
+          },
+        ],
+      });
+    };
+    const sigFallback = await ingestNewsRssSignal(db, worldId, START + 120_000, {
+      fetchFn: mockBadLlm,
+      force: true,
+      llmConfig: { provider: 'openai', apiKey: 'test-key', baseUrl: 'https://mock.llm/v1', model: 'gpt-4o-mini', timeoutMs: 2000 },
+    });
+    expect(sigFallback.source).toBe('RSS_TEMPLATE');
+    expect(sigFallback.choices.length).toBe(3);
+  });
+
+  it('M13.4: decodes Story Tapes sequentially (1 -> 8) without manual text input and deducts tape + power', async () => {
+    const db = new GameDatabase(':memory:');
+    const app = buildServer({ db, clock: () => START, logger: false });
+    apps.push(app);
+    const worldId = 'station-09';
+
+    // Without story_tape -> Vietnamese error
+    const failNoTape = await app.inject({ method: 'POST', url: '/api/actions/vault/decode', payload: {} });
+    expect(failNoTape.statusCode).toBe(400);
+    expect(failNoTape.json().message).toContain('Băng ghi âm');
+
+    // Grant 8 story_tapes and 80 power
+    db.db
+      .prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,'story_tape',8) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=8")
+      .run(worldId);
+    db.db.prepare('UPDATE base_resources SET power=80 WHERE world_id=?').run(worldId);
+
+    for (let ch = 1; ch <= 8; ch += 1) {
+      const res = await app.inject({ method: 'POST', url: '/api/actions/vault/decode', payload: {} });
+      expect(res.statusCode).toBe(200);
+      const body = res.json();
+      expect(body.chapter).toBe(ch);
+      expect(body.decoded_count).toBe(ch);
+      expect(body.total_tapes).toBe(8);
+      expect(body.lore_text.length).toBeGreaterThan(40);
+    }
+
+    // Power deducted 8 * 2 = 16 -> 64
+    const powerAfter = Number((db.db.prepare('SELECT power FROM base_resources WHERE world_id=?').get(worldId) as any).power);
+    expect(powerAfter).toBe(64);
+    const state = (await app.inject({ method: 'GET', url: '/api/state' })).json();
+    expect(state.story_tapes_summary.decoded_count).toBe(8);
+    expect(state.story_tapes_summary.next_chapter).toBeNull();
+
+    // Extra tape after all 8 decoded -> clear error
+    db.db.prepare("UPDATE inventory_items SET quantity=1 WHERE world_id=? AND item_id='story_tape'").run(worldId);
+    expect(() => decodeStoryTape(db, worldId, START + 1000)).toThrow(/All Story Tapes decoded/);
+  });
+
+  it('M13.6: persists ingest settings, masks and retains API keys, and tests LLM connection', async () => {
+    const db = new GameDatabase(':memory:');
+    const app = buildServer({ db, clock: () => START, logger: false });
+    apps.push(app);
+    const settingsUrl = '/api/admin/ingest-settings';
+    const save = await app.inject({ method: 'POST', url: settingsUrl, payload: {
+      rss_enabled: true, llm_enabled: true, weather_location: 'Hải Phòng', weather_lat: 20.8449,
+      weather_lon: 106.6881, rss_feeds: ['https://example.com/rss.xml'], llm_provider: 'openai',
+      llm_api_key: 'super-secret-test-key', llm_base_url: 'https://mock.llm/v1', llm_model: 'test-model',
+    } });
+    expect(save.statusCode).toBe(200);
+    expect(save.body).not.toContain('super-secret-test-key');
+    expect(save.json().has_llm_api_key).toBe(true);
+    expect(save.json().llm_api_key_masked).not.toContain('super-secret-test-key');
+    const get = await app.inject({ method: 'GET', url: settingsUrl });
+    expect(get.statusCode).toBe(200);
+    expect(get.body).not.toContain('super-secret-test-key');
+    expect(get.json().weather_location).toBe('Hải Phòng');
+
+    const retain = await app.inject({ method: 'POST', url: settingsUrl, payload: { llm_api_key: '' } });
+    expect(retain.statusCode).toBe(200);
+    expect(retain.json().has_llm_api_key).toBe(true);
+
+    const originalFetch = globalThis.fetch;
+    let requestedUrl = '';
+    globalThis.fetch = (async (input: any) => {
+      requestedUrl = String(input);
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'connected' } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    try {
+      const tested = await app.inject({ method: 'POST', url: '/api/admin/llm/test', payload: {} });
+      expect(tested.statusCode).toBe(200);
+      expect(tested.json()).toMatchObject({ ok: true, reply_preview: 'connected', error: null });
+      expect(requestedUrl).toContain('https://mock.llm/v1/chat/completions');
+    } finally { globalThis.fetch = originalFetch; }
+
+    const cleared = await app.inject({ method: 'POST', url: settingsUrl, payload: { clear_api_key: true } });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json().has_llm_api_key).toBe(false);
+  });
+
+  it('M13.5: applies Blind Vault hp_delta, radiation_delta, gear_bonus_rarity, resumes WAITING_ORDER & keeps SEALED private', async () => {
+    const db = new GameDatabase(':memory:');
+    const app = buildServer({ db, clock: () => START, logger: false });
+    apps.push(app);
+    const worldId = 'station-09';
+
+    // Insert a SEALED vault entry to verify admin stats never leak payload_json
+    const secretPayload = {
+      id: 'bv_secret_test',
+      kind: 'vault_lore_fragment',
+      min_tier: 1,
+      max_tier: 4,
+      pages: ['SECRET_NEVER_LEAK_TO_ADMIN'],
+      choices: [
+        {
+          id: 'open_all',
+          label: 'Mở toàn bộ',
+          outcome: { hp_delta: -12, radiation_delta: 8, items: { mutant_crystal: 2, story_tape: 1 }, gear_bonus_rarity: 'rare' },
+        },
+      ],
+    };
+    db.db
+      .prepare("INSERT INTO blind_vault_entries(id,world_id,kind,min_tier,max_tier,status,source,payload_json,created_at_utc_ms) VALUES('vault-sealed-1',?,'vault_lore_fragment',1,4,'SEALED','YAML_FALLBACK',?,?)")
+      .run(worldId, JSON.stringify(secretPayload), START);
+
+    const statsRes = await app.inject({ method: 'GET', url: '/api/admin/blind-vault/stats' });
+    expect(statsRes.statusCode).toBe(200);
+    expect(JSON.stringify(statsRes.json())).not.toContain('SECRET_NEVER_LEAK_TO_ADMIN');
+    expect(statsRes.json().by_status.SEALED).toBe(1);
+
+    // State endpoint also must NOT leak SEALED vault entries
+    const stateBefore = (await app.inject({ method: 'GET', url: '/api/state' })).json();
+    expect(JSON.stringify(stateBefore.blind_vault)).not.toContain('SECRET_NEVER_LEAK_TO_ADMIN');
+
+    // Dispatch an expedition and find a seed that triggers Blind Vault discovery
+    const disp = dispatchExpedition(db, worldId, 'scav-cautious', 'old_tenement', START, 'SCAVENGER_BOOM');
+    let seedIdx = 0;
+    while (new DeterministicRng(`vault-hit-${seedIdx}`).next('blind-vault-discovery', disp.expeditionId, 0) > 0.08) seedIdx++;
+    db.db.prepare('UPDATE worlds SET world_seed=? WHERE id=?').run(`vault-hit-${seedIdx}`, worldId);
+
+    const found = discoverBlindVault(db, worldId, disp.expeditionId, 1, START + 600_000);
+    expect(found).toBeTruthy();
+    expect(found.id).toBe('vault-sealed-1');
+
+    // Put expedition in WAITING_ORDER for this BLIND_VAULT
+    db.db
+      .prepare("UPDATE expeditions SET phase='WAITING_ORDER',waiting_type='STRATEGIC',paused_at_utc_ms=?,waiting_deadline_utc_ms=?,remaining_trip_ms=300000,eta_return_utc_ms=0,pending_event_json=? WHERE id=?")
+      .run(START + 600_000, START + 24 * HOUR, JSON.stringify({ kind: 'BLIND_VAULT', entryId: found.id }), disp.expeditionId);
+
+    // State exposes vault_entry on waiting_orders and null encounter_preview
+    const stateWaiting = (await app.inject({ method: 'GET', url: '/api/state' })).json();
+    const wo = stateWaiting.priority_queue.waiting_orders.find((x: any) => x.id === disp.expeditionId);
+    expect(wo.pending_event.kind).toBe('BLIND_VAULT');
+    expect(wo.vault_entry.id).toBe('vault-sealed-1');
+    expect(wo.encounter_preview).toBeNull();
+
+    const scavBefore = db.db.prepare("SELECT hp,radiation FROM scavengers WHERE id='scav-cautious'").get() as any;
+    const gearBefore = Number((db.db.prepare('SELECT COUNT(*) n FROM gear_items WHERE world_id=?').get(worldId) as any).n);
+
+    // Claim via API -> applies hp_delta, radiation_delta, items, gear_bonus_rarity, resumes to RETURNING!
+    const claimedRes = await app.inject({
+      method: 'POST',
+      url: '/api/actions/vault/decode',
+      payload: { entryId: found.id, choiceId: 'open_all' },
+    });
+    expect(claimedRes.statusCode).toBe(200);
+    const claimed = claimedRes.json();
+    expect(claimed.hpDelta).toBe(-12);
+    expect(claimed.radiationDelta).toBe(8);
+    expect(claimed.gainedGear).toBeTruthy();
+    expect(claimed.gainedGear.rarity).toBe('rare');
+    expect(claimed.resumedExpeditionId).toBe(disp.expeditionId);
+
+    const scavAfter = db.db.prepare("SELECT hp,radiation FROM scavengers WHERE id='scav-cautious'").get() as any;
+    expect(scavAfter.hp).toBe(scavBefore.hp - 12);
+    expect(scavAfter.radiation).toBe(scavBefore.radiation + 8);
+
+    const gearAfter = Number((db.db.prepare('SELECT COUNT(*) n FROM gear_items WHERE world_id=?').get(worldId) as any).n);
+    expect(gearAfter).toBe(gearBefore + 1);
+
+    const expAfter = db.db.prepare('SELECT phase,pending_event_json FROM expeditions WHERE id=?').get(disp.expeditionId) as any;
+    expect(expAfter.phase).toBe('RETURNING');
+    expect(expAfter.pending_event_json).toBeNull();
+
+    // Admin world-feeds endpoint saves settings cleanly
+    const feedsRes = await app.inject({
+      method: 'POST',
+      url: '/api/admin/world-feeds',
+      payload: {
+        rss_enabled: true,
+        llm_enabled: false,
+        weather_location: 'Hải Phòng',
+        weather_lat: 20.8449,
+        weather_lon: 106.6881,
+        rss_feeds: ['https://vnexpress.net/rss/tin-moi-nhat.rss'],
+      },
+    });
+    expect(feedsRes.statusCode).toBe(200);
+    expect(feedsRes.json().rss_enabled).toBe(true);
+    expect(feedsRes.json().weather_location).toBe('Hải Phòng');
+  });
+});

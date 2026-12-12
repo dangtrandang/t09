@@ -19,6 +19,21 @@ const THREAT_OPTIONS = [
 export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback }: AdminConsoleProps) {
   const [ledger, setLedger] = useState<any | null>(null);
   const [configs, setConfigs] = useState<Record<string, string> | null>(null);
+  const [vaultStats, setVaultStats] = useState<any | null>(null);
+  const [rssEnabled, setRssEnabled] = useState<boolean>(Boolean(data.world?.rss_enabled));
+  const [llmEnabled, setLlmEnabled] = useState<boolean>(Boolean(data.world?.llm_enabled));
+  const [weatherLocation, setWeatherLocation] = useState<string>(String(data.world?.weather_location || 'Thành phố Cảng (VN)'));
+  const [weatherLat, setWeatherLat] = useState<string>(String(data.world?.weather_lat ?? 21.0285));
+  const [weatherLon, setWeatherLon] = useState<string>(String(data.world?.weather_lon ?? 105.8542));
+  const [rssFeedsText, setRssFeedsText] = useState<string>((data.world?.rss_feeds ?? []).join(', '));
+  const [llmProvider, setLlmProvider] = useState<'gemini'|'openai'>('openai');
+  const [llmApiKey, setLlmApiKey] = useState('');
+  const [llmBaseUrl, setLlmBaseUrl] = useState('');
+  const [llmModel, setLlmModel] = useState('gpt-4o-mini');
+  const [hasSavedLlmKey, setHasSavedLlmKey] = useState(false);
+  const [maskedLlmKey, setMaskedLlmKey] = useState('');
+  const [llmTestResult, setLlmTestResult] = useState<any>(null);
+  const [ingestLoaded, setIngestLoaded] = useState(false);
   const [threat, setThreat] = useState('roaming_raiders');
   const [confirmReset, setConfirmReset] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -51,6 +66,10 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
       setBusy(null);
     }
   };
+
+  React.useEffect(() => { let active=true; apiRequest('/api/admin/ingest-settings',{token}).then((s:any)=>{if(!active)return;setRssEnabled(Boolean(s.rss_enabled));setLlmEnabled(Boolean(s.llm_enabled));setWeatherLocation(s.weather_location||'Thành phố Cảng (VN)');setWeatherLat(String(s.weather_lat??21.0285));setWeatherLon(String(s.weather_lon??105.8542));setRssFeedsText((s.rss_feeds??[]).join('\n'));setLlmProvider(s.llm_provider||'openai');setLlmBaseUrl(s.llm_base_url||'');setLlmModel(s.llm_model||(s.llm_provider==='gemini'?'gemini-2.5-flash':'gpt-4o-mini'));setHasSavedLlmKey(Boolean(s.has_llm_api_key));setMaskedLlmKey(s.llm_api_key_masked||'');setIngestLoaded(true);}).catch(()=>setIngestLoaded(true));return()=>{active=false}; },[token]);
+  const saveIngest = async (clearApiKey=false) => { const feeds=rssFeedsText.split(/[\n,]/).map(s=>s.trim()).filter(Boolean); await callAdmin('ingest-settings','/api/admin/ingest-settings',{rss_enabled:rssEnabled,llm_enabled:llmEnabled,weather_location:weatherLocation.trim(),weather_lat:Number(weatherLat),weather_lon:Number(weatherLon),rss_feeds:feeds,llm_provider:llmProvider,llm_base_url:llmBaseUrl.trim(),llm_model:llmModel.trim(),...(llmApiKey.trim()?{llm_api_key:llmApiKey.trim()}:{}),...(clearApiKey?{clear_api_key:true}:{})},clearApiKey?'Đã xóa API key và lưu cấu hình.':'Đã lưu cấu hình ingest trong SQLite.',(s:any)=>{setHasSavedLlmKey(Boolean(s.has_llm_api_key));setMaskedLlmKey(s.llm_api_key_masked||'');setLlmApiKey('');setIngestLoaded(true);}); };
+  const testLlm = async () => { setBusy('llm-test');setLlmTestResult(null);try{const result=await apiRequest('/api/admin/llm/test',{method:'POST',body:{llm_provider:llmProvider,llm_api_key:llmApiKey.trim()||undefined,llm_base_url:llmBaseUrl.trim(),llm_model:llmModel.trim()},token});setLlmTestResult(result);onFeedback(result.ok?'ok':'err',result.ok?`LLM kết nối thành công (${result.latency_ms} ms).`:String(result.error||'LLM test thất bại.'));}catch(err:any){setLlmTestResult({ok:false,error:err.message});onFeedback('err',err.message);}finally{setBusy(null);} };
 
   return (
     <section className="admin-console" aria-label="Quản trị và mô phỏng">
@@ -237,14 +256,118 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
       </div>
 
       <div className="admin-section">
-        <h3>Xem 14 hồ sơ YAML</h3>
+        <h3>Thế giới sống — RSS Thời tiết, Tin tức &amp; LLM</h3>
+        <p className="meta-line">
+          Kết nối thời tiết thật (Open-Meteo), RSS tin tức ngoài đời và LLM chuyển thể văn phong Trạm 09 (Facts-first, luôn có fallback YAML khi tắt hoặc lỗi mạng).
+        </p>
+        <div className="admin-toggle-row">
+          <label className="admin-check">
+            <input type="checkbox" checked={rssEnabled} onChange={e => setRssEnabled(e.target.checked)} />
+            <span>Bật RSS Thời tiết &amp; Tin tức thật</span>
+          </label>
+          <label className="admin-check">
+            <input type="checkbox" checked={llmEnabled} onChange={e => setLlmEnabled(e.target.checked)} />
+            <span>Bật LLM chuyển thể (theo <code>LLM_PROVIDER</code> / <code>LLM_API_KEY</code> trong <code>.env</code>)</span>
+          </label>
+        </div>
+        <div className="admin-feed-grid">
+          <label className="field-label">Thành phố gợi ý
+            <select className="field-select" defaultValue="" onChange={e=>{const v=e.target.value;if(v==='hcm'){setWeatherLocation('TP. Hồ Chí Minh');setWeatherLat('10.8231');setWeatherLon('106.6297')}else if(v==='hanoi'){setWeatherLocation('Hà Nội');setWeatherLat('21.0285');setWeatherLon('105.8542')}else if(v==='danang'){setWeatherLocation('Đà Nẵng');setWeatherLat('16.0544');setWeatherLon('108.2022')}}}>
+              <option value="">Chọn nhanh hoặc nhập tọa độ</option><option value="hcm">TP. Hồ Chí Minh</option><option value="hanoi">Hà Nội</option><option value="danang">Đà Nẵng</option>
+            </select>
+          </label>
+          <label className="field-label">
+            Địa điểm đo thời tiết
+            <input className="field-input" value={weatherLocation} onChange={e => setWeatherLocation(e.target.value)} />
+          </label>
+          <label className="field-label">
+            Vĩ độ (lat)
+            <input className="field-input" type="number" value={weatherLat} onChange={e => setWeatherLat(e.target.value)} />
+          </label>
+          <label className="field-label">
+            Kinh độ (lon)
+            <input className="field-input" type="number" value={weatherLon} onChange={e => setWeatherLon(e.target.value)} />
+          </label>
+        </div>
+        <label className="field-label" htmlFor="admin-rss-feeds">
+          URL RSS Tin tức (phân tách bằng dấu phẩy)
+        </label>
+        <textarea
+          id="admin-rss-feeds"
+          className="field-input"
+          rows={4}
+          value={rssFeedsText}
+          onChange={e => setRssFeedsText(e.target.value)}
+          placeholder="Mỗi dòng một URL RSS, ví dụ https://vnexpress.net/rss/tin-moi-nhat.rss"
+        />
+        <div className="admin-feed-grid">
+          <label className="field-label">Provider LLM
+            <select className="field-select" value={llmProvider} onChange={e=>{const p=e.target.value as 'gemini'|'openai';setLlmProvider(p);if(!llmModel||llmModel==='gpt-4o-mini'||llmModel==='gemini-2.5-flash')setLlmModel(p==='gemini'?'gemini-2.5-flash':'gpt-4o-mini')}}>
+              <option value="gemini">Google Gemini</option><option value="openai">OpenAI &amp; tương thích</option>
+            </select>
+          </label>
+          <label className="field-label">API Key
+            <input className="field-input" type="password" autoComplete="new-password" value={llmApiKey} onChange={e=>setLlmApiKey(e.target.value)} placeholder={hasSavedLlmKey?`Đã lưu key: ${maskedLlmKey} · nhập mới để thay`:'Nhập API key'} />
+            {hasSavedLlmKey&&<small className="muted">Đã lưu key: {maskedLlmKey}</small>}
+          </label>
+          <label className="field-label">Model
+            <input className="field-input" list="llm-model-suggestions" value={llmModel} onChange={e=>setLlmModel(e.target.value)} />
+            <datalist id="llm-model-suggestions"><option value="gemini-2.5-flash"/><option value="gpt-4o-mini"/></datalist>
+          </label>
+          <label className="field-label">Base URL (tùy chọn)
+            <input className="field-input" type="url" value={llmBaseUrl} onChange={e=>setLlmBaseUrl(e.target.value)} placeholder={llmProvider==='gemini'?'Mặc định Google Generative Language API':'Mặc định OpenAI API'} />
+          </label>
+        </div>
+        {llmTestResult&&<p className={`meta-line ${llmTestResult.ok?'stamp-ok':'action-lock-reason'}`} role="status">{llmTestResult.ok?`Kết nối thành công · ${llmTestResult.latency_ms} ms · ${llmTestResult.reply_preview}`:`Test thất bại · ${llmTestResult.error}`} </p>}
+        <div className="inline-actions">
+          <button type="button" className="btn btn-primary" disabled={!ingestLoaded||busy==='ingest-settings'} onClick={()=>void saveIngest(false)}>Lưu cấu hình</button>
+          {hasSavedLlmKey&&<button type="button" className="btn btn-danger" disabled={busy==='ingest-settings'} onClick={()=>void saveIngest(true)}>Xóa API Key</button>}
+          <button type="button" className="btn" disabled={busy==='llm-test'} onClick={()=>void testLlm()}>{busy==='llm-test'?'Đang kiểm tra...':'Test kết nối LLM'}</button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy === 'weather-refresh'}
+            onClick={() =>
+              callAdmin(
+                'weather-refresh',
+                '/api/admin/weather/refresh',
+                { includeNews: true },
+                'Đã kéo thời tiết & tín hiệu RSS mới cho Trạm 09.'
+              )
+            }
+          >
+            {busy === 'weather-refresh' ? 'Đang kéo RSS...' : 'Kéo RSS & Sinh tín hiệu ngay'}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={busy === 'vault-stats'}
+            onClick={() =>
+              callAdmin('vault-stats', '/api/admin/blind-vault/stats', undefined, 'Đã tải thống kê Blind Vault.', res => setVaultStats(res))
+            }
+          >
+            Thống kê Blind Vault
+          </button>
+        </div>
+        {vaultStats && (
+          <p className="meta-line">
+            Blind Vault (chỉ đếm, không lộ nội dung niêm phong): Tổng <strong>{vaultStats.total}</strong> · Niêm phong{' '}
+            <strong>{vaultStats.by_status?.SEALED ?? 0}</strong> · Đã phát hiện{' '}
+            <strong>{vaultStats.by_status?.DISCOVERED ?? 0}</strong> · Đã mở{' '}
+            <strong>{vaultStats.by_status?.CLAIMED ?? 0}</strong>
+          </p>
+        )}
+      </div>
+
+      <div className="admin-section">
+        <h3>Xem 15 hồ sơ YAML</h3>
         <p className="meta-line">Đọc cấu hình nền máy chủ đang nạp; chế độ xem không chỉnh sửa trực tiếp.</p>
         <button
           type="button"
           className="btn"
-          onClick={() => callAdmin('configs', '/api/admin/configs', undefined, 'Đã tải 14 hồ sơ YAML.', res => setConfigs(res))}
+          onClick={() => callAdmin('configs', '/api/admin/configs', undefined, 'Đã tải 15 hồ sơ YAML.', res => setConfigs(res))}
         >
-          Tải 14 hồ sơ cấu hình
+          Tải 15 hồ sơ cấu hình
         </button>
         {configs && (
           <div className="ledger-list">

@@ -1,0 +1,59 @@
+decode_cost:
+  power: 2
+
+tapes:
+  - id: "tape_01_blackout_hour"
+    chapter: 1
+    title: "Băng 01 · Giờ Tắt Lưới (03:14 GMT+7)"
+    zone_hint: "Khu Tập Thể Cũ / Bệnh Viện Dã Chiến"
+    speaker: "Kỹ sư Trực ca — Trung tâm Điều độ Quốc gia"
+    lore_text: "03 giờ 14 phút. Siêu bão từ đợt hai đánh gãy toàn bộ đường dây 500kV và vệ tinh định vị. Lệnh khẩn từ Ban Phòng thủ Dân sự: kích hoạt chín hầm kỹ thuật độc lập từ Trạm 01 đến Trạm 09, niêm phong cửa thông gió trong 72 giờ đầu. Nếu cuộn băng này còn phát được, nghĩa là vẫn còn ít nhất một trạm giữ được nguồn điện."
+
+  - id: "tape_02_pump_station_09"
+    chapter: 2
+    title: "Băng 02 · Hồ Sơ Trạm Bơm 09"
+    zone_hint: "Trạm Biến Áp"
+    speaker: "Trạm trưởng Tiền nhiệm — Trần Minh"
+    lore_text: "Trạm 09 vốn là hầm điều áp nước ngầm nên nằm sâu hơn tám mét so với các trạm khác. Ngày thứ 19 sau Tắt Lưới, Trạm 04 im bặt giữa chừng một bản tin cầu cứu; Trạm 07 chỉ còn tiếng rè tĩnh điện. Chúng tôi cắt toàn bộ sóng phát công suất lớn, chỉ để chế độ nghe thụ động để tồn tại."
+
+  - id: "tape_03_spore_bloom"
+    chapter: 3
+    title: "Băng 03 · Báo Cáo Bào Tử Tầng Thấp"
+    zone_hint: "Bệnh Viện Dã Chiến / Hầm Metro Ngập Nước"
+    speaker: "Tiến sĩ Lê Hạnh — Tổ Quan trắc Sinh học"
+    lore_text: "Khí độc tích tụ sau EMP không chỉ giết thực vật bình thường — nó kích hoạt đột biến chéo ở rêu cống và đàn thú hoang quanh kho hóa chất ven sông. Bào tử tím bám cực mạnh vào van lọc ẩm; đừng bao giờ để chúng lan vào Máy Lọc Nước nếu chưa xả tẩy."
+
+  - id: "tape_04_crystal_origin"
+    chapter: 4
+    title: "Băng 04 · Lõi Tinh Thạch Dị Biến"
+    zone_hint: "Hầm Metro Ngập Nước / Khu Nghiên Cứu"
+    speaker: "Nhật ký Phòng Thí nghiệm — Mã M-04"
+    lore_text: "Trong mô của những cá thể biến dị sống sót lâu nhất xuất hiện các kết tinh phát sáng mờ — chúng tôi gọi tạm là Tinh Thạch Dị Biến. Khi tinh chế cùng năng lượng ổn định, cấu trúc cộng hưởng của nó đẩy ngưỡng chịu đựng thần kinh và thể chất con người vượt xa giới hạn cũ. Dự án đặt tên cho những người thích nghi thành công là 'Người Thức Tỉnh'."
+
+  - id: "tape_05_station_03_fall"
+    chapter: 5
+    title: "Băng 05 · Cuộc Gọi Cuối Từ Trạm 03"
+    zone_hint: "Cảng Container"
+    speaker: "Liên lạc viên Trạm 03 — Sóng khẩn"
+    lore_text: "Chúng không phải đám cướp vặt... Bọn vũ trang ở cầu cảng biết chính xác giờ đổi ca và vị trí giếng trời của chúng tôi. Trạm 03 bị cắt nước ba ngày trước khi cửa hầm bị phá. Ai nghe được bản ghi này: đừng tin những kẻ tự xưng đoàn cứu trợ từ phía Bắc."
+
+  - id: "tape_06_red_crow_dossier"
+    chapter: 6
+    title: "Băng 06 · Thân Phận Quạ Đỏ"
+    zone_hint: "Cảng Container / Khu Nghiên Cứu"
+    speaker: "Hồ sơ Mật Trạm 06 — Bản sao bị cháy góc"
+    lore_text: "Thủ lĩnh nhóm Quạ Đỏ không sinh ra từ băng đảng đường phố. Hắn từng là Đội trưởng An ninh của Trạm 06 trước khi ban điều hành ở đó chọn bỏ mặc cư dân vùng cảng để giữ kho cho riêng mình. Quạ Đỏ tách ra, chiếm bãi container và lập luật riêng: tàn nhẫn với kẻ tráo trở, nhưng luôn giữ lời với ai sòng phẳng."
+
+  - id: "tape_07_awake_protocol"
+    chapter: 7
+    title: "Băng 07 · Giao Thức Người Dẫn Sóng"
+    zone_hint: "Khu Nghiên Cứu Bỏ Hoang"
+    speaker: "Giám đốc Kỹ thuật — Khu Nghiên Cứu"
+    lore_text: "Lưới vệ tinh đã chết nhưng tầng điện ly vẫn phản xạ sóng ngắn ở băng tần 7.09 MHz. Để vận hành lại Tháp Phát Sóng Tầng Cao giữa vùng bức xạ dày đặc, đội thám hiểm cần ít nhất một Người Thức Tỉnh đủ sức chịu tải và bộ lõi năng lượng nguyên vẹn. Trạm 01 và Trạm 08 vẫn đang lắng nghe ở tần số này."
+
+  - id: "tape_08_last_frequency"
+    chapter: 8
+    title: "Băng 08 · Tần Số Cuối (Mã Mở Tháp)"
+    zone_hint: "Tháp Phát Sóng Tầng Cao"
+    speaker: "Tín hiệu Hợp nhất — Trạm 01 & Trạm 08"
+    lore_text: "Mã xác thực mở khóa phát sóng: DELTA-09-HOANGHON. Nếu Trạm 09 khôi phục được ăng-ten chính tại Tháp Phát Sóng, ba trạm sống sót cuối cùng sẽ ghép nối được hành lang tiếp tế dọc sông — mở ra chương mới thay vì ẩn nấp mãi dưới lòng đất."

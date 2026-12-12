@@ -1,4 +1,4 @@
-﻿import fs from 'node:fs';
+import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import type { GameDatabase } from '../db/connection.js';
@@ -58,6 +58,9 @@ function addItem(db: GameDatabase, worldId: string, itemId: string, qty: number)
   db.db.prepare('INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,?,?) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=quantity+excluded.quantity').run(worldId, itemId, qty);
 }
 function itemLabel(id: string): string { return items[id]?.name || id; }
+function getWeatherModifiers(weatherCode?: string) {
+  return weatherCodes[weatherCode || 'CLEAR_SIGNAL']?.modifiers ?? weatherCodes.CLEAR_SIGNAL.modifiers;
+}
 
 export function calcScavengerProfile(db: GameDatabase, worldId: string, scav: any, zone?: any, threatId?: string) {
   const gear = db.db.prepare('SELECT * FROM gear_items WHERE world_id=? AND is_equipped_by=? AND durability>0').all(worldId, scav.id) as any[];
@@ -134,14 +137,21 @@ function rollWeightedThreat(zone: any, rng: DeterministicRng, key: string): stri
   return entries[entries.length - 1][0];
 }
 
-function rollInstancedGear(rng: DeterministicRng, seedKey: string, zoneTier: number) {
+export function rollInstancedGear(
+  rng: DeterministicRng,
+  seedKey: string,
+  zoneTier: number,
+  forcedRarity?: 'common' | 'uncommon' | 'rare' | 'epic'
+) {
   const slot = rng.pick(['weapon', 'armor', 'accessory'], 'gear-slot', seedKey, 0);
   const rarityRoll = rng.next('gear-rarity', seedKey, 1);
-  let rarity: 'common' | 'uncommon' | 'rare' | 'epic' = 'common';
-  if (zoneTier >= 4) rarity = rarityRoll < 0.35 ? 'epic' : rarityRoll < 0.8 ? 'rare' : 'uncommon';
-  else if (zoneTier === 3) rarity = rarityRoll < 0.15 ? 'epic' : rarityRoll < 0.55 ? 'rare' : 'uncommon';
-  else if (zoneTier === 2) rarity = rarityRoll < 0.35 ? 'rare' : rarityRoll < 0.8 ? 'uncommon' : 'common';
-  else rarity = rarityRoll < 0.35 ? 'uncommon' : 'common';
+  let rarity: 'common' | 'uncommon' | 'rare' | 'epic' = forcedRarity ?? 'common';
+  if (!forcedRarity) {
+    if (zoneTier >= 4) rarity = rarityRoll < 0.35 ? 'epic' : rarityRoll < 0.8 ? 'rare' : 'uncommon';
+    else if (zoneTier === 3) rarity = rarityRoll < 0.15 ? 'epic' : rarityRoll < 0.55 ? 'rare' : 'uncommon';
+    else if (zoneTier === 2) rarity = rarityRoll < 0.35 ? 'rare' : rarityRoll < 0.8 ? 'uncommon' : 'common';
+    else rarity = rarityRoll < 0.35 ? 'uncommon' : 'common';
+  }
 
   const rDef = gearCfg.rarities[rarity];
   const affixKeys = Object.keys(gearCfg.affixes);
@@ -200,8 +210,22 @@ export function getEncounterPreview(db: GameDatabase, worldId: string, exp: any)
   const exposure = pending.threatExposure ?? zone.threat_exposure ?? {};
   const threatId = pending.threatId || Object.keys(exposure).sort((a, b) => Number(exposure[b]) - Number(exposure[a]))[0] || 'mutant_beast';
   const threatName = threatsCfg[threatId]?.name || threatId;
-  const rating = Number(combat.threat_ratings[threatId] ?? 36);
+  const startLog = parsed<any[]>(exp.log_json, []).find((x: any) => x.type === 'DISPATCH');
+  const wMod = getWeatherModifiers(startLog?.weatherCode);
+  const cm = wMod.combat_modifiers ?? {};
+  const baseRating = Number(combat.threat_ratings[threatId] ?? 36);
+  const weatherCombatPct =
+    threatId === 'mutant_beast'
+      ? Number(cm.beastPowerPct ?? 0)
+      : threatId === 'roaming_raiders'
+        ? Number(cm.raiderAggroPct ?? 0)
+        : 0;
+  const rating = Math.max(10, Math.round(baseRating * (1 + weatherCombatPct / 100)));
   const profile = calcScavengerProfile(db, worldId, scav, zone, threatId);
+  const floraWeatherRad =
+    threatId === 'mutant_flora' && Number(cm.floraRadPct ?? 0) > 0
+      ? Math.max(0, Math.round(Number(cm.floraRadPct) * 0.25 * (1 - profile.radResist / 100)))
+      : 0;
   const effectivePower = Math.round(profile.combatPower * Number(combat.tactics.FIGHT?.force_mult ?? 1.15));
   const powerRatioLabel = effectivePower >= rating + 6 ? 'Áp đảo' : effectivePower >= rating - 6 ? 'Ngang sức' : 'Bất lợi';
   const estFightHp = estimateFightDamage(rating, profile);
@@ -246,7 +270,7 @@ export function getEncounterPreview(db: GameDatabase, worldId: string, exp: any)
         available: true,
         disabledReason: null,
         rewardSummary: `Thưởng thắng: ${formatRewardDef(threatId, profile.crystalDropBonusPct)} + 120% loot khu`,
-        costRiskSummary: `Rủi ro: ~${estFightHp} HP · Hao 1–2 độ bền · +5 Đe dọa`,
+        costRiskSummary: `Rủi ro: ~${estFightHp} HP${floraWeatherRad > 0 ? ` · +${floraWeatherRad} Xạ (thời tiết)` : ''} · Hao 1–2 độ bền · +5 Đe dọa`,
       },
       COUNTERMEASURE: {
         available: counterMissing.length === 0,
@@ -284,9 +308,16 @@ export function previewExpedition(db: GameDatabase, worldId: string, scavengerId
   const profile = calcScavengerProfile(db, worldId, scav, { id: zoneId, ...zone });
   const threat = Object.entries(zone.threat_exposure).reduce((a, [key, v]) => a + Number(v) + Number(weather.modifiers.threat_bias[key] ?? 0), 0);
   const maxStamina = Math.max(1, Number(scav.max_stamina ?? 100));
-  const staminaCap = res.food_stasis ? Math.min(60, maxStamina) : maxStamina;
+  const baseStaminaCap = res.food_stasis ? Math.min(60, maxStamina) : maxStamina;
+  const staminaCapDelta = Number(weather.modifiers.stamina_cap_delta ?? 0);
+  const staminaCap = Math.max(40, Math.min(maxStamina, baseStaminaCap + staminaCapDelta));
   const staminaCost = Math.max(5, Number(zone.stamina_cost) - profile.staminaCostReduction);
-  const durationMin = Math.max(5, Math.round(Number(zone.duration_min) * (1 + profile.speedPct / 100)));
+  const weatherTimePct = Number(weather.modifiers.expedition_time_pct ?? 0);
+  const combinedSpeedPct = Math.max(-50, Math.min(50, profile.speedPct + weatherTimePct));
+  const durationMin = Math.max(5, Math.round(Number(zone.duration_min) * (1 + combinedSpeedPct / 100)));
+  const weatherLootBonusPct = Number(weather.modifiers.loot_bonus_pct ?? 0);
+  const radPerLegDelta = Number(weather.modifiers.rad_per_leg_delta ?? 0);
+  const effectiveRadGain = Math.max(0, Math.round(Math.max(0, Number(zone.radiation_gain ?? 0) + radPerLegDelta) * (1 - profile.radResist / 100)));
 
   const radioLevel = Number(radio?.level ?? 0);
   const requiredRadioLevel = Number(zone.unlock_requires?.radio_station_level ?? 0);
@@ -321,6 +352,10 @@ export function previewExpedition(db: GameDatabase, worldId: string, scavengerId
     tier: zone.tier,
     durationMin,
     baseDurationMin: zone.duration_min,
+    weatherTimePct,
+    weatherLootBonusPct,
+    weatherModifiers: weather.modifiers,
+    weatherCode,
     staminaCost,
     combatPower: profile.combatPower,
     lootBonusPct: profile.lootBonusPct,
@@ -346,6 +381,7 @@ export function previewExpedition(db: GameDatabase, worldId: string, scavengerId
       unlocked,
     },
     staminaCap,
+    effectiveRadGain,
   };
 }
 
@@ -487,10 +523,12 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
     const existingBonusLoot = parsed<Array<{ item_id: string; qty: number; source?: string }>>(e.staged_loot_json, []);
 
     const baseRolls = Math.max(1, 2 + (profile?.extraLootSlots ?? 0));
+    const dispatchEntry = log.find((x: any) => x.type === 'DISPATCH');
+    const weatherLootPct = Number(getWeatherModifiers(dispatchEntry?.weatherCode).loot_bonus_pct ?? 0);
     const zoneLoot: Array<{ item_id: string; qty: number }> = [];
     for (let r = 0; r < baseRolls; r += 1) {
       const item = weightedLoot(zone, rng, e.id, r);
-      let bonusMult = 1 + (profile?.lootBonusPct ?? 0) / 100;
+      let bonusMult = Math.max(0.5, 1 + (profile?.lootBonusPct ?? 0) / 100 + weatherLootPct / 100);
       if (ELECTRIC_ITEMS.has(item.item_id) && (profile?.electricLootBonusPct ?? 0) > 0) {
         bonusMult += (profile?.electricLootBonusPct ?? 0) / 100;
       }
@@ -533,12 +571,27 @@ export function resolveEncounter(
       (Object.entries(zone.threat_exposure).sort((a: any, b: any) => Number(b[1]) - Number(a[1]))[0][0] as string);
     const profile = calcScavengerProfile(db, e.world_id, scav, zone, threat);
     const rng = new DeterministicRng(e.seed);
-    const rating = Number(combat.threat_ratings[threat] ?? 36);
+    const dispatchLog = parsed<any[]>(e.log_json, []).find((x: any) => x.type === 'DISPATCH');
+    const wMod = getWeatherModifiers(dispatchLog?.weatherCode);
+    const cm = wMod.combat_modifiers ?? {};
+    const baseRating = Number(combat.threat_ratings[threat] ?? 36);
+    const weatherCombatPct =
+      threat === 'mutant_beast'
+        ? Number(cm.beastPowerPct ?? 0)
+        : threat === 'roaming_raiders'
+          ? Number(cm.raiderAggroPct ?? 0)
+          : 0;
+    const rating = Math.max(10, Math.round(baseRating * (1 + weatherCombatPct / 100)));
+    const floraWeatherRad =
+      threat === 'mutant_flora' && action !== 'NEGOTIATE' && Number(cm.floraRadPct ?? 0) > 0
+        ? Math.max(0, Math.round(Number(cm.floraRadPct) * 0.25 * (1 - profile.radResist / 100)))
+        : 0;
     const result: any = {
       action,
       threat,
       hpDelta: 0,
       staminaDelta: 0,
+      radiationDelta: floraWeatherRad,
       lootDelta: 0,
       lootMultiplier: 1,
       gearWear: 0,
@@ -631,12 +684,13 @@ export function resolveEncounter(
     const damage = applyAutonomyRiskCap(-result.hpDelta, Number(scav.hp), isAutonomy && Number(scav.autonomy_decision_count) === 0, Number(scav.hp) <= 30 || zone.death_zone === true);
     const hp = Math.max(0, Number(scav.hp) - damage);
     const stamina = Math.max(0, Number(scav.stamina) + result.staminaDelta);
+    const nextRad = Math.min(100, Number(scav.radiation ?? 0) + floraWeatherRad);
     result.hpDelta = hp - Number(scav.hp);
     const injury = hp <= 0 ? 'DEAD' : hp <= 15 ? 'CRITICAL_INJURY' : hp <= 30 ? 'INJURED' : 'NONE';
     const dead = hp <= 0;
     db.db
-      .prepare('UPDATE scavengers SET hp=?,stamina=?,status=?,injury_state=?,updated_at_utc_ms=? WHERE id=?')
-      .run(hp, stamina, dead ? 'DEAD' : 'ON_EXPEDITION', injury, nowUtcMs, e.scavenger_id);
+      .prepare('UPDATE scavengers SET hp=?,stamina=?,radiation=?,status=?,injury_state=?,updated_at_utc_ms=? WHERE id=?')
+      .run(hp, stamina, nextRad, dead ? 'DEAD' : 'ON_EXPEDITION', injury, nowUtcMs, e.scavenger_id);
 
     const gear = db.db.prepare('SELECT * FROM gear_items WHERE world_id=? AND is_equipped_by=?').all(e.world_id, e.scavenger_id) as any[];
     applyGearWear(db, e.world_id, e.scavenger_id, result.gearWear, profile.wearReductionPct);
@@ -713,8 +767,10 @@ export function claimExpedition(db: GameDatabase, expeditionId: string, nowUtcMs
     const raw = parsed<any[]>(e.log_json, []);
     const start = raw.find((x: any) => x.type === 'DISPATCH');
     const weatherCode = String(start?.weatherCode ?? 'CLEAR_SIGNAL');
+    const wMod = getWeatherModifiers(weatherCode);
     const maxHp = Math.max(1, Number(scavBefore.max_hp ?? 100));
-    const radGain = Math.max(0, Math.round(Number(zone.radiation_gain ?? 0) * (1 - profile.radResist / 100)));
+    const rawRadGain = Math.max(0, Number(zone.radiation_gain ?? 0) + Number(wMod.rad_per_leg_delta ?? 0));
+    const radGain = Math.max(0, Math.round(rawRadGain * (1 - profile.radResist / 100)));
     const nextRad = Math.min(100, Number(scavBefore.radiation ?? 0) + radGain);
     const nextHp = Math.min(maxHp, Number(scavBefore.hp ?? 0) + profile.safeTripHpRegen);
     const moraleGain = BAD_WEATHERS.has(weatherCode) ? profile.badWeatherMoraleBonus : 0;

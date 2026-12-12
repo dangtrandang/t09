@@ -15,6 +15,16 @@ services:
       COMMANDER_PASSWORD: "${COMMANDER_PASSWORD:-}"
       PUBLIC_URL: ${PUBLIC_URL:-https://t09.hongngochuyenhoc.com}
       TZ: ${TZ:-Asia/Ho_Chi_Minh}
+      RSS_ENABLED: ${RSS_ENABLED:-0}
+      LLM_ENABLED: ${LLM_ENABLED:-0}
+      WEATHER_LAT: ${WEATHER_LAT:-21.0285}
+      WEATHER_LON: ${WEATHER_LON:-105.8542}
+      WEATHER_LOCATION: "${WEATHER_LOCATION:-Thành phố Cảng (VN)}"
+      RSS_FEEDS: "${RSS_FEEDS:-https://vnexpress.net/rss/tin-moi-nhat.rss}"
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-}"
+      LLM_MODEL: "${LLM_MODEL:-}"
     volumes:
       - ./data:/app/data
     healthcheck:

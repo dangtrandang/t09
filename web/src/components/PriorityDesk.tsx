@@ -1,7 +1,9 @@
 import React from 'react';
 import {
   FEEDBACK_LABELS,
+  GEAR_RARITY_LABELS,
   ITEM_FALLBACK_LABELS,
+  NEWS_SOURCE_LABELS,
   PROBLEM_LABELS,
   REPORT_FIELD_LABELS,
   STATUS_LABELS,
@@ -69,17 +71,33 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
   const waitingOrders: any[] = pending.waiting_orders ?? [];
   const pendingDebriefs: any[] = pending.pending_debriefs ?? [];
   const npcOffers: any[] = pending.external_npc_offers ?? [];
+  const worldNewsSignals: any[] = pending.world_news_signals ?? [];
   const returnReports: any[] = (pending.return_reports ?? []).filter((r:any) => !r.acknowledged);
   const telegraph: string | null = data.station.telegraph_esp32 ?? null;
+  const itemCat = data.catalogs?.items ?? {};
+  const itemLabel = (id: string) => itemCat[id]?.name || ITEM_FALLBACK_LABELS[id] || id;
+
+  const formatVaultChoiceHint = (outcome: any) => {
+    if (!outcome || typeof outcome !== 'object') return '';
+    const parts: string[] = [];
+    const items = Object.entries(outcome.items ?? {})
+      .filter(([, q]) => Number(q) > 0)
+      .map(([id, q]) => `${itemLabel(id)} ×${q}`);
+    if (items.length) parts.push(`Thu: ${items.join(', ')}`);
+    if (outcome.gear_bonus_rarity) parts.push(`+1 Trang bị (${GEAR_RARITY_LABELS[outcome.gear_bonus_rarity] || outcome.gear_bonus_rarity})`);
+    if (Number(outcome.hp_delta ?? 0) < 0) parts.push(`${outcome.hp_delta} HP`);
+    if (Number(outcome.radiation_delta ?? 0) > 0) parts.push(`+${outcome.radiation_delta} Xạ`);
+    return parts.join(' · ') || 'An toàn, không tổn thất';
+  };
 
   const hasUrgent =
-    crises.length > 0 || waitingOrders.length > 0 || pendingDebriefs.length > 0 || npcOffers.length > 0 || returnReports.length > 0;
+    crises.length > 0 || waitingOrders.length > 0 || pendingDebriefs.length > 0 || npcOffers.length > 0 || returnReports.length > 0 || worldNewsSignals.length > 0;
 
   return (
     <aside className="priority-desk" aria-label="Khay việc cần ký">
       <div className="section-heading">
         <h2>Khay Việc Cần Ký</h2>
-        <span className="count-badge">{crises.length + waitingOrders.length + pendingDebriefs.length + npcOffers.length + returnReports.length}</span>
+        <span className="count-badge">{crises.length + waitingOrders.length + pendingDebriefs.length + npcOffers.length + returnReports.length + worldNewsSignals.length}</span>
       </div>
 
       {/* 1. Phiếu Điện Tín mới nhất */}
@@ -97,6 +115,47 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
           <span className="stamp stamp-ok">ỔN ĐỊNH</span>
           <p>Hiện chưa có sự vụ khẩn chờ ký — Trạm đang vận hành ổn định.</p>
         </div>
+      )}
+
+      {worldNewsSignals.length > 0 && (
+        <section className="priority-group">
+          <div className="group-title">Sóng ngắn thế giới · Kỳ ngộ ({worldNewsSignals.length})</div>
+          {worldNewsSignals.map((sig: any) => (
+            <article className="desk-slip news-signal-card" key={sig.id}>
+              <div className="card-head">
+                <h3>{sig.encounter_title || sig.radio_headline}</h3>
+                <span className="stamp stamp-steel">{NEWS_SOURCE_LABELS[sig.source] || sig.source}</span>
+              </div>
+              <p className="news-radio-line"><strong>{sig.radio_headline}</strong></p>
+              <p className="card-desc">{sig.encounter_body}</p>
+              <div className="action-stack">
+                {(sig.choices ?? []).map((c: any) => {
+                  const reqKey = `news-${sig.id}-${c.id}`;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className="btn btn-action"
+                      disabled={busyKey === reqKey}
+                      onClick={() =>
+                        onAction(
+                          reqKey,
+                          `/api/actions/world/news-signal/${sig.id}/resolve`,
+                          { choiceId: c.id },
+                          `Đã phản hồi tín hiệu sóng ngắn: ${c.label}.`
+                        )
+                      }
+                    >
+                      <strong>{busyKey === reqKey ? 'Đang gửi lệnh...' : c.label}</strong>
+                      <small>{c.flavor}</small>
+                      <small className="tactic-reward">{c.effect_note}</small>
+                    </button>
+                  );
+                })}
+              </div>
+            </article>
+          ))}
+        </section>
       )}
 
       {/* 2. Khủng hoảng */}
@@ -195,6 +254,60 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
             const encounterTitle = pendingEvent.kind === 'ENCOUNTER'
               ? `Đụng độ ${threatName || 'mối đe dọa chưa rõ'}`
               : pendingEvent.kind === 'BLIND_VAULT' ? 'Phát hiện Kho Bí Mật' : 'Sự cố hiện trường';
+            const vaultEntry = e.vault_entry ?? null;
+
+            if (pendingEvent.kind === 'BLIND_VAULT' && vaultEntry?.payload) {
+              const vaultKindLabel =
+                vaultEntry.kind === 'vault_lore_fragment'
+                  ? 'Hộp đen nhật ký'
+                  : vaultEntry.kind === 'vault_radio_signal'
+                    ? 'Tín hiệu cứu hộ'
+                    : 'Kho niêm phong';
+              return (
+                <article className="desk-slip order-card vault-order-card" key={e.id}>
+                  <div className="card-head">
+                    <h3>{zone?.name || 'Khu vực thực địa'} · {vaultKindLabel}</h3>
+                    <span className="stamp stamp-steel">KHO BÍ MẬT</span>
+                  </div>
+                  <p className="meta-line">
+                    Nhân sự: <strong>{scav?.name || 'Chưa rõ'}</strong> · {waitingLabel}
+                  </p>
+                  <p className="meta-line">
+                    Thời gian chờ còn lại: <strong>{remaining}</strong>
+                  </p>
+                  <div className="vault-pages">
+                    {(vaultEntry.payload.pages ?? []).map((p: string, idx: number) => (
+                      <p key={idx}>{p}</p>
+                    ))}
+                  </div>
+                  <p className="order-action-label">Chọn cách xử lý Kho Bí Mật:</p>
+                  <div className="action-stack order-action-stack">
+                    {(vaultEntry.payload.choices ?? []).map((c: any) => {
+                      const reqKey = `vault-order-${vaultEntry.id}-${c.id}`;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className="btn btn-action order-tactic-countermeasure"
+                          disabled={busyKey === reqKey}
+                          onClick={() =>
+                            onAction(
+                              reqKey,
+                              '/api/actions/vault/decode',
+                              { entryId: vaultEntry.id, choiceId: c.id },
+                              `Đã xử lý Kho Bí Mật: ${c.label}. ${scav?.name || 'Nhân sự'} đang quay về Trạm 09.`
+                            )
+                          }
+                        >
+                          <strong>{busyKey === reqKey ? 'Đang mở niêm phong...' : c.label}</strong>
+                          <small className="tactic-reward">{formatVaultChoiceHint(c.outcome)}</small>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </article>
+              );
+            }
 
             return (
               <article className="desk-slip order-card" key={e.id}>

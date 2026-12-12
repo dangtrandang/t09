@@ -127,13 +127,14 @@ describe('M12 Scavenger R/SR/SSR diversity, background perks, Awakening & balanc
     expect(preview.actions.FIGHT.rewardSummary).toContain('Tinh thạch dị biến');
     expect(preview.actions.RETREAT.costRiskSummary).toContain('Mất');
 
+    const beastPressureBeforeFight = Number((db.db.prepare("SELECT pressure FROM threat_states WHERE world_id='station-09' AND threat_system='mutant_beast'").get() as any)?.pressure ?? 0);
     const fightRes = resolveEncounter(db, fExp.expeditionId, 'FIGHT', fExp.encounterAt + 1000);
     const bonusIds = fightRes.result.bonusLoot.map((x: any) => x.item_id);
     expect(bonusIds).toContain('mutant_tissue');
     expect(bonusIds).toContain('mutant_crystal');
     expect(fightRes.result.threatDelta).toBe(5);
-    const beastPressureAfterFight = Number((db.db.prepare("SELECT pressure FROM threat_states WHERE world_id='station-09' AND threat_system='mutant_beast'").get() as any).pressure);
-    expect(beastPressureAfterFight).toBe(5);
+    const beastPressureAfterFight = Number((db.db.prepare("SELECT pressure FROM threat_states WHERE world_id='station-09' AND threat_system='mutant_beast'").get() as any)?.pressure ?? 0);
+    expect(beastPressureAfterFight).toBe(beastPressureBeforeFight + 5);
 
     // 2) COUNTERMEASURE vs mutant_beast -> actually reduces threat pressure in DB
     db.db.prepare("UPDATE threat_states SET pressure=25 WHERE world_id='station-09' AND threat_system='mutant_beast'").run();

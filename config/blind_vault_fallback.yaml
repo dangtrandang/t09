@@ -9,30 +9,75 @@ entries:
     min_tier: 1
     max_tier: 2
     pages:
-      - "Sau bức tường gạch mục có một tủ sắt dân phòng còn nguyên niêm phong."
-      - "Ổ khóa đã rỉ, bên trong phát ra tiếng lạch cạch như có lò xo bẫy cũ."
+      - "Sau bức tường gạch mục có một tủ sắt dân phòng còn nguyên dấu niêm phong chì."
+      - "Ổ khóa đã rỉ sét, bên trong phát ra tiếng lạch cạch của lò xo bẫy cơ học cũ."
     choices:
       - id: "pry_careful"
-        label: "Cạy khóa cẩn thận"
+        label: "Mở niêm phong cẩn thận"
         outcome: { hp_delta: -6, items: { canned_food: 2, repair_kit: 1 }, gear_bonus_rarity: "uncommon" }
-      - id: "leave_it"
-        label: "Đánh dấu rồi rút lui"
+      - id: "scan_leave"
+        label: "Quét dấu vết rồi rút lui"
         outcome: { hp_delta: 0, items: { map_fragment: 1 } }
+
+  - id: "bv_t1_pump_cache"
+    kind: "vault_encounter"
+    min_tier: 2
+    max_tier: 3
+    pages:
+      - "Dưới nắp hố kỹ thuật ven chợ lộ ra hòm tiếp tế khẩn của đội trực ca Trạm 04."
+      - "Khí ẩm bốc lên nồng mùi mốc bào tử, nhưng tem niêm phong nước và thuốc vẫn khô ráo."
+    choices:
+      - id: "breach_cache"
+        label: "Phá khóa lấy vật tư"
+        outcome: { hp_delta: -4, radiation_delta: 5, items: { clean_water: 2, herbal_medkit: 1, mutant_crystal: 1 } }
+      - id: "take_outer_bag"
+        label: "Chỉ thu túi ngoài an toàn"
+        outcome: { hp_delta: 0, items: { cloth: 2, scrap_metal: 2 } }
 
   - id: "bv_t2_distress_beacon"
     kind: "vault_radio_signal"
     min_tier: 2
     max_tier: 3
     pages:
-      - "Bộ đàm bắt được tín hiệu lặp lại từ trạm cứu hộ cũ dưới hầm ga."
-      - "Pin phát sắp cạn, chỉ đủ thời gian gỡ lấy linh kiện hoặc cứu cuộn băng."
+      - "Bộ đàm bắt được tín hiệu lặp lại từ trạm cứu hộ cũ chìm dưới hầm ga."
+      - "Pin phát sắp cạn, chỉ đủ thời gian gỡ lấy linh kiện hoặc cứu cuộn băng ghi âm."
     choices:
       - id: "grab_tape"
         label: "Thu cuộn băng & pin"
-        outcome: { hp_delta: -12, radiation_delta: 6, items: { story_tape: 1, battery_cell: 1 } }
+        outcome: { hp_delta: -10, radiation_delta: 6, items: { story_tape: 1, battery_cell: 1 } }
       - id: "salvage_parts"
         label: "Tháo linh kiện mạch"
         outcome: { hp_delta: -5, items: { electronic_parts: 3, herbal_medkit: 1 }, gear_bonus_rarity: "rare" }
+
+  - id: "bv_t3_crystal_nest"
+    kind: "vault_encounter"
+    min_tier: 2
+    max_tier: 4
+    pages:
+      - "Trong khoang container bị khóa trái phát ra ánh sáng lân tinh mờ của một cụm Tinh Thạch dị biến."
+      - "Bức xạ nền quanh vỏ thép khá cao; có thể đục lấy lõi hoặc chỉ gom mảnh vỡ bên ngoài."
+    choices:
+      - id: "extract_crystals"
+        label: "Đục lấy cụm Tinh Thạch"
+        outcome: { hp_delta: -12, radiation_delta: 10, items: { mutant_crystal: 2, mutant_tissue: 1 }, gear_bonus_rarity: "rare" }
+      - id: "gather_shards"
+        label: "Gom mảnh ngoài rồi rút"
+        outcome: { hp_delta: -3, radiation_delta: 3, items: { mutant_crystal: 1, alloy_plate: 1 } }
+
+  - id: "bv_t3_smuggler_vault"
+    kind: "vault_radio_signal"
+    min_tier: 3
+    max_tier: 4
+    pages:
+      - "Két sắt ngầm của nhóm buôn lậu vùng cảng phát mã định vị lặp mỗi 15 phút."
+      - "Bảng mã còn điện nhưng có dấu hiệu cài kíp cảnh báo nối ra ngoài."
+    choices:
+      - id: "crack_safe"
+        label: "Phá mạch lấy kho vũ khí"
+        outcome: { hp_delta: -14, items: { battery_cell: 2, alloy_plate: 2 }, gear_bonus_rarity: "rare" }
+      - id: "copy_ledger"
+        label: "Thu băng & bỏ qua két"
+        outcome: { hp_delta: 0, items: { story_tape: 1, map_fragment: 1 } }
 
   - id: "bv_t4_blackout_archive"
     kind: "vault_lore_fragment"
@@ -44,7 +89,7 @@ entries:
     choices:
       - id: "extract_core"
         label: "Tháo lõi & hộp đen"
-        outcome: { hp_delta: -25, radiation_delta: 12, items: { energy_core: 1, story_tape: 1 }, gear_bonus_rarity: "epic" }
+        outcome: { hp_delta: -22, radiation_delta: 12, items: { energy_core: 1, story_tape: 1, mutant_crystal: 2 }, gear_bonus_rarity: "epic" }
       - id: "copy_data"
         label: "Chép nhanh nhật ký"
         outcome: { hp_delta: -8, items: { story_tape: 1, rad_away: 1 } }

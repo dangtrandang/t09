@@ -13,7 +13,7 @@ describe('M5.7 journey log and corpse beacon regressions', () => {
     const dispatch = await app.inject({method:'POST',url:'/api/actions/dispatch',payload:{scavengerId:'scav-cautious',zoneId:'old_tenement'}});
     const id = dispatch.json().expeditionId;
     const start = Number(db.db.prepare('SELECT started_at_utc_ms FROM expeditions WHERE id=?').get(id).started_at_utc_ms);
-    db.db.prepare("UPDATE expeditions SET phase='RETURNING',log_json=? WHERE id=?").run(JSON.stringify([
+    db.db.prepare("UPDATE expeditions SET phase='RETURNING',eta_return_utc_ms=?,log_json=? WHERE id=?").run(start + 1, JSON.stringify([
       {at:start,type:'DISPATCH',scavenger:{hp:100,stamina:100,morale:75,radiation:0}},
       {at:start+1,type:'PHASE',phase:'EXPLORING'},
       {at:start+2,type:'PHASE',phase:'RETURNING'},

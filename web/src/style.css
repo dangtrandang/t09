@@ -2533,3 +2533,229 @@ pre {
 .order-tactic-negotiate {
   border-left-color: var(--green);
 }
+
+/* ===========================
+   M13: Weather Lợi/Hại, News Signals, Story Tapes & Blind Vault
+   =========================== */
+.weather-trigger-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.weather-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--rule-strong);
+  background: rgba(250, 246, 236, 0.72);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.weather-trigger:hover,
+.weather-trigger.is-open {
+  border-color: var(--amber);
+  background: #FAF6EC;
+}
+
+.weather-caret {
+  font-size: 10px;
+  opacity: 0.75;
+}
+
+.weather-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  width: min(360px, calc(100vw - 32px));
+  padding: 12px 14px;
+  background: #FAF6EC;
+  border: 1px solid var(--ink-border);
+  box-shadow: 0 8px 24px rgba(34, 26, 18, 0.22);
+  color: var(--ink);
+}
+
+.weather-source-note {
+  margin: 4px 0 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+}
+
+.weather-popover-desc {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.weather-bulletin-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.weather-inline-chips,
+.weather-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.wchip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--rule-strong);
+  background: rgba(234, 226, 208, 0.55);
+  color: var(--ink-muted);
+}
+
+.wchip-pro {
+  color: #1f5332;
+  background: rgba(45, 90, 61, 0.11);
+  border-color: rgba(45, 90, 61, 0.35);
+}
+
+.wchip-con {
+  color: #8c2324;
+  background: rgba(158, 42, 43, 0.09);
+  border-color: rgba(158, 42, 43, 0.35);
+}
+
+.weather-dispatch-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: rgba(234, 226, 208, 0.55);
+  border-left: 3px solid var(--amber);
+  font-size: 12.5px;
+}
+
+.news-signal-card {
+  border-left: 3px solid var(--steel);
+}
+
+.news-radio-line {
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--steel);
+}
+
+.vault-order-card {
+  border-left: 3px solid var(--amber);
+}
+
+.vault-pages {
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: rgba(234, 226, 208, 0.55);
+  border-left: 2px solid var(--rule-strong);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.vault-pages p {
+  margin: 0 0 6px;
+}
+
+.vault-pages p:last-child {
+  margin-bottom: 0;
+}
+
+.story-tape-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.story-tape-progress {
+  height: 6px;
+  width: 100%;
+  background: rgba(74, 67, 58, 0.14);
+}
+
+.story-tape-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--amber);
+  transition: width 0.25s ease;
+}
+
+.story-decode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  background: rgba(180, 101, 29, 0.08);
+  border: 1px solid rgba(180, 101, 29, 0.35);
+}
+
+.story-decode-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.story-tapes-list {
+  display: grid;
+  gap: 10px;
+}
+
+.story-tape-card {
+  padding: 11px 13px;
+  background: #FAF6EC;
+  border: 1px solid var(--rule-strong);
+  border-left: 3px solid var(--ink-border);
+}
+
+.story-tape-speaker {
+  margin: 3px 0 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.story-tape-body {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.admin-toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 8px 0 10px;
+}
+
+.admin-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.admin-feed-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}

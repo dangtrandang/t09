@@ -1060,3 +1060,15 @@ Các cấu hình mở rộng dưới đây được nạp và kiểm chứng Zod
     - `mutant_beast`: `mutant_tissue: [1, 2]`, `mutant_crystal: [1, 2]`, `gear_drop_chance: 0.15`
     - `mutant_flora`: `mutant_herb: [1, 2]`, `mutant_crystal: [1, 2]`, `gear_drop_chance: 0.08`
     - `roaming_raiders`: `battery_cell: [1, 2]`, `electronic_parts: [1, 2]`, `map_fragment: [0, 1]`, `gear_drop_chance: 0.35`
+
+---
+
+## M13 — Thế giới sống, Kỳ ngộ Sóng ngắn & Hồ sơ Giải mật
+
+Bổ sung cho bộ cấu hình game hiện hành (các YAML đang chạy thực tế ở `config/`):
+
+- **`config/story_tapes.yaml`** — 8 chương cốt truyện theo thứ tự, từ Giờ Tắt Lưới, hồ sơ Trạm 09 và bào tử biến dị tới nguồn gốc Tinh Thạch/Người Thức Tỉnh, Quạ Đỏ, Giao thức Người Dẫn Sóng và mã mở Tháp Phát Sóng. Mỗi lần giải mã tiêu hao 1 `story_tape` + 2 Điện; engine tự mở chương kế tiếp, không nhận văn bản tùy ý từ UI.
+- **`config/blind_vault_fallback.yaml`** — 6 mẫu Kho Bí Mật dự phòng Tier 1–4, mỗi mẫu có các trang phát hiện và lựa chọn với kết quả có whitelist (vật phẩm, HP, nhiễm xạ, rarity trang bị). Lựa chọn không thể hạ nhân sự dưới 1 HP; khi giải quyết Vault đang chờ lệnh, chuyến đi tiếp tục pha `RETURNING`.
+- **World Signals:** Migration `012_m13_world_rss_lore.sql` thêm cấu hình vị trí/nguồn RSS và bảng `world_news_signals`, đồng thời mở rộng hồ sơ băng giải mã. Weather/RSS/LLM được ingest ngoài giao dịch engine; LLM chỉ tạo narrative được Zod kiểm tra, engine tự quyết định kết quả cơ học. Tắt hoặc lỗi nguồn ngoài sẽ dùng fallback xác định.
+- **Weather gameplay:** modifier thời tiết tác động lượng loot, thời gian hành trình, nhiễm xạ mỗi chuyến, trần thể lực, combat rating/radiation và bias áp lực đe dọa; UI hiển thị lợi/hại trước khi xuất phát.
+- **Blind Vault safety:** Admin stats chỉ trả số lượng theo `kind/status`; payload của Vault `SEALED` không được đưa ra state/public admin response.
