@@ -83,7 +83,8 @@ Game dùng seed xác định cho các kết quả mô phỏng. Với cùng seed,
 ### Tài nguyên và Tê liệt
 
 - **Nước, Lương thực, Điện:** bị tiêu hao theo nhịp ngày; công trình và thời tiết ảnh hưởng sản lượng.
-- **Phòng thủ:** chỉ thay đổi bởi hành động/sự kiện, không tự giảm theo tiêu hao hằng ngày.
+- **Phòng thủ (`defense`):** chỉ thay đổi bởi hành động/sự kiện, không tự giảm theo tiêu hao hằng ngày. Trần `defense_max` tự đồng bộ theo cấp `Lưới Pin & Phòng Thủ` (`solar_grid`: `55 / 70 / 85 / 100` ở cấp `1 → 4`).
+- **Tự hồi phục thụ động tại Trạm (`Passive Base Recovery`, `010_m11_passive_recovery.sql`):** Scavenger còn sống đang ở trạng thái `IDLE` tại Trạm tự hồi chậm theo đồng hồ mô phỏng mà không mất phần lẻ ở tốc độ `1x–100x`: **Thể lực `+6/giờ`** (kẹp trần `60` khi `food_stasis`), **Máu `+2/giờ`** (giảm còn `+1/giờ` khi bật đồng thời `water_stasis` & `food_stasis`), **Tinh thần `+2/giờ`** (tới ngưỡng `80`), và **Nhiễm xạ `-1/2 giờ`** (tạm dừng khi `water_stasis`). Nút `Nghỉ ngơi` / `Dùng vật tư` vẫn dùng để hồi tức thì.
 - **Thời gian thi công & hàng đợi chế tạo:** nâng cấp công trình và chế tạo tại Xưởng chạy theo đồng hồ mô phỏng (`station_jobs`), mỗi loại xử lý tối đa 1 công việc tại một thời điểm. Chi phí/nguyên liệu được trừ ngay khi khởi chạy và kết quả (tăng cấp công trình hoặc cộng thành phẩm vào kho) được hoàn tất khi chạm mốc thời gian.
 - **Sàn sinh tồn & Tiếp tế khẩn (`resupply`):** Heartbeat giữ Nước/Lương thực/Điện không tụt dưới 10 chỉ bởi tiêu hao nền. Khi tài nguyên thiếu/Tê liệt, người chơi có thể nạp trực tiếp từ kho vật tư (`clean_water` +12 Nước, `canned_food` +12 Lương thực, `battery_cell` +15 Điện, `energy_core` +40 Điện) bằng **1 chạm đề xuất nhanh** trên đầu màn hình hoặc nạp lẻ trong Tab Trạm 09 — không bị khóa bởi Tê liệt và tự bật lại công trình ngay khi chạm ngưỡng hồi phục `20`.
 - **Stasis/Tê liệt:** từng tài nguyên có trạng thái khóa riêng. Tài nguyên chạm 10 có thể kích hoạt khóa tương ứng; cần hồi lên ngưỡng 20 để gỡ. Tê liệt Nước khóa hành động hồi phục tiêu thụ nước; Điện ảnh hưởng hoạt động cần điện/nâng cấp; Lương thực giới hạn thể lực và khóa một số chuyến Tier cao.
@@ -103,11 +104,14 @@ Chi phí nâng cấp, thời lượng thi công/chế tạo, hiệu suất, hi�
 
 ## Đội Scavenger và thám hiểm
 
-### Nhân sự
+### Nhân sự (`R / SR / SSR`, Nội tại & Người Thức Tỉnh)
 
-Mỗi người có HP, Thể lực, Nhiễm xạ, Tinh thần, nghề và Trait. Nghề cung cấp lợi thế/trade-off khác nhau; Trait định hướng cách nhân vật tự quyết khi Commander không kịp phản hồi. Chỉ nhân sự còn sống (status khác `DEAD` và `DISCHARGED`, HP lớn hơn 0) được tính vào giới hạn đội hình; cap hiện tại là **6 người còn sống**. Chiêu mộ cần trả đúng tài nguyên/vật tư ghi trên hồ sơ ứng viên. Hồ sơ được tạo thành pool **4–6 ứng viên**, làm mới theo đồng hồ mô phỏng mỗi 12 giờ; thời gian còn lại hiển thị trên giao diện. Người đã hy sinh được lưu ở tab **Di sản · Đã hy sinh**, không còn tính vào cap và không xuất hiện trong đội hình hoạt động. Nhân sự đang rảnh (`IDLE`) tại Trạm có thể được **giải ngũ (cho rời trạm)**: hệ thống bắt buộc giữ lại tối thiểu 1 người sống, tự động tháo toàn bộ trang bị trả về kho trong SQLite transaction, chuyển trạng thái sang `DISCHARGED` (không tính vào cap 6 và không đưa vào mục Đã hy sinh) và ghi Event Ledger với tag `PRAGMATIC`.
+Mỗi Scavenger sở hữu **chỉ số trần & thực chiến riêng** (`max_hp`, `max_stamina`, tốc độ hành quân `speed_pct`, chiến lực nền `base_combat_power`, thưởng loot `loot_bonus_pct`), **Hạng phẩm chất (`R` / `SR` / `SSR`)**, **Nghề nghiệp** (đủ 12+ modifier thực chiến từ `config/backgrounds.yaml`: tốc độ `courier`, leo trèo & né phục kích `night_guard`, hồi máu +30% & tự hồi sau chuyến an toàn `field_medic`, giảm 25% hao mòn + tăng 25% sửa đồ + tốn 3 nước nghỉ `mechanic`, tăng 25% đồ điện & giảm rủi ro Trạm Biến Áp `electrician`), **Trait** (định hướng tự quyết Autonomy) và **Nội tại riêng (`Perks`)** (8 nội tại như *Bản năng săn mồi*, *Khắc tinh bào tử*, *Bóng ma đô thị*, *Bàn tay thợ rèn*, *Sơ cứu chiến trường*, *Chân chạy đường dài*, *Cộng hưởng Tinh thạch*, *Ý chí sắt thép*).
 
-Trang bị gồm các slot vũ khí, giáp và phụ kiện. Độ bền về 0 làm trang bị tạm mất hiệu lực, không xóa vật phẩm; có thể sửa bằng vật tư/công thức phù hợp. Điều trị và nghỉ ngơi tiêu thụ vật tư theo hành động.
+- **Người Thức Tỉnh & Tinh thạch dị biến (`mutant_crystal`):** Scavenger đang `IDLE` tại Trạm có thể tiêu hao **Tinh thạch dị biến** (săn từ Giao tranh/Đối sách trước Thú & Thực vật biến dị) cùng vật tư sinh học/điện để **Đột phá Thức Tỉnh (Bậc I → III)**, tăng vĩnh viễn `max_hp`, `max_stamina`, chiến lực, tốc độ, thưởng loot và mở khóa thêm Nội tại mới (`POST /api/actions/station/awaken`, `011_m12_scavenger_diversity.sql`).
+- **Quân số & Chiêu mộ 12h:** Chỉ nhân sự còn sống (`status` khác `DEAD`/`DISCHARGED`, HP > 0) được tính vào giới hạn **6 người còn sống**. Bể chiêu mộ xoay vòng **4–6 ứng viên** mỗi 12 giờ mô phỏng với tỉ lệ hạng `R / SR / SSR`, chỉ số và nội tại riêng; chi phí tiếp nhận trả từ kho Trạm. Nhân sự đang `IDLE` có thể **giải ngũ** (giữ tối thiểu 1 người sống, tự trả toàn bộ trang bị về kho, ghi Ledger tag `PRAGMATIC`).
+
+Trang bị gồm các slot vũ khí, giáp và phụ kiện. Độ bền về 0 làm trang bị tạm mất hiệu lực, không xóa vật phẩm; sửa bằng `repair_kit` (tăng thêm `+25%` hiệu quả khi có Thợ cơ khí ở Trạm hoặc đang mang). Điều trị và nghỉ ngơi tính đúng theo `max_hp`/`max_stamina` riêng của từng người.
 
 ### Tám khu vực
 
@@ -130,6 +134,12 @@ Nhân sự có thể hy sinh ngoài thực địa khi HP cạn. Trạm, kho, b�
 
 ## Đe dọa, thời tiết và NPC
 
+- **Kỳ ngộ thực địa & Cân bằng 4 phương án (`config/combat_p2.yaml`):**
+  - Mối đe dọa gặp ngoài đường được roll có trọng số theo `threat_exposure` của từng khu vực; thẻ **CHỜ CHỈ THỊ** hiển thị rõ tương quan chiến lực và so sánh **Phần thưởng kỳ vọng vs Chi phí / Cái giá** cho từng lựa chọn:
+  - **Giao tranh (`FIGHT`):** rủi ro HP/hao trang bị cao nhất và `+5` Threat, nhưng mang lại `120%` loot khu vực + **phần thưởng độc quyền** (`rewards_on_victory`): *Thú biến dị* rơi **Mô biến dị + Tinh thạch dị biến** (+15% Trang bị), *Thực vật biến dị* rơi **Thảo dược đột biến + Tinh thạch dị biến** (+8% Trang bị), *Phiến quân* rơi **Cell pin / Linh kiện / Mảnh bản đồ** (+35% Trang bị Random Stat).
+  - **Dùng đối sách (`COUNTERMEASURE`):** tiêu hao vật tư/điện khắc chế, tổn thất HP rất thấp, `0` hao trang bị, nhận mẫu sinh học/pin + cơ hội Tinh thạch/Trang bị và **trừ thật `-10` áp lực Threat**.
+  - **Rút lui (`RETREAT`):** bảo toàn lực lượng và độ bền trang bị, nhưng **không còn rút ngắn thời gian về** — phải trả giá bằng **mất ~75% chiến lợi phẩm khu vực** (giữ 50% với nội tại *Bóng ma đô thị*), `0` Tinh thạch/Đồ hiếm, `-10` Thể lực và `+3` Threat đuổi bám (Thú/Phiến quân).
+  - **Thương lượng (`NEGOTIATE`):** chỉ hiển thị khi gặp *Phiến quân*, tiêu hao thật `Đồ hộp + Nước sạch` (giảm khi Quạ Đỏ thân thiện), `0` HP mất, **tăng thật `+3` tin cậy Quạ Đỏ** và **trừ `-8` áp lực Phiến quân**.
 - **Ba hệ đe dọa:** Thú Biến Dị, Thực Vật Biến Dị và Phiến Quân Lang Thang. Áp lực tích tụ có thể tạo các manh mối báo trước, sau đó mở Crisis; hàng đợi Crisis được giới hạn và có thời gian hồi riêng.
 - **Khủng hoảng:** người chơi lựa chọn phương án xử lý và trả chi phí. Khủng hoảng Phiến Quân có cửa sổ mềm dài hơn; hết hạn có thể chuyển giai đoạn, không đồng nghĩa tự động xử thua.
 - **Thời tiết:** có các mã thời tiết cấu hình sẵn, ảnh hưởng tài nguyên và/hoặc chuyến đi. Tích hợp RSS/LLM mặc định tắt; engine có dữ liệu fallback xác định.
@@ -141,13 +151,14 @@ Nhân sự có thể hy sinh ngoài thực địa khi HP cạn. Trạm, kho, b�
 
 Giao diện chính chia thành:
 
-- **Trạm 09:** tổng quan căn cứ, tài nguyên, cụm **Tiếp tế khẩn cho Trạm 09** (tự đẩy lên đầu khi đang thiếu/Tê liệt kèm nút tiếp tế 1 chạm), cụm điều khiển **Thiết bị Chỉ huy** (cài App PWA, bật/tắt & gửi thử Thông báo đẩy), công trình (khung ảnh vuông `1:1`, kèm tiến độ/đếm ngược nâng cấp), thời tiết và trạng thái vận hành.
-- **Đội ngũ:** ba sub-tab **Đội hình hiện tại** (chỉ số, trang bị, điều trị, nghỉ ngơi và xác nhận giải ngũ), **Chiêu mộ** (pool ứng viên, chi phí và đồng hồ làm mới 12 giờ) và **Di sản · Đã hy sinh**.
-- **Khu vực:** lưới khu vực, loot/rủi ro/điều kiện mở khóa và modal lập lệnh thám hiểm.
-- **Chế tạo:** danh sách công thức kèm biểu tượng thành phẩm `60×60px` (`CraftOutputIcon`, ưu tiên ảnh trong `assets/sketches/items/` và fallback SVG phác thảo nét mực), nguyên liệu, thời gian chế tạo và tiến độ món đang chế tạo tại Xưởng.
-- **Thế giới & Sổ cái:** NPC bên ngoài (khung chân dung vuông `1:1`, căn trên không cắt đầu), kho vật tư, Blind Vault/băng ghi âm và lịch sử lãnh đạo.
-- **Khay Việc Cần Ký:** lệnh sự cố, Crisis, báo cáo và đề nghị cần người chơi phản hồi.
-- **Quản trị & Mô phỏng (`/admin`):** điều khiển tốc độ, tua giờ, chạy Heartbeat, tạo kịch bản thử, xem Ledger/cấu hình và đặt lại thế giới.
+- **Thanh chỉ huy đầu trang:** hiển thị tài nguyên Trạm kèm tooltip `?` giải thích ngưỡng bảo toàn `10/20`, dải bản tin sóng ngắn thời tiết (`web_bulletin`), đề xuất tiếp tế khẩn 1 chạm khi thiếu tài nguyên, nút nhạc nền và ngăn **`⚙ Thiết bị`** gọn (chứa Cài App PWA, bật/tắt & gửi thử Thông báo đẩy).
+- **Trạm 09:** tổng quan căn cứ, dải trạng thái **tự hồi phục tự nhiên tại Trạm**, cụm **Tiếp tế khẩn**, nút **Gia cố phòng thủ** gọn kèm chi phí/trạng thái, và 5 công trình (khung ảnh `.webp` vuông `1:1`, tiến độ/đếm ngược nâng cấp). *(Nút dev `Chạy nhịp sinh tồn` đã được đưa gọn hoàn toàn sang `/admin`.)*
+- **Đội ngũ:** ba sub-tab **Đội hình hiện tại** (badge Hạng `R/SR/SSR`, `Máu/max_hp`, `Thể lực/max_stamina`, dải chiến lực/tốc độ/loot, Nội tại riêng, khối **Đột phá Người Thức Tỉnh**, trang bị, hồi phục & giải ngũ), **Chiêu mộ** (ứng viên `R/SR/SSR` kèm chỉ số/nội tại và đồng hồ làm mới 12 giờ) và **Di sản · Đã hy sinh**.
+- **Khu vực:** lưới khu vực, loot/rủi ro/điều kiện mở khóa (hợp nhất lý do khóa, không lặp) và modal lập lệnh thám hiểm hiển thị thời gian & thể lực thực tế theo nghề/nội tại nhân sự.
+- **Chế tạo:** kho vật tư & trang bị tại Trạm, danh sách công thức kèm biểu tượng thành phẩm `60×60px` (`CraftOutputIcon` SVG phác thảo nét mực, 0 lỗi 404), nguyên liệu, thời gian chế tạo và tiến độ món đang chế tạo tại Xưởng.
+- **Thế giới & Sổ cái:** biểu đồ 6 phong cách lãnh đạo, NPC bên ngoài (khung chân dung `.webp` vuông `1:1`), và hồ sơ Blind Vault / băng ghi âm.
+- **Khay Việc Cần Ký:** điện tín mới nhất, báo cáo chuyến về (gồm cả Trang bị chiến lợi phẩm), Khủng hoảng, lệnh **CHỜ CHỈ THỊ** hiển thị rõ *Thưởng thắng vs Cái giá rút lui*, phiếu tường trình 5 phần đã Việt hóa (không còn raw JSON) và đề nghị từ NPC bên ngoài.
+- **Quản trị & Mô phỏng (`/admin`):** điều khiển tốc độ, tua giờ, chạy Heartbeat, tạo kịch bản thử, xem Ledger/14 cấu hình YAML và đặt lại thế giới.
 
 Giao diện có thanh điều hướng mobile và được kiểm tra responsive. Playlist nền có nút bài trước/kế tiếp, phát lặp theo danh sách và báo lỗi rõ khi không thể tải/phát âm thanh.
 
@@ -169,10 +180,13 @@ Các file âm thanh được đặt tại `web/public/assets/audio/`. Server li�
 
 Trạm 09 hỗ trợ cài đặt dạng **Progressive Web App (PWA)** lên màn hình chính Android/iOS (`web/public/manifest.webmanifest`, `web/public/icons/*.png`, Service Worker `web/public/sw.js`) và đẩy thông báo **Web Push (VAPID)** theo thời gian thực ngay cả khi người chơi không mở tab trình duyệt:
 
-- **Service Worker an toàn cho Dockge:** `sw.js` dùng chiến lược **Network-only** tuyệt đối cho `/api/*`, `/assets/audio/*`, `/health`, `/sw.js` (và header `Cache-Control: no-cache` cho `/sw.js` & `/manifest.webmanifest`), chỉ dùng **Network-first** nhẹ cho app shell để tránh dính state hoặc bản build cũ.
+- **Service Worker & Tối ưu tốc độ tải (`M11`):**
+  - Toàn bộ **28 ảnh minh họa** trong `web/public/assets/sketches/` đã được tối ưu sang **`.webp`** (tổng chỉ **`1.24 MB`**, giảm `92.7%` từ `16.99 MB`, `0` lỗi 404 cascade nhờ danh mục ảnh tĩnh trong `resolver.ts` và `decoding="async"`).
+  - Server bật nén HTTP toàn cục (`@fastify/compress`: `zstd`/`br`/`gzip`) cho JSON/JS/CSS và trả header **`Cache-Control: public, max-age=604800`** (7 ngày) cho `/assets/sketches/*`.
+  - `sw.js` dùng **Network-only** tuyệt đối cho `/api/*`, `/assets/audio/*`, `/health`, `/sw.js` (`Cache-Control: no-cache`), **Cache-first** (`t09-sketches-v1`) cho ảnh `.webp`, và **Network-first** nhẹ cho app shell để tránh dính state cũ khi Update trên Dockge.
 - **Auto-VAPID bền vững:** Server hỗ trợ biến môi trường tùy chọn `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Nếu để trống, server tự sinh cặp khóa VAPID ở lần khởi động đầu tiên và lưu bền vững vào bảng `app_settings` trong SQLite (`009_m10_push.sql`), không bị mất khóa khi restart/update container trên Dockge.
 - **Background Simulation Ticker:** Server chạy vòng lặp nền tuần tự qua cùng mutex `withWriteLock` và `syncTimeline(simNow)` (mỗi ~`20s` ở tốc độ `1x`, hoặc ~`2s` khi `time_scale > 1`). Khi phát sinh kỳ ngộ `CHỜ CHỈ THỊ`, Autonomy nộp báo cáo 5 phần, Scavenger về tới Trạm / hy sinh, Khủng hoảng mới / trượt lên Giai đoạn 2, tài nguyên chạm Tê liệt (`<= 10`), hoặc hoàn tất nâng cấp/chế tạo, server đẩy thông báo tiếng Việt đúng 1 lần/sự kiện (`push_dispatched_keys`) và tự xóa các subscription đã hết hạn (`404`/`410 Gone`).
-- **Điều khiển trên UI:** Trong Tab **Trạm 09**, cụm **Thiết bị Chỉ huy** có nút **Cài App lên máy** (bắt `beforeinstallprompt` của Chrome Android), công tắc **Thông báo đẩy** và nút **Gửi thử** để kiểm tra ngay tín hiệu trên thiết bị.
+- **Điều khiển trên UI:** Bấm nút **`⚙ Thiết bị`** trên thanh chỉ huy đầu trang để mở ngăn cài đặt gồm nút **Cài App lên máy** (bắt `beforeinstallprompt` của Chrome Android), công tắc **Thông báo đẩy** và nút **Gửi thử**.
 
 ## Phát triển và kiểm thử
 
@@ -194,7 +208,7 @@ Các lệnh thường dùng:
 | `npm run simulate:balance` | Chạy mô phỏng audit cân bằng. |
 | `npm start` | Chạy server đã build. |
 
-Trước khi gửi thay đổi, nên chạy lần lượt `validate:config`, `typecheck`, `test`, `build`, và `git diff --check`. Test bao phủ migration, state/engine, timeline, API, xác thực `COMMANDER_PASSWORD`, giải ngũ Scavenger, tiếp tế thoát Tê liệt & sửa độ bền trang bị (`repair_kit`), âm thanh, tuyển dụng, hàng đợi thi công/chế tạo và PWA/Web Push (VAPID, chống gửi trùng, tự xóa `410`); lần chạy gần nhất ghi nhận **63 test trên 19 file**. Migrations hiện tại đi từ `001_init.sql` đến `009_m10_push.sql` (trong đó `007_m7_recruit_pool.sql` thêm bể ứng viên 12 giờ, `008_m8_timers.sql` thêm bảng `station_jobs`, và `009_m10_push.sql` thêm `app_settings`, `push_subscriptions`, `push_dispatched_keys`). Không sửa migration đã chạy trên môi trường production; thay đổi schema cần migration mới, tăng version và kiểm tra nâng cấp dữ liệu cũ.
+Trước khi đẩy thay đổi, quy trình chuẩn chạy lần lượt `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`). Test bao phủ migration, state/engine, timeline, API, xác thực `COMMANDER_PASSWORD`, giải ngũ Scavenger, tiếp tế thoát Tê liệt & sửa độ bền trang bị (`repair_kit`), nén HTTP & cache ảnh `.webp`, tự hồi phục thụ động tại Trạm, đa dạng Scavenger `R/SR/SSR`, modifier 5 nghề, Người Thức Tỉnh (`mutant_crystal`), cân bằng phần thưởng chiến đấu/rút lui, âm thanh, tuyển dụng, hàng đợi thi công/chế tạo và PWA/Web Push; lần chạy gần nhất ghi nhận **73 test trên 21 file**. Migrations hiện tại đi từ `001_init.sql` đến `011_m12_scavenger_diversity.sql` (trong đó `007` thêm bể ứng viên 12h, `008` thêm `station_jobs`, `009` thêm PWA/Web Push, `010` thêm tự hồi phục thụ động & đồng bộ `defense_max`, và `011` thêm `R/SR/SSR`, chỉ số trần riêng, nội tại và Thức Tỉnh). Không sửa migration đã chạy trên môi trường production; mọi thay đổi schema mới bắt buộc đánh số từ `012_` trở đi.
 
 ## Docker, Dockge và GHCR
 
@@ -232,7 +246,7 @@ Các route hiện hành nằm trong `src/api/app.ts` (không nhầm với API ve
 | `POST /api/actions/dispatch` | Cử nhân sự đi thám hiểm. |
 | `POST /api/actions/order` | Trả lời sự kiện hiện trường. |
 | `POST /api/actions/heartbeat` | Chạy nhịp sinh tồn thủ công. |
-| `POST /api/actions/station/*` | Công trình (`building`), tiếp tế khẩn 1 chạm/lẻ (`resupply`), sửa độ bền trang bị (`repair-gear`), chế tạo (`craft`), trang bị (`equip`), hồi phục (`heal`, `rest`), chiêu mộ (`recruit`) và giải ngũ (`discharge`). |
+| `POST /api/actions/station/*` | Công trình (`building`), tiếp tế khẩn 1 chạm/lẻ (`resupply`), sửa độ bền trang bị (`repair-gear`), chế tạo (`craft`), trang bị (`equip`), hồi phục (`heal`, `rest`), đột phá Người Thức Tỉnh (`awaken`), chiêu mộ (`recruit`) và giải ngũ (`discharge`). |
 | `POST /api/actions/crisis/:id/resolve` | Chọn phương án giải quyết Crisis. |
 | `/api/admin/*` | Điều khiển thời gian, tài nguyên thử nghiệm, ledger, cấu hình và reset; cần token nếu cấu hình. |
 
@@ -265,7 +279,7 @@ Schema body/validation là nguồn chính xác cho từng lệnh; xem `src/api/a
 - RSS/LLM không phải dependency bắt buộc của game loop và mặc định tắt; không kỳ vọng nội dung động từ nguồn ngoài nếu chưa cấu hình/tích hợp.
 - `time_scale` và tua giờ là công cụ mô phỏng mạnh. Timeline tuần tự xử lý các mốc nhân quả và đóng băng ETA Expedition trong `WAITING_ORDER`; vẫn nên sao lưu database trước khi thử nghiệm tua thời gian dài trên thế giới đang chơi thật. Báo lỗi kèm seed, phase, thời gian mô phỏng và log liên quan để có thể tái lập.
 - Local development dùng dữ liệu database tách biệt với volume production. Không copy database live vào test hoặc chạy reset trên nhầm instance.
-- **Bộ tranh minh họa (`web/public/assets/sketches/`):** Hiện đã phủ **28/30** UI slots theo chuẩn mực nước Sepia (`ASSET_STYLE_GUIDE.md`), gồm đủ `1/1` Station, `8/8` Khu vực, `4/4` Scavenger cố định, `4/4` External NPCs, `3/3` Hệ đe dọa, `5/5` Công trình và `3/5` nghề tuyển mới (`electrician`, `field_medic`, `courier`); chỉ còn thiếu 2 chân dung nghề fallback (`mechanic`, `night_guard`, hiện rơi về khung hồ sơ chờ minh họa).
+- **Bộ tranh minh họa (`web/public/assets/sketches/`):** Hiện đã phủ **28/30** UI slots dưới dạng **`.webp` tối ưu (`1.24 MB`, 0 lỗi 404)** theo chuẩn mực nước Sepia (`ASSET_STYLE_GUIDE.md`), gồm đủ `1/1` Station, `8/8` Khu vực, `4/4` Scavenger cố định, `4/4` External NPCs, `3/3` Hệ đe dọa, `5/5` Công trình và `3/5` nghề tuyển mới (`electrician`, `field_medic`, `courier`); chỉ còn thiếu 2 chân dung nghề fallback (`mechanic`, `night_guard`, theo dõi tại task `ASSETS-FINAL` trong `TASKS.md`).
 - `GAME_BUILD_SPEC.md` là tài liệu thiết kế/lịch sử rộng hơn; README này mô tả route, lệnh và cách deploy theo repository hiện tại.
 
 ## Giấy phép và nội dung
