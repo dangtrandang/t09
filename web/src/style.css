@@ -3361,3 +3361,237 @@ pre {
   color: var(--ink-muted);
   line-height: 1.45;
 }
+
+/* ===========================
+   M13.10: Weather & Day/Night Atmosphere Layer (Seamless Blur Gradient)
+   =========================== */
+.command-bar.command-bar-atmo {
+  position: relative;
+  z-index: 2;
+}
+
+.command-bar.command-bar-atmo > :not(.weather-atmosphere-layer) {
+  position: relative;
+  z-index: 2;
+}
+
+.weather-atmosphere-layer {
+  position: absolute;
+  left: -10px;
+  right: -10px;
+  top: -18px;
+  bottom: -34px;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.82) 55%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.82) 55%, rgba(0, 0, 0, 0) 100%);
+}
+
+.atmo-wash {
+  position: absolute;
+  inset: -14px;
+  filter: blur(16px);
+  opacity: 0.92;
+  transition: background 0.6s ease;
+}
+
+/* Day / Night cycle — preserves high ink readability (>10:1 contrast on #221A12 text) */
+.weather-atmosphere-layer.period-dawn .atmo-wash {
+  background:
+    radial-gradient(ellipse 75% 70% at 18% 8%, rgba(226, 166, 108, 0.28), transparent 68%),
+    linear-gradient(180deg, rgba(162, 174, 194, 0.22) 0%, rgba(230, 186, 138, 0.14) 55%, transparent 100%);
+}
+
+.weather-atmosphere-layer.period-day .atmo-wash {
+  background:
+    radial-gradient(ellipse 70% 65% at 22% 0%, rgba(244, 218, 152, 0.26), transparent 65%),
+    linear-gradient(180deg, rgba(206, 218, 208, 0.16) 0%, rgba(234, 226, 208, 0.04) 65%, transparent 100%);
+}
+
+.weather-atmosphere-layer.period-dusk .atmo-wash {
+  background:
+    radial-gradient(ellipse 78% 72% at 16% 6%, rgba(204, 118, 72, 0.26), transparent 68%),
+    linear-gradient(180deg, rgba(114, 110, 138, 0.20) 0%, rgba(196, 138, 92, 0.12) 58%, transparent 100%);
+}
+
+.weather-atmosphere-layer.period-night .atmo-wash {
+  background:
+    radial-gradient(ellipse 80% 70% at 85% 0%, rgba(48, 66, 92, 0.24), transparent 72%),
+    linear-gradient(180deg, rgba(46, 58, 78, 0.22) 0%, rgba(82, 74, 66, 0.10) 58%, transparent 100%);
+}
+
+.atmo-desk-lamp {
+  position: absolute;
+  inset: -10px;
+  background: radial-gradient(ellipse 56% 78% at 20% 18%, rgba(236, 178, 86, 0.24) 0%, rgba(214, 148, 64, 0.08) 54%, transparent 78%);
+  filter: blur(14px);
+}
+
+/* Weather-specific tint overlays */
+.weather-atmosphere-layer.fx-rain .atmo-wash,
+.weather-atmosphere-layer.fx-storm .atmo-wash {
+  box-shadow: inset 0 28px 60px rgba(62, 84, 96, 0.16);
+}
+
+.weather-atmosphere-layer.fx-heat .atmo-wash,
+.weather-atmosphere-layer.fx-dust .atmo-wash {
+  box-shadow: inset 0 28px 60px rgba(194, 128, 48, 0.18);
+}
+
+.weather-atmosphere-layer.fx-fog .atmo-wash,
+.weather-atmosphere-layer.fx-anomaly .atmo-wash {
+  box-shadow: inset 0 28px 60px rgba(96, 118, 84, 0.18);
+}
+
+.weather-atmosphere-layer.fx-alert .atmo-wash {
+  box-shadow: inset 0 24px 56px rgba(154, 62, 52, 0.16);
+}
+
+.atmo-mist-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 46% 55% at 25% 32%, rgba(246, 242, 232, 0.42), transparent 72%),
+    radial-gradient(ellipse 52% 60% at 75% 24%, rgba(214, 224, 206, 0.34), transparent 74%);
+  filter: blur(18px);
+  animation: atmoMistDrift 14s ease-in-out infinite alternate;
+}
+
+.atmo-static-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 44px;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(64, 82, 98, 0.09) 0px,
+    rgba(64, 82, 98, 0.09) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  opacity: 0.45;
+  animation: atmoStaticFlicker 4.5s steps(2, end) infinite;
+}
+
+.atmo-rain-field,
+.atmo-mote-field {
+  position: absolute;
+  inset: 0;
+}
+
+.atmo-rain-drop {
+  position: absolute;
+  top: -28px;
+  width: 1.5px;
+  background: linear-gradient(180deg, transparent, rgba(56, 74, 84, 0.46), rgba(56, 74, 84, 0.14));
+  transform: rotate(13deg);
+  animation: atmoRainFall 1.3s linear infinite;
+  will-change: transform, opacity;
+}
+
+.weather-atmosphere-layer.fx-rain .atmo-rain-drop {
+  background: linear-gradient(180deg, transparent, rgba(72, 96, 68, 0.44), rgba(72, 96, 68, 0.12));
+}
+
+.atmo-mote {
+  position: absolute;
+  border-radius: 99px;
+  background: rgba(182, 134, 62, 0.36);
+  animation: atmoMoteFloat 6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.weather-atmosphere-layer.fx-breeze .atmo-mote {
+  background: rgba(248, 245, 236, 0.72);
+  box-shadow: 0 0 3px rgba(84, 102, 114, 0.25);
+  animation-name: atmoSnowDrift;
+}
+
+.weather-atmosphere-layer.fx-dust .atmo-mote,
+.weather-atmosphere-layer.fx-heat .atmo-mote {
+  background: rgba(168, 106, 46, 0.34);
+  animation-name: atmoDustSweep;
+}
+
+.weather-atmosphere-layer.fx-alert .atmo-mote {
+  background: rgba(172, 68, 44, 0.38);
+}
+
+.weather-atmosphere-layer.fx-fog .atmo-mote,
+.weather-atmosphere-layer.fx-anomaly .atmo-mote {
+  background: rgba(94, 122, 74, 0.34);
+}
+
+.day-period-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  border: 1px solid var(--rule-strong);
+  background: rgba(250, 246, 236, 0.72);
+  color: var(--ink-muted);
+}
+
+.day-period-badge.is-dawn { border-color: rgba(196, 124, 62, 0.45); color: #7c4714; }
+.day-period-badge.is-dusk { border-color: rgba(164, 78, 52, 0.45); color: #7a3222; }
+.day-period-badge.is-night { border-color: rgba(54, 74, 96, 0.5); color: #2b4458; }
+
+@keyframes atmoRainFall {
+  0% { transform: translate3d(0, -10px, 0) rotate(13deg); opacity: 0; }
+  15% { opacity: 0.75; }
+  85% { opacity: 0.6; }
+  100% { transform: translate3d(-24px, 175px, 0) rotate(13deg); opacity: 0; }
+}
+
+@keyframes atmoMoteFloat {
+  0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.25; }
+  50% { transform: translate3d(16px, -10px, 0); opacity: 0.72; }
+}
+
+@keyframes atmoSnowDrift {
+  0% { transform: translate3d(-10px, -12px, 0); opacity: 0; }
+  25% { opacity: 0.75; }
+  80% { opacity: 0.55; }
+  100% { transform: translate3d(26px, 85px, 0); opacity: 0; }
+}
+
+@keyframes atmoDustSweep {
+  0% { transform: translate3d(-20px, 4px, 0); opacity: 0; }
+  30% { opacity: 0.65; }
+  80% { opacity: 0.5; }
+  100% { transform: translate3d(68px, -8px, 0); opacity: 0; }
+}
+
+@keyframes atmoMistDrift {
+  0% { transform: translate3d(-12px, 0, 0); opacity: 0.55; }
+  100% { transform: translate3d(14px, 4px, 0); opacity: 0.85; }
+}
+
+@keyframes atmoStaticFlicker {
+  0%, 72%, 100% { opacity: 0.16; }
+  74% { opacity: 0.52; }
+  76% { opacity: 0.22; }
+  88% { opacity: 0.44; }
+}
+
+@media (max-width: 680px) {
+  .weather-atmosphere-layer {
+    left: -6px;
+    right: -6px;
+    top: -12px;
+    bottom: -24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atmo-rain-drop,
+  .atmo-mote,
+  .atmo-mist-veil,
+  .atmo-static-band {
+    animation: none !important;
+  }
+}

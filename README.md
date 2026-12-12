@@ -195,8 +195,9 @@ Các file âm thanh được đặt tại `web/public/assets/audio/`. Server li�
 
 Trạm 09 hỗ trợ cài đặt dạng **Progressive Web App (PWA)** lên màn hình chính Android/iOS (`web/public/manifest.webmanifest`, `web/public/icons/*.png`, Service Worker `web/public/sw.js`) và đẩy thông báo **Web Push (VAPID)** theo thời gian thực ngay cả khi người chơi không mở tab trình duyệt:
 
-- **Service Worker & Tối ưu tốc độ tải (`M11`):**
-  - Toàn bộ **28 ảnh minh họa** trong `web/public/assets/sketches/` đã được tối ưu sang **`.webp`** (tổng chỉ **`1.24 MB`**, giảm `92.7%` từ `16.99 MB`, `0` lỗi 404 cascade nhờ danh mục ảnh tĩnh trong `resolver.ts` và `decoding="async"`).
+- **Service Worker, Tối ưu Ảnh & Khí quyển Thời tiết/Ngày-Đêm (`M11` & `M13.10`):**
+  - Toàn bộ **40 ảnh minh họa** trong `web/public/assets/sketches/` đã được tối ưu sang **`.webp`** (tổng chỉ **`1.82 MB`**, `0` lỗi 404 cascade nhờ danh mục ảnh tĩnh trong `resolver.ts` và `decoding="async"`), gồm đủ `30/30` slot gốc và `10` chân dung Scavenger đa dạng (`diverse_01` → `diverse_10`) ghép `portrait_key` tự động khớp giới tính & tránh trùng mặt trong bể chiêu mộ 12h.
+  - `TopCommandBar` tích hợp lớp `WeatherAtmosphereLayer` theo chu kỳ **Bình minh / Ban ngày / Hoàng hôn / Ban đêm** và 12 mã thời tiết thực tế với `mask-image` blur gradient tan mượt vào nền giấy `#EAE2D0` (giữ độ tương phản chữ cao và tôn trọng `prefers-reduced-motion`).
   - Server bật nén HTTP toàn cục (`@fastify/compress`: `zstd`/`br`/`gzip`) cho JSON/JS/CSS và trả header **`Cache-Control: public, max-age=604800`** (7 ngày) cho `/assets/sketches/*`.
   - `sw.js` dùng **Network-only** tuyệt đối cho `/api/*`, `/assets/audio/*`, `/health`, `/sw.js` (`Cache-Control: no-cache`), **Cache-first** (`t09-sketches-v1`) cho ảnh `.webp`, và **Network-first** nhẹ cho app shell để tránh dính state cũ khi Update trên Dockge.
 - **Auto-VAPID bền vững:** Server hỗ trợ biến môi trường tùy chọn `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Nếu để trống, server tự sinh cặp khóa VAPID ở lần khởi động đầu tiên và lưu bền vững vào bảng `app_settings` trong SQLite (`009_m10_push.sql`), không bị mất khóa khi restart/update container trên Dockge.
@@ -223,7 +224,7 @@ Các lệnh thường dùng:
 | `npm run simulate:balance` | Chạy mô phỏng audit cân bằng. |
 | `npm start` | Chạy server đã build. |
 
-Trước khi đẩy thay đổi, quy trình chuẩn chạy `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`). Test bao phủ migration, state/engine, timeline, API, xác thực, M11/M12 và M13–M13.9 (weather modifiers, ingest mock RSS/Atom/Open-Meteo/LLM + fallback, cấu hình ingest SQLite/API key, System Prompt văn phong, chuẩn Google Gemini / OpenAI / OpenAI-Compatible + SSE/NDJSON proxy & fetch `/models`, News Signals Facts-first + Phiếu kết quả `+/-` & ack, 8 Story Tapes, Blind Vault an toàn), cùng PWA/Web Push; hiện có **82 tests trên 22 file**. Migrations hiện tại từ `001_init.sql` đến `013_m13_9_world_encounter_reports.sql`; migration tiếp theo bắt đầu `014_`. Không sửa migration đã chạy trên production.
+Trước khi đẩy thay đổi, quy trình chuẩn chạy `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`). Test bao phủ migration, state/engine, timeline, API, xác thực, M11/M12 và M13–M13.10 (weather modifiers, ingest mock RSS/Atom/Open-Meteo/LLM + fallback, cấu hình ingest SQLite/API key, System Prompt văn phong, chuẩn Google Gemini / OpenAI / OpenAI-Compatible + SSE/NDJSON proxy & fetch `/models`, News Signals Facts-first + Phiếu kết quả `+/-` & ack, 8 Story Tapes, Blind Vault an toàn, ghép `portrait_key` đa dạng & metadata ngày/đêm), cùng PWA/Web Push; hiện có **83 tests trên 22 file**. Migrations hiện tại từ `001_init.sql` đến `014_m13_10_portraits.sql`; migration tiếp theo bắt đầu `015_`. Không sửa migration đã chạy trên production.
 
 ## Docker, Dockge và GHCR
 
@@ -242,7 +243,7 @@ Trong UI Dockge, thao tác Update cần kéo image mới; nếu workflow chưa t
 
 - **Gameplay/config:** `config/*.yaml`, được load/validate lúc server khởi động. Thay đổi config phải qua `npm run validate:config`.
 - **Database:** SQLite; mặc định local là `data/t09.sqlite`, container dùng `/app/data/realchill.db`.
-- **Migrations:** hiện tới `013_m13_9_world_encounter_reports.sql` (M13.9 bổ sung `acknowledged_at_utc_ms` cho Phiếu kết quả Sóng ngắn); migration tiếp theo bắt đầu `014_`. Các migration cũ là lịch sử schema; không sửa ngược migration đã triển khai.
+- **Migrations:** hiện tới `014_m13_10_portraits.sql` (M13.10 bổ sung `portrait_key` cho Scavenger & ứng viên chiêu mộ 12h); migration tiếp theo bắt đầu `015_`. Các migration cũ là lịch sử schema; không sửa ngược migration đã triển khai.
 - **Logs:** `docker compose logs`; Event Ledger là lịch sử sự kiện trong DB, không thay thế backup.
 - **Backup:** dừng/đóng băng ghi nếu có thể rồi sao lưu file SQLite cùng các file `-wal`/`-shm` khi tồn tại, hoặc dùng SQLite backup API thích hợp. Không đặt database production trong container filesystem không có volume.
 
@@ -295,7 +296,7 @@ Schema body/validation là nguồn chính xác cho từng lệnh; xem `src/api/a
 - RSS/LLM không phải dependency bắt buộc của game loop và mặc định tắt; không kỳ vọng nội dung động từ nguồn ngoài nếu chưa cấu hình/tích hợp.
 - `time_scale` và tua giờ là công cụ mô phỏng mạnh. Timeline tuần tự xử lý các mốc nhân quả và đóng băng ETA Expedition trong `WAITING_ORDER`; vẫn nên sao lưu database trước khi thử nghiệm tua thời gian dài trên thế giới đang chơi thật. Báo lỗi kèm seed, phase, thời gian mô phỏng và log liên quan để có thể tái lập.
 - Local development dùng dữ liệu database tách biệt với volume production. Không copy database live vào test hoặc chạy reset trên nhầm instance.
-- **Bộ tranh minh họa (`web/public/assets/sketches/`):** Hiện đã phủ **28/30** UI slots dưới dạng **`.webp` tối ưu (`1.24 MB`, 0 lỗi 404)** theo chuẩn mực nước Sepia (`ASSET_STYLE_GUIDE.md`), gồm đủ `1/1` Station, `8/8` Khu vực, `4/4` Scavenger cố định, `4/4` External NPCs, `3/3` Hệ đe dọa, `5/5` Công trình và `3/5` nghề tuyển mới (`electrician`, `field_medic`, `courier`); chỉ còn thiếu 2 chân dung nghề fallback (`mechanic`, `night_guard`, theo dõi tại task `ASSETS-FINAL` trong `TASKS.md`).
+- **Bộ tranh minh họa (`web/public/assets/sketches/`):** Đã hoàn tất **40 ảnh `.webp` tối ưu (`1.82 MB`, 0 lỗi 404)** theo chuẩn mực nước Sepia (`ASSET_STYLE_GUIDE.md`), gồm đủ `1/1` Station, `8/8` Khu vực, `4/4` Scavenger khởi đầu, `5/5` nghề tuyển mới (`electrician`, `field_medic`, `courier`, `mechanic`, `night_guard`), `10/10` chân dung Scavenger đa dạng (`diverse_01`–`diverse_10`), `4/4` External NPCs, `3/3` Hệ đe dọa và `5/5` Công trình. Các vật phẩm chế tạo dùng bộ icon SVG nét mực đồng bộ (`CraftOutputIcon.tsx`).
 - `GAME_BUILD_SPEC.md` là tài liệu thiết kế/lịch sử rộng hơn; README này mô tả route, lệnh và cách deploy theo repository hiện tại.
 
 ## Giấy phép và nội dung

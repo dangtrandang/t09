@@ -662,6 +662,61 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
     expect(stateAfterAck.priority_queue.world_news_reports).toHaveLength(0);
   });
 
+  it('M13.10: assigns unique diverse portrait_key to 12h recruit pool, preserves it on recruit, and exposes day/night & weather metadata', async () => {
+    const db = new GameDatabase(':memory:');
+    // Set clock to 21:30 local time (NIGHT)
+    const nightDate = new Date(2026, 11, 12, 21, 30, 0).getTime();
+    let now = nightDate;
+    const app = buildServer({ db, clock: () => now, logger: false });
+    apps.push(app);
+    const worldId = 'station-09';
+
+    // Top up resources & items so recruiting any candidate succeeds
+    db.db.prepare('UPDATE base_resources SET water=90, food=90, power=90 WHERE world_id=?').run(worldId);
+    for (const itemId of ['battery_cell', 'herbal_medkit', 'canned_food', 'scrap_metal', 'cloth', 'mutant_crystal']) {
+      db.db
+        .prepare('INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,?,10) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=10')
+        .run(worldId, itemId);
+    }
+
+    const s1 = (await app.inject({ method: 'GET', url: '/api/state' })).json();
+    expect(s1.world.day_period).toBe('NIGHT');
+    expect(typeof s1.world.sim_hour).toBe('number');
+    expect(s1.station.weather.weather_code).toBeTruthy();
+
+    const candidates = s1.recruit_pool.candidates as any[];
+    expect(candidates.length).toBeGreaterThanOrEqual(4);
+    const keys = candidates.map(c => c.portrait_key);
+    expect(keys.every(k => typeof k === 'string' && k.length > 0)).toBe(true);
+    // Zero duplicate faces in the same 12h recruit batch
+    expect(new Set(keys).size).toBe(keys.length);
+    // Avoids duplicating starter living Scavengers' portraits
+    const starterKeys = new Set((s1.roster.scavengers as any[]).map(s => s.portrait_key || s.id));
+    for (const k of keys) expect(starterKeys.has(k)).toBe(false);
+
+    // Recruit first candidate and verify permanent portrait_key persistence
+    const picked = candidates[0];
+    const recruitRes = await app.inject({
+      method: 'POST',
+      url: '/api/actions/station/recruit',
+      payload: { candidateId: picked.id },
+    });
+    expect(recruitRes.statusCode).toBe(200);
+    expect(recruitRes.json().portrait_key).toBe(picked.portrait_key);
+
+    const s2 = (await app.inject({ method: 'GET', url: '/api/state' })).json();
+    const recruited = (s2.roster.scavengers as any[]).find(s => s.id === recruitRes.json().id);
+    expect(recruited).toBeTruthy();
+    expect(recruited.portrait_key).toBe(picked.portrait_key);
+
+    // Advance simulated clock to 06:15 local time (DAWN) and 13:00 (DAY)
+    const dawnTime = new Date(2026, 11, 13, 6, 15, 0).getTime();
+    db.db.prepare('UPDATE worlds SET clock_anchor_real_utc_ms=?,clock_anchor_sim_utc_ms=?,last_advanced_at_utc_ms=? WHERE id=?').run(dawnTime, dawnTime, dawnTime, worldId);
+    now = dawnTime;
+    const sDawn = (await app.inject({ method: 'GET', url: '/api/state' })).json();
+    expect(sDawn.world.day_period).toBe('DAWN');
+  });
+
   it('M13.5: applies Blind Vault hp_delta, radiation_delta, gear_bonus_rarity, resumes WAITING_ORDER & keeps SEALED private', async () => {
     const db = new GameDatabase(':memory:');
     const app = buildServer({ db, clock: () => START, logger: false });

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AmbientMusicToggle } from './AmbientMusicToggle';
 import { PwaPushPanel } from './PwaPushPanel';
+import { DAY_PERIOD_LABELS, WeatherAtmosphereLayer, resolveDayPeriod } from './WeatherAtmosphereLayer';
 import { WEATHER_SOURCE_LABELS, formatDayClock, formatWeatherEffects } from '../lib/i18n';
 import { computeSuggestedResupply } from '../lib/resupply';
 
@@ -45,6 +46,8 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
   const weatherEffects = formatWeatherEffects(weatherModifiers);
   const weatherSourceLabel = WEATHER_SOURCE_LABELS[weather?.source || 'DETERMINISTIC_FALLBACK'] || 'Cảm biến nội bộ';
   const anyStasis = Boolean(res.water_stasis || res.power_stasis || res.food_stasis);
+  const dayPeriod = resolveDayPeriod(data.world?.simulatedClockUtcMs, data.world?.day_period);
+  const dayPeriodLabel = DAY_PERIOD_LABELS[dayPeriod];
   const suggested = computeSuggestedResupply(data, true);
   const [deviceOpen, setDeviceOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
@@ -82,7 +85,12 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
   }, [deviceOpen, legendOpen, weatherOpen]);
 
   return (
-    <header className="command-bar">
+    <header className={`command-bar command-bar-atmo is-${dayPeriod.toLowerCase()}`}>
+      <WeatherAtmosphereLayer
+        weatherCode={weather?.weather_code}
+        simNowMs={data.world?.simulatedClockUtcMs}
+        dayPeriod={data.world?.day_period}
+      />
       <div className="command-bar-top">
         <div className="brand-block">
           <div className="brand-row">
@@ -94,6 +102,7 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
           <h1>TRẠM 09 — BÀN CHỈ HUY</h1>
           <div className="meta-row">
             <span>{formatDayClock(data.world.simulatedClockUtcMs)}</span>
+            <span className={`day-period-badge is-${dayPeriod.toLowerCase()}`}>{dayPeriodLabel}</span>
             {Number(data.world.time_scale || 1) > 1 && <span className="stamp stamp-danger">TỐC ĐỘ MÔ PHỎNG: {data.world.time_scale}x</span>}
             <span className="meta-sep" aria-hidden="true">·</span>
             <div className="weather-trigger-wrap" ref={weatherRef}>

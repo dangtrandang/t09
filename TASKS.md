@@ -13,11 +13,10 @@
   - `M7–M8`: Hiển thị chi phí nâng cấp & điều kiện mở khu vực, bể ứng viên tuyển mộ xoay vòng 12h (`recruit_pool_candidates`), hàng đợi thi công nâng cấp & chế tạo theo thời gian thực (`station_jobs`).
   - `M9`: Xác thực Chỉ huy (HttpOnly cookie), giải ngũ Scavenger, chân dung 1:1, icon chế tạo, unlock audio trên mobile.
   - `M10–M10.1`: Android installable PWA, VAPID Web Push + Background timeline ticker, Tiếp tế Trạm 09 từ kho (kèm thanh gợi ý 1-click) & sửa độ bền trang bị bằng `repair_kit`.
-- **Database Migration cuối cùng hiện có:** `src/db/migrations/013_m13_9_world_encounter_reports.sql`
-  - **Bắt buộc:** Mọi migration mới từ `M14` trở đi bắt đầu `014_` trở đi. Không sửa các migration `001_`–`013_` đã áp dụng.
+- **Database Migration cuối cùng hiện có:** `src/db/migrations/014_m13_10_portraits.sql`
+  - **Bắt buộc:** Mọi migration mới từ `M14` trở đi bắt đầu `015_` trở đi. Không sửa các migration `001_`–`014_` đã áp dụng.
 - **Trạng thái Ảnh minh họa (`web/public/assets/sketches/`):**
-  - Hiện có **`28/30` slot ảnh `.webp`** (tổng **`1.24 MB`**, giảm `92.7%` từ `16.99 MB`, `0` lỗi 404 cascade).
-  - Còn thiếu **`2` ảnh chân dung nghề tuyển mới**: `scavengers/mechanic.webp` và `scavengers/night_guard.webp` (thuộc `ASSETS-FINAL`).
+  - Đã hoàn tất **`40` ảnh `.webp`** (đủ **`30/30` slot gốc** gồm cả `mechanic.webp` & `night_guard.webp`, cộng thêm **`10` chân dung Scavenger đa dạng** `diverse_01.webp` → `diverse_10.webp`; tổng dung lượng **`1.82 MB`**, `0` lỗi 404).
 
 ---
 
@@ -26,12 +25,12 @@
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
 - **Ngày cập nhật:** 2026-12-12
-- **Trạng thái hiện tại:** **M13 + M13.9 đã hoàn tất** — gồm RSS/Atom + Open-Meteo + 3 chuẩn LLM (Google Gemini / OpenAI / OpenAI-Compatible + Fetch Models + System Prompt văn phong lưu SQLite), Phiếu kết quả Sóng ngắn `+/-` kèm trúng/trượt xác suất & nút `Đã xem · Lưu sổ` (migration `013`), bố cục Đội ngũ 2 tầng thoáng rộng, Story Tapes & Blind Vault.
-- **Trạng thái `ASSETS-FINAL`:** Đã thử gọi `image-generator` cho 2 chân dung `mechanic` và `night_guard` nhưng gặp lỗi quota **`429 RESOURCE_EXHAUSTED`** (reset sau ~2h24m). Đã dừng ngay không retry; giữ nguyên `[ ] ASSETS-FINAL` để chạy lại khi quota hồi.
-- **Mốc / Task ID đang mở:** Không còn task M13. Mốc tiếp theo là `M14.1`; giữ `ASSETS-FINAL` pending do quota.
-- **Files vừa hoàn tất ở M13.9:** `src/db/migrations/013_m13_9_world_encounter_reports.sql`, `src/services/newsRssIngest.ts`, `src/api/app.ts`, `web/src/main.tsx`, `web/src/lib/i18n.ts`, `web/src/components/PriorityDesk.tsx`, `web/src/components/AdminConsole.tsx`, `web/src/style.css`, `tests/m13_world_rss_llm_lore.test.ts`, `tests/migration.test.ts`.
-- **Test / Build gần nhất:** `validate:config` PASS (15 YAML) · `typecheck` PASS · `npm test` PASS (22/22 files, **82/82 tests**) · `npm run build` PASS · Headless Chrome CDP PASS ở `1440px` và `375px` (xác nhận banner `+/-`, Phiếu kết quả Sóng ngắn với cả trúng/trượt 35% Tinh thạch, nút `Đã xem · Lưu sổ`, không còn chữ kỹ thuật `SÓNG RSS · MẪU`, không lặp tiêu đề, 0 lỗi 404/runtime, `overflowX: false`).
-- **Ghi chú bàn giao cho phiên kế tiếp:** Mọi migration mới từ `M14` bắt đầu `014_` trở đi. Trước M14 nên chốt 3 quyết định Nhóm B trong `01-world-design.md`: định mức tiêu hao tài nguyên cư dân, khung 3–4 dân khởi đầu, ngưỡng đình công/lật đổ.
+- **Trạng thái hiện tại:** **M13 + M13.9 + M13.10 & `ASSETS-FINAL` đã hoàn tất 100%** — đủ `40` ảnh `.webp` (`1.82 MB`, gồm `30/30` slot gốc + `10` chân dung Scavenger đa dạng giới tính/tuổi/màu da), ghép `portrait_key` thông minh không trùng lặp trong bể chiêu mộ 12h và giữ vĩnh viễn khi tuyển (migration `014`), cùng lớp hiệu ứng Thời tiết (12 mã) & Ngày/Đêm (`DAWN`/`DAY`/`DUSK`/`NIGHT`) với `mask-image` blur gradient tan mượt vào nền giấy trên `TopCommandBar`.
+- **Trạng thái `ASSETS-FINAL`:** **HOÀN TẤT (`1/1`)** — Đã sinh và nén `.webp` (540×720) thành công cả `mechanic.webp` (52.6 KB), `night_guard.webp` (58.2 KB) và bộ 10 chân dung đa dạng `diverse_01.webp` → `diverse_10.webp` (40–52 KB/ảnh).
+- **Mốc / Task ID đang mở:** Sẵn sàng chuyển sang **`M14.1`** (Giai đoạn D — Dân cư & Xung đột).
+- **Files vừa hoàn tất ở M13.10:** `src/db/migrations/014_m13_10_portraits.sql`, `web/public/assets/sketches/scavengers/{mechanic,night_guard,diverse_01..10}.webp`, `web/src/assets/resolver.ts`, `src/engine/station.ts`, `src/api/app.ts`, `web/src/components/ActivityDossier.tsx`, `web/src/components/WeatherAtmosphereLayer.tsx`, `web/src/components/TopCommandBar.tsx`, `web/src/style.css`, `tests/m13_world_rss_llm_lore.test.ts`, `tests/m11_ux_recovery.test.ts`, `tests/migration.test.ts`.
+- **Test / Build gần nhất:** `validate:config` PASS (15 YAML) · `typecheck` PASS · `npm test` PASS (22/22 files, **83/83 tests**) · `npm run build` PASS · Headless Chrome CDP PASS ở `1440px` và `375px` (`40` `.webp` = `1.82 MB`, 12/12 ảnh mới HTTP 200, ứng viên chiêu mộ 100% ảnh đa dạng không trùng, `WeatherAtmosphereLayer` có `mask-image: linear-gradient(...)` + `blur(16px)` + `pointer-events: none`, 0 lỗi 404/runtime, `overflowX: false`).
+- **Ghi chú bàn giao cho phiên kế tiếp:** Mọi migration mới từ `M14` bắt đầu `015_` trở đi. Trước M14 nên chốt 3 quyết định Nhóm B trong `01-world-design.md`: định mức tiêu hao tài nguyên cư dân, khung 3–4 dân khởi đầu, ngưỡng đình công/lật đổ.
 
 ---
 
@@ -287,14 +286,10 @@
 
 ### Task Bổ sung Assets (`ASSETS-FINAL`)
 
-- [ ] **`ASSETS-FINAL` — Hoàn thiện nốt 2 ảnh nghề còn thiếu (`30/30` slot ảnh `.webp`)**
+- [x] **`ASSETS-FINAL` — Hoàn thiện nốt 2 ảnh nghề còn thiếu (`30/30` slot ảnh `.webp`) + 10 chân dung Scavenger đa dạng (`M13.10`)**
   - **Nội dung:**
-    - Sinh 2 ảnh chân dung còn thiếu cho ứng viên tuyển mới theo đúng phong cách **Sepia Ink & Watercolor** ([ASSET_STYLE_GUIDE.md](ASSET_STYLE_GUIDE.md), [ASSET_MANIFEST.md](ASSET_MANIFEST.md)):
-      1. `web/public/assets/sketches/scavengers/mechanic.webp` (*Thợ cơ khí*)
-      2. `web/public/assets/sketches/scavengers/night_guard.webp` (*Cựu bảo vệ đêm*)
-    - Chuyển đổi và kiểm tra tối ưu dung lượng `.webp` khớp chuẩn `M11.1`, kiểm tra `resolver.ts` nhận diện đủ **`30/30`** slot ảnh không còn fallback placeholder hay 404.
-  - **File dự kiến:** `web/public/assets/sketches/scavengers/mechanic.webp`, `web/public/assets/sketches/scavengers/night_guard.webp`, `ASSET_MANIFEST.md`.
-  - **Tiêu chí hoàn thành (DoD):** Đủ `30/30` ảnh `.webp`, hiển thị đồng nhất phong cách Sepia trên toàn bộ ứng viên chiêu mộ và đội hình.
+    - Đã sinh và nén `.webp` (540×720) cả `mechanic.webp`, `night_guard.webp` và bộ 10 chân dung đa dạng (`diverse_01.webp` → `diverse_10.webp`); cập nhật `resolver.ts` cho đủ **40 ảnh `.webp` (`1.82 MB`)**, `0` lỗi 404.
+  - **Tiêu chí hoàn thành (DoD):** Đủ `30/30` slot gốc + `10` chân dung đa dạng, hiển thị đồng nhất phong cách Ink & Sepia Watercolor.
 
 ---
 
@@ -305,6 +300,6 @@
 | **`M1` → `M10.1`** | Core + P2 nền + PWA | Engine nền, Web Companion, Push, Resupply | Hoàn tất | `100%` |
 | **`M11`** | **Giai đoạn A** | UX Boong-ke, Dọn Wall-of-text, Tối ưu Ảnh & Tự hồi phục | Hoàn tất | `6 / 6` |
 | **`M12`** | **Giai đoạn B** | Scavenger `R/SR/SSR`, Thức Tỉnh & Cân bằng Chiến đấu | Hoàn tất | `6 / 6` |
-| **`M13`** | **Giai đoạn C** | RSS Thời tiết/Tin tức + LLM, Story Tapes & Blind Vault | Hoàn tất | `6 / 6` |
+| **`M13` + `M13.9–10`** | **Giai đoạn C** | RSS/LLM Web Config, Phiếu KQ Sóng ngắn, Story Tapes, Blind Vault, 10 Chân dung đa dạng & Hiệu ứng Thời tiết/Ngày-Đêm | Hoàn tất | `100%` |
 | **`M14`** | **Giai đoạn D** | Dân cư, Thủ Trạm 2 lớp, Xung đột & Station Identity | Chưa bắt đầu | `0 / 6` |
-| **`ASSETS-FINAL`** | Bổ sung | 2 ảnh nghề (`mechanic`, `night_guard`) → `30/30` `.webp` | Chưa bắt đầu | `0 / 1` |
+| **`ASSETS-FINAL`** | Bổ sung | `mechanic` & `night_guard` (`30/30` gốc) + 10 ảnh đa dạng (`40` `.webp`) | Hoàn tất | `1 / 1` |
