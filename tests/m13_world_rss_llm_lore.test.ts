@@ -512,6 +512,101 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
     }
   });
 
+  it('M13.8: parses SSE/concatenated 9Router responses, applies custom llm_system_prompt, and updates telegraph on resolve', async () => {
+    const db = new GameDatabase(':memory:');
+    const app = buildServer({ db, clock: () => START, logger: false });
+    apps.push(app);
+    const worldId = 'station-09';
+
+    // Save custom system prompt
+    const customPrompt = 'Văn phong điện tín quân sự Trạm 09 cực ngắn gọn, không nhắc thế giới cũ.';
+    const saved = await app.inject({
+      method: 'POST',
+      url: '/api/admin/ingest-settings',
+      payload: {
+        rss_enabled: true,
+        llm_enabled: true,
+        llm_provider: 'openai_compatible',
+        llm_base_url: 'http://100.93.36.132:20128/v1',
+        llm_api_key: 'sk-9router-test',
+        llm_model: 'cc-provider/gpt-4-luna',
+        llm_system_prompt: customPrompt,
+      },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json().llm_system_prompt).toBe(customPrompt);
+    expect(saved.json().default_system_prompt).toContain('Trạm 09');
+
+    // Mock 9Router returning concatenated JSON chunks / SSE stream
+    const originalFetch = globalThis.fetch;
+    let capturedSystemPrompt = '';
+    globalThis.fetch = (async (input: any, init?: any) => {
+      const url = String(input);
+      if (url === 'http://100.93.36.132:20128/v1/chat/completions') {
+        const body = JSON.parse(String(init?.body ?? '{}'));
+        expect(body.stream).toBe(false);
+        const sysMsg = body.messages?.find((m: any) => m.role === 'system');
+        if (sysMsg) capturedSystemPrompt = String(sysMsg.content);
+        // Simulate 9Router concatenated JSON response that previously threw "position 592"
+        const chunk1 = JSON.stringify({ choices: [{ delta: { content: 'OK ' } }] });
+        const chunk2 = JSON.stringify({ choices: [{ delta: { content: '9Router' } }] });
+        return new Response(`${chunk1}\n${chunk2}`, { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response('not found', { status: 404 });
+    }) as typeof fetch;
+
+    try {
+      const testRes = await app.inject({ method: 'POST', url: '/api/admin/llm/test', payload: {} });
+      expect(testRes.statusCode).toBe(200);
+      expect(testRes.json()).toMatchObject({ ok: true, reply_preview: 'OK 9Router', error: null });
+
+      // Verify custom system prompt is prepended into ingestNewsRssSignal
+      const sig = await ingestNewsRssSignal(db, worldId, START + 5000, {
+        force: true,
+        fetchFn: async (url, init) => {
+          if (String(url).includes('vnexpress')) {
+            return makeMockResponse('<rss><channel><item><title>Mất điện khu cảng</title><description>Kiểm tra lưới điện.</description></item></channel></rss>') as any;
+          }
+          const payload = JSON.parse(String(init?.body ?? '{}'));
+          capturedSystemPrompt = String(payload.messages?.[0]?.content ?? '');
+          return new Response(
+            `data: ${JSON.stringify({
+              choices: [
+                {
+                  delta: {
+                    content: JSON.stringify({
+                      radio_headline: 'Sóng ngắn · Trạm biến áp ngừng phát',
+                      radio_body: 'Nguồn điện cảng chập chờn trong đêm.',
+                      encounter_title: 'Lưới điện cũ phát xung lạ',
+                      encounter_body: 'Có thể dò linh kiện hoặc gia cố cửa hầm.',
+                      choices: [
+                        { id: 'salvage_grid', label: 'Dò linh kiện', flavor: 'Thu gom mạch cũ.', archetype: 'SALVAGE' },
+                        { id: 'brace_gate', label: 'Gia cố hầm', flavor: 'Đóng van chắn.', archetype: 'FORTIFY' },
+                      ],
+                    }),
+                  },
+                },
+              ],
+            })}\n\ndata: [DONE]\n`,
+            { status: 200, headers: { 'content-type': 'text/event-stream' } }
+          );
+        },
+      });
+      expect(sig.source).toBe('RSS_LLM');
+      expect(capturedSystemPrompt).toContain(customPrompt);
+      expect(capturedSystemPrompt).toContain('KHÓA SCHEMA BẮT BUỘC');
+
+      // Resolving the news signal updates telegraph_esp32 so it no longer says "chờ chỉ thị"
+      resolveWorldNewsSignal(db, worldId, sig.id, 'salvage_grid', START + 10_000);
+      const stateAfter = (await app.inject({ method: 'GET', url: '/api/state' })).json();
+      expect(stateAfter.priority_queue.world_news_signals).toHaveLength(0);
+      expect(stateAfter.station.telegraph_esp32).toContain('ĐÃ XỬ LÝ');
+      expect(stateAfter.station.telegraph_esp32).not.toContain('chờ chỉ thị');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('M13.5: applies Blind Vault hp_delta, radiation_delta, gear_bonus_rarity, resumes WAITING_ORDER & keeps SEALED private', async () => {
     const db = new GameDatabase(':memory:');
     const app = buildServer({ db, clock: () => START, logger: false });

@@ -1,6 +1,7 @@
 import {
   DEFAULT_LLM_MODELS,
   normalizeGeminiModelId,
+  parseOpenAiLikeResponse,
   readLlmConfigFromEnv,
   redactSecret,
   resolveLlmBaseUrl,
@@ -215,6 +216,7 @@ export async function testLlmConnection(
         headers,
         body: JSON.stringify({
           model: modelUsed,
+          stream: false,
           max_tokens: 32,
           messages: [{ role: 'user', content: 'Reply with a short connection test acknowledgment: OK.' }],
         }),
@@ -235,15 +237,13 @@ export async function testLlmConnection(
       };
     }
 
-    const body: any = await response.json();
     let reply = '';
     if (cfg.provider === 'gemini') {
+      const body: any = await response.json();
       reply = String(body?.candidates?.[0]?.content?.parts?.[0]?.text ?? '');
     } else {
-      const rawContent = body?.choices?.[0]?.message?.content;
-      reply = Array.isArray(rawContent)
-        ? rawContent.map((part: any) => String(part?.text ?? '')).join(' ')
-        : String(rawContent ?? '');
+      const rawText = await response.text();
+      reply = parseOpenAiLikeResponse(rawText).content;
     }
     const reply_preview = reply.trim().slice(0, 160);
     if (!reply_preview) {

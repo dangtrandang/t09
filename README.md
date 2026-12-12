@@ -223,7 +223,7 @@ Các lệnh thường dùng:
 | `npm run simulate:balance` | Chạy mô phỏng audit cân bằng. |
 | `npm start` | Chạy server đã build. |
 
-Trước khi đẩy thay đổi, quy trình chuẩn chạy `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`). Test bao phủ migration, state/engine, timeline, API, xác thực, M11/M12 và M13 (weather modifiers, ingest mock RSS/Atom/Open-Meteo/LLM + fallback, cấu hình ingest SQLite/API key, chuẩn Google Gemini / OpenAI / OpenAI-Compatible & fetch `/models`, News Signals Facts-first, 8 Story Tapes, Blind Vault an toàn), cùng PWA/Web Push; hiện có **80 tests trên 22 file**. Migrations hiện tại từ `001_init.sql` đến `012_m13_world_rss_lore.sql`; migration tiếp theo bắt đầu `013_`. Không sửa migration đã chạy trên production.
+Trước khi đẩy thay đổi, quy trình chuẩn chạy `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`). Test bao phủ migration, state/engine, timeline, API, xác thực, M11/M12 và M13 (weather modifiers, ingest mock RSS/Atom/Open-Meteo/LLM + fallback, cấu hình ingest SQLite/API key, System Prompt văn phong, chuẩn Google Gemini / OpenAI / OpenAI-Compatible + SSE/NDJSON proxy & fetch `/models`, News Signals Facts-first, 8 Story Tapes, Blind Vault an toàn), cùng PWA/Web Push; hiện có **81 tests trên 22 file**. Migrations hiện tại từ `001_init.sql` đến `012_m13_world_rss_lore.sql`; migration tiếp theo bắt đầu `013_`. Không sửa migration đã chạy trên production.
 
 ## Docker, Dockge và GHCR
 

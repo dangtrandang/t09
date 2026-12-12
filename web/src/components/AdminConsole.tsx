@@ -50,6 +50,9 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
   const [llmApiKey, setLlmApiKey] = useState('');
   const [llmBaseUrl, setLlmBaseUrl] = useState(DEFAULT_BASE_URLS.gemini);
   const [llmModel, setLlmModel] = useState(DEFAULT_MODELS.gemini);
+  const [llmSystemPrompt, setLlmSystemPrompt] = useState('');
+  const [defaultSystemPrompt, setDefaultSystemPrompt] = useState('');
+  const [manualModelMode, setManualModelMode] = useState(false);
   const [fetchedModels, setFetchedModels] = useState<Array<{ id: string; label: string; owned_by?: string }>>([]);
   const [modelsStatus, setModelsStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [hasSavedLlmKey, setHasSavedLlmKey] = useState(false);
@@ -62,7 +65,8 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
   const [confirmReset, setConfirmReset] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [tagFilter, setTagFilter] = useState('');
-  const [authStatus, setAuthStatus] = useState<'unknown'|'valid'|'invalid'>('unknown');
+  const [authStatus, setAuthStatus] = useState<'checking'|'unknown'|'valid'|'invalid'>('checking');
+  const [showTokenEditor, setShowTokenEditor] = useState(false);
   const [simNow, setSimNow] = useState(Number(data.world?.sim_now_utc_ms ?? data.world?.simulatedClockUtcMs ?? Date.now()));
   React.useEffect(()=>{setSimNow(Number(data.world?.sim_now_utc_ms ?? data.world?.simulatedClockUtcMs ?? Date.now()));const t=window.setInterval(()=>setSimNow(v=>v+1000*Number(data.world?.time_scale||1)),1000);return()=>window.clearInterval(t)},[data.world?.sim_now_utc_ms,data.world?.time_scale]);
   const verifyToken=async()=>{setBusy('verify-token');try{await apiRequest('/api/admin/configs',{token});setAuthStatus('valid');onFeedback('ok','Token quản trị hợp lệ.')}catch{setAuthStatus('invalid');onFeedback('err','Token sai hoặc máy chủ chưa cấu hình ADMIN_TOKEN.')}finally{setBusy(null)}};
@@ -95,6 +99,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
 
   React.useEffect(() => {
     let active = true;
+    setAuthStatus('checking');
     apiRequest('/api/admin/ingest-settings', { token })
       .then((s: any) => {
         if (!active) return;
@@ -109,11 +114,20 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
         setLlmProvider(p);
         setLlmBaseUrl(s.llm_base_url || DEFAULT_BASE_URLS[p]);
         setLlmModel(s.llm_model ?? DEFAULT_MODELS[p]);
+        setLlmSystemPrompt(String(s.llm_system_prompt || s.default_system_prompt || ''));
+        setDefaultSystemPrompt(String(s.default_system_prompt || ''));
         setHasSavedLlmKey(Boolean(s.has_llm_api_key));
         setMaskedLlmKey(s.llm_api_key_masked || '');
+        setAuthStatus('valid');
+        setShowTokenEditor(false);
         setIngestLoaded(true);
       })
-      .catch(() => setIngestLoaded(true));
+      .catch(() => {
+        if (!active) return;
+        setAuthStatus(token ? 'invalid' : 'unknown');
+        setShowTokenEditor(true);
+        setIngestLoaded(true);
+      });
     return () => {
       active = false;
     };
@@ -122,6 +136,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
   const handleProviderChange = (nextProvider: LlmProvider) => {
     setLlmProvider(nextProvider);
     setFetchedModels([]);
+    setManualModelMode(false);
     setModelsStatus(null);
     setLlmTestResult(null);
     if (nextProvider === 'gemini') {
@@ -156,6 +171,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
         llm_provider: llmProvider,
         llm_base_url: llmBaseUrl.trim(),
         llm_model: llmModel.trim(),
+        llm_system_prompt: llmSystemPrompt.trim(),
         ...(llmApiKey.trim() ? { llm_api_key: llmApiKey.trim() } : {}),
         ...(clearApiKey ? { clear_api_key: true } : {}),
       },
@@ -164,6 +180,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
         setHasSavedLlmKey(Boolean(s.has_llm_api_key));
         setMaskedLlmKey(s.llm_api_key_masked || '');
         setLlmBaseUrl(s.llm_base_url || DEFAULT_BASE_URLS[llmProvider]);
+        setLlmSystemPrompt(String(s.llm_system_prompt || defaultSystemPrompt));
         setLlmApiKey('');
         setIngestLoaded(true);
       }
@@ -185,6 +202,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
       });
       if (result.ok && Array.isArray(result.models)) {
         setFetchedModels(result.models);
+        setManualModelMode(false);
         setModelsStatus({
           ok: true,
           text: `Đã tải ${result.models.length} model từ ${result.base_url_used} (${result.latency_ms} ms).`,
@@ -256,23 +274,41 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
   return (
     <section className="admin-console" aria-label="Quản trị và mô phỏng">
       <div className="dossier-sheet admin-head">
-        <h2>Quản trị &amp; Mô phỏng Trạm 09</h2>
-        <p className="meta-line">
-          Khi chạy môi trường <code>production</code> mà chưa cấu hình <code>ADMIN_TOKEN</code>, máy chủ tự động từ chối mọi yêu cầu quản trị.
-        </p>
-        <label className="field-label" htmlFor="admin-token-input">
-          Mã xác thực quản trị (ADMIN_TOKEN)
-        </label>
-        <input
-          id="admin-token-input"
-          className="field-input"
-          type="password"
-          placeholder="Nhập mã nếu máy chủ yêu cầu..."
-          value={token}
-          onChange={e => {onTokenChange(e.target.value);setAuthStatus('unknown')}}
-        />
-        <div className="inline-actions"><button className="btn btn-primary" type="button" disabled={!token||busy==='verify-token'} onClick={()=>void verifyToken()}>Lưu &amp; Xác thực Token</button><button className="btn" type="button" onClick={()=>{onTokenChange('');setAuthStatus('unknown')}}>Xóa Token</button><strong className={`stamp ${authStatus==='valid'?'stamp-ok':authStatus==='invalid'?'stamp-danger':''}`}>{authStatus==='valid'?'ĐÃ XÁC THỰC HỢP LỆ':authStatus==='invalid'?'CHƯA XÁC THỰC / TOKEN SAI':'CHƯA XÁC THỰC'}</strong></div>
-        <p className="meta-line">Token được lưu trên trình duyệt hiện tại (localStorage) và dùng cho mọi thao tác bên dưới. Giá trị đối chiếu với ADMIN_TOKEN trên máy chủ.</p>
+        <div className="admin-subrow">
+          <h2>Quản trị &amp; Mô phỏng Trạm 09</h2>
+          <div className="inline-actions">
+            <strong className={`stamp ${authStatus==='valid'?'stamp-ok':authStatus==='invalid'?'stamp-danger':''}`}>
+              {authStatus==='checking'?'ĐANG KIỂM TRA...':authStatus==='valid'?'ĐÃ XÁC THỰC HỢP LỆ':authStatus==='invalid'?'TOKEN KHÔNG HỢP LỆ':'CHƯA XÁC THỰC'}
+            </strong>
+            {authStatus === 'valid' && (
+              <button type="button" className="btn btn-sm" onClick={() => setShowTokenEditor(v => !v)}>
+                {showTokenEditor ? 'Ẩn ô Token' : 'Đổi / Xóa Token'}
+              </button>
+            )}
+          </div>
+        </div>
+        {(showTokenEditor || authStatus !== 'valid') && (
+          <>
+            <p className="meta-line">
+              Trình duyệt tự động xác thực lại <code>ADMIN_TOKEN</code> đã lưu mỗi khi mở trang quản trị.
+            </p>
+            <label className="field-label" htmlFor="admin-token-input">
+              Mã xác thực quản trị (ADMIN_TOKEN)
+            </label>
+            <input
+              id="admin-token-input"
+              className="field-input"
+              type="password"
+              placeholder="Nhập mã nếu máy chủ yêu cầu..."
+              value={token}
+              onChange={e => {onTokenChange(e.target.value);setAuthStatus('unknown')}}
+            />
+            <div className="inline-actions">
+              <button className="btn btn-primary" type="button" disabled={!token||busy==='verify-token'} onClick={()=>void verifyToken()}>Lưu &amp; Xác thực Token</button>
+              <button className="btn" type="button" onClick={()=>{onTokenChange('');setAuthStatus('unknown');setShowTokenEditor(true)}}>Xóa Token</button>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="admin-section">
@@ -561,27 +597,45 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
         </div>
 
         <div className="admin-model-row">
-          <label className="field-label">
-            Model LLM (tải từ endpoint hoặc nhập ID trực tiếp)
-            <div className="admin-model-controls">
-              {fetchedModels.length > 0 && (
-                <select
-                  className="field-select"
-                  aria-label="Chọn model đã tải từ endpoint"
-                  value={fetchedModels.some(m => m.id === llmModel) ? llmModel : ''}
-                  onChange={e => {
-                    if (e.target.value) setLlmModel(e.target.value);
-                  }}
-                >
-                  <option value="">-- Chọn trong {fetchedModels.length} model đã tải --</option>
-                  {fetchedModels.map(m => (
-                    <option key={m.id} value={m.id}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-              )}
+          <div className="admin-subrow">
+            <label className="field-label" htmlFor="admin-llm-model-control">
+              Model LLM {fetchedModels.length > 0 && !manualModelMode ? `(${fetchedModels.length} model đã tải)` : '(nhập ID hoặc tải từ endpoint)'}
+            </label>
+            {fetchedModels.length > 0 && (
+              <button
+                type="button"
+                className="btn-link"
+                onClick={() => setManualModelMode(v => !v)}
+              >
+                {manualModelMode ? `Quay lại danh sách ${fetchedModels.length} model` : 'Nhập ID model thủ công'}
+              </button>
+            )}
+          </div>
+          <div className="admin-model-controls">
+            {fetchedModels.length > 0 && !manualModelMode ? (
+              <select
+                id="admin-llm-model-control"
+                className="field-select"
+                aria-label="Chọn model LLM"
+                value={fetchedModels.some(m => m.id === llmModel) ? llmModel : '__custom__'}
+                onChange={e => {
+                  if (e.target.value === '__custom__') {
+                    setManualModelMode(true);
+                  } else {
+                    setLlmModel(e.target.value);
+                  }
+                }}
+              >
+                {fetchedModels.map(m => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+                <option value="__custom__">✎ Nhập ID model thủ công...</option>
+              </select>
+            ) : (
               <input
+                id="admin-llm-model-control"
                 className="field-input"
                 list="llm-model-suggestions"
                 value={llmModel}
@@ -594,25 +648,56 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
                       : 'Bấm "Tải danh sách Model" hoặc nhập model ID'
                 }
               />
+            )}
+            <button
+              type="button"
+              className="btn"
+              disabled={busy === 'llm-models'}
+              onClick={() => void fetchLlmModels()}
+            >
+              {busy === 'llm-models' ? 'Đang tải model...' : 'Tải danh sách Model'}
+            </button>
+          </div>
+          <datalist id="llm-model-suggestions">
+            <option value="gemini-2.5-flash" />
+            <option value="gemini-2.5-pro" />
+            <option value="gpt-4o-mini" />
+          </datalist>
+        </div>
+
+        <div className="admin-model-row">
+          <div className="admin-subrow">
+            <label className="field-label" htmlFor="admin-llm-system-prompt">
+              System Prompt Văn phong &amp; Khung thế giới quan Trạm 09
+            </label>
+            {defaultSystemPrompt && llmSystemPrompt !== defaultSystemPrompt && (
               <button
                 type="button"
-                className="btn"
-                disabled={busy === 'llm-models'}
-                onClick={() => void fetchLlmModels()}
+                className="btn-link"
+                onClick={() => setLlmSystemPrompt(defaultSystemPrompt)}
               >
-                {busy === 'llm-models' ? 'Đang tải model...' : 'Tải danh sách Model'}
+                Khôi phục prompt mặc định Trạm 09
               </button>
-            </div>
-            <datalist id="llm-model-suggestions">
-              {fetchedModels.map(m => (
-                <option key={m.id} value={m.id} />
-              ))}
-              <option value="gemini-2.5-flash" />
-              <option value="gemini-2.5-pro" />
-              <option value="gpt-4o-mini" />
-            </datalist>
-          </label>
+            )}
+          </div>
+          <textarea
+            id="admin-llm-system-prompt"
+            className="field-input"
+            rows={5}
+            value={llmSystemPrompt}
+            onChange={e => setLlmSystemPrompt(e.target.value)}
+            placeholder="Nhập hướng dẫn văn phong & luật thế giới quan cho LLM..."
+          />
+          <small className="muted">
+            An toàn Facts-first: Engine luôn tự khóa JSON Schema + Archetype phần thưởng ở phía sau, nên LLM chỉ viết văn phong và không thể tự bịa vật phẩm hay phá luật game.
+          </small>
         </div>
+
+        {!llmEnabled && (hasSavedLlmKey || llmTestResult?.ok) && (
+          <p className="meta-line action-lock-reason">
+            Lưu ý: Bạn chưa tick ô <strong>&quot;Bật LLM chuyển thể&quot;</strong> ở trên — hệ thống hiện vẫn đang dùng mẫu fallback nội bộ thay vì gọi LLM.
+          </p>
+        )}
 
         {modelsStatus && (
           <p className={`meta-line ${modelsStatus.ok ? 'stamp-ok' : 'action-lock-reason'}`} role="status">

@@ -164,13 +164,27 @@ export async function testRssFeeds(
 }
 
 function buildTemplateSignal(headline: { title: string; description: string; link: string } | null) {
-  const rawTitle = headline?.title || 'Tín hiệu đứt đoạn dọc bờ sông cảng cũ';
-  const snippet = headline?.description ? headline.description.slice(0, 180) : 'Các trạm thu phát ghi nhận nhiễu động mới ở vành đai ngoài thành phố.';
+  const text = `${headline?.title ?? ''} ${headline?.description ?? ''}`.toLocaleLowerCase('vi');
+  let themeTitle = 'Tín hiệu đứt đoạn ở vành đai cảng cũ';
+  let themeDetail = 'Bộ thu Trạm 09 lọc được một dải sóng ngắn bị nhiễu mạnh phát lặp lại từ khu kho bãi bỏ hoang phía đông.';
+  if (/(điện|năng lượng|nhà máy|trạm|cáp|mạng|công nghiệp)/.test(text)) {
+    themeTitle = 'Xung điện bất thường từ trạm biến áp bỏ hoang';
+    themeDetail = 'Đồng hồ đo tần số bắt được chuỗi xung cao áp chập chờn từ mạng lưới điện cũ ngoài vành đai cảng.';
+  } else if (/(bão|mưa|lũ|biển|cảng|tàu|bay|hàng không|đường)/.test(text)) {
+    themeTitle = 'Dư âm tín hiệu hàng hải trôi dạt ven sông';
+    themeDetail = 'Phát thanh tự động từ một phao tiêu hoặc kho vận cũ phát tín hiệu định vị giữa làn sương mù ven cảng.';
+  } else if (/(y tế|bệnh|thuốc|dịch|bệnh viện|cứu hộ|cháy)/.test(text)) {
+    themeTitle = 'Tần số cấp cứu cũ phát lại từ khu nội đô';
+    themeDetail = 'Sóng ngắn lặp lại một bản thông báo khẩn cấp từ trước Ngày Tắt Lưới, có thể dẫn tới một kho y tế chưa bị lục soát.';
+  } else if (/(đấu giá|vàng|cổ|kho|chợ|thương mại|tài chính|giá)/.test(text)) {
+    themeTitle = 'Tin đồn kho niêm phong từ các nhóm trao đổi';
+    themeDetail = 'Trên kênh thương lái tự do xuất hiện đoạn hội thoại đứt quãng nhắc tới một hầm chứa còn nguyên niêm phong ở vành đai ngoài.';
+  }
   return {
-    radio_headline: `Sóng ngắn 7.09 MHz · Dư âm "${rawTitle.slice(0, 72)}"`,
-    radio_body: `Bộ thu Trạm 09 giải điều chế một mảnh bản tin trôi dạt ngoài vành đai: "${rawTitle}". ${snippet}`,
-    encounter_title: `Tín hiệu bất thường · ${rawTitle.slice(0, 56)}`,
-    encounter_body: `Từ tần số bản tin vừa bắt được ("${rawTitle}"), tổ trực radio phát hiện một tọa độ khả nghi gần khu vành đai ngoài. Chỉ huy muốn phản hồi tín hiệu này thế nào?`,
+    radio_headline: `Sóng ngắn 7.09 MHz · ${themeTitle}`,
+    radio_body: `${themeDetail} (Tín hiệu thô được đồng bộ từ trạm thu ngoài; bật LLM trong /admin để chuyển thể sáng tạo hơn theo văn phong Trạm 09.)`,
+    encounter_title: `Kỳ ngộ sóng ngắn · ${themeTitle}`,
+    encounter_body: `${themeDetail} Tổ trực radio đã khoanh vùng được tọa độ sơ bộ. Chỉ huy muốn phản hồi tín hiệu này thế nào?`,
     choices: [
       { id: 'scan_salvage', label: 'Dò tọa độ gom linh kiện', flavor: 'Định hướng máy dò về nguồn phát để thu hồi phế liệu và mạch điện.', archetype: 'SALVAGE' as const },
       { id: 'decode_coords', label: 'Giải mã bản đồ & tìm dị thường', flavor: 'Dùng Trạm Radio phân tích sâu tọa độ, có cơ hội phát hiện Tinh Thạch.', archetype: 'INVESTIGATE' as const },
@@ -236,9 +250,10 @@ export async function ingestNewsRssSignal(
 
   if (llmEnabled && pickedHeadline) {
     llmAttempted = true;
+    const newsSystemPrompt = `${ingestSettings.llm_system_prompt}\n\n[KHÓA SCHEMA BẮT BUỘC — FACTS-FIRST]: Chỉ trả về JSON hợp lệ đúng định dạng:\n{"radio_headline":"<=120","radio_body":"<=420","encounter_title":"<=100","encounter_body":"<=360","choices":[{"id":"snake_case","label":"<=42","flavor":"<=140","archetype":"SALVAGE|INVESTIGATE|FORTIFY|IGNORE"}]}\nYêu cầu 2–3 lựa chọn với archetype khác nhau. Không thêm chữ nào ngoài JSON.`;
     const llmRes = await callLlmJsonDetailed(
-      'Bạn là biên tập viên bộ đàm của game sinh tồn hậu tận thế "Trạm 09" (bối cảnh Thành phố Cảng Việt Nam sau Ngày Tắt Lưới). Chuyển thể tin tức thực tế thành 1 bản tin sóng ngắn và 1 kỳ ngộ thế giới ngắn gọn, u ám thực tế, KHÔNG tự bịa số liệu tài nguyên/vật phẩm cụ thể. Chỉ trả JSON hợp lệ theo schema: {"radio_headline":"<=120","radio_body":"<=420","encounter_title":"<=100","encounter_body":"<=360","choices":[{"id":"snake_case","label":"<=42","flavor":"<=140","archetype":"SALVAGE|INVESTIGATE|FORTIFY|IGNORE"}]} (2-3 lựa chọn, archetype khác nhau).',
-      `Tin tức ngoài đời thực:\nTiêu đề: ${pickedHeadline.title}\nTóm tắt: ${pickedHeadline.description}\nHãy chuyển thể khéo léo thành dư âm/kỳ ngộ hậu tận thế tại Trạm 09.`,
+      newsSystemPrompt,
+      `Chủ đề gợi cảm hứng từ bản tin đời thực (KHÔNG chép nguyên tên thương hiệu/nhân vật đời thực, hãy chuyển hóa hoàn toàn sang bối cảnh Thành phố Cảng Trạm 09):\nTiêu đề gốc: ${pickedHeadline.title}\nTóm tắt gốc: ${pickedHeadline.description}`,
       NewsSignalLlmSchema,
       { config: opts?.llmConfig ?? llmConfigFromSettings(ingestSettings), fetchFn }
     );
@@ -273,6 +288,7 @@ export async function ingestNewsRssSignal(
         JSON.stringify(choices),
         nowUtcMs
       );
+    const sourceBadge = source === 'RSS_LLM' ? 'SÓNG RSS · LLM' : source === 'RSS_TEMPLATE' ? 'SÓNG RSS · MẪU' : 'SÓNG DỰ PHÒNG';
     new EventLedger(db).append({
       worldId,
       eventType: 'WORLD_NEWS_SIGNAL',
@@ -281,7 +297,7 @@ export async function ingestNewsRssSignal(
       seed: id,
       summaryShort: payload.radio_headline.slice(0, 140),
       facts: { signalId: id, source, headline: pickedHeadline?.title ?? null },
-      outcome: { status: 'ACTIVE', telegraph_esp32: `SÓNG NGẮN [${source}]\n${payload.radio_headline.slice(0, 64)}\nKỳ ngộ mới chờ chỉ thị` },
+      outcome: { status: 'ACTIVE', telegraph_esp32: `${sourceBadge}\n${payload.radio_headline.slice(0, 68)}\nCó kỳ ngộ mới ở Khay Việc Cần Ký` },
       consequences: {},
     });
   });
@@ -347,7 +363,14 @@ export function resolveWorldNewsSignal(db: GameDatabase, worldId: string, signal
       }
     }
 
-    const outcome = { choiceId, archetype: choice.archetype, gainedItems, defenseDelta, threatReduction: rule.threatReduction ?? 0 };
+    const outcome = {
+      choiceId,
+      archetype: choice.archetype,
+      gainedItems,
+      defenseDelta,
+      threatReduction: rule.threatReduction ?? 0,
+      telegraph_esp32: `SÓNG NGẮN · ĐÃ XỬ LÝ\n${choice.label.slice(0, 52)}\n${rule.effectNote.slice(0, 68)}`,
+    };
     db.db
       .prepare("UPDATE world_news_signals SET status='RESOLVED',resolved_choice_id=?,outcome_json=?,resolved_at_utc_ms=? WHERE id=?")
       .run(choiceId, JSON.stringify(outcome), nowUtcMs, signalId);

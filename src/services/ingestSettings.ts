@@ -2,6 +2,7 @@ import type { GameDatabase } from '../db/connection.js';
 import {
   DEFAULT_LLM_BASE_URLS,
   DEFAULT_LLM_MODELS,
+  DEFAULT_LLM_SYSTEM_PROMPT,
   normalizeLlmProvider,
   readLlmConfigFromEnv,
   resolveLlmBaseUrl,
@@ -22,6 +23,7 @@ export interface IngestSettings {
   llm_api_key: string;
   llm_base_url: string;
   llm_model: string;
+  llm_system_prompt: string;
 }
 
 export function readIngestSettings(db: GameDatabase, worldId: string): IngestSettings {
@@ -66,6 +68,7 @@ export function readIngestSettings(db: GameDatabase, worldId: string): IngestSet
     llm_api_key: stored.llm_api_key ?? envLlm.apiKey,
     llm_base_url: baseUrl || DEFAULT_LLM_BASE_URLS[provider],
     llm_model: model,
+    llm_system_prompt: String(stored.llm_system_prompt ?? '').trim() || DEFAULT_LLM_SYSTEM_PROMPT,
   };
 }
 
@@ -76,6 +79,7 @@ export function saveIngestSettings(db: GameDatabase, settings: IngestSettings, n
     llm_provider: provider,
     llm_base_url: resolveLlmBaseUrl(provider, settings.llm_base_url),
     llm_model: String(settings.llm_model ?? '').trim(),
+    llm_system_prompt: String(settings.llm_system_prompt ?? '').trim() || DEFAULT_LLM_SYSTEM_PROMPT,
     rss_feeds: Array.from(new Set((settings.rss_feeds ?? []).map(x => x.trim()).filter(Boolean))),
   };
   db.db

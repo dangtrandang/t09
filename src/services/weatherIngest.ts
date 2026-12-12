@@ -138,8 +138,9 @@ export async function ingestRealWeather(
 
   let llmError: string | null = null;
   if (llmEnabled) {
+    const weatherSystemPrompt = `${ingestSettings.llm_system_prompt}\n\n[KHÓA SCHEMA BẮT BUỘC]: Chỉ trả về JSON hợp lệ đúng định dạng {"esp_bulletin":"<=220 ký tự","web_bulletin":"<=480 ký tự"}. Không thêm lời giải thích ngoài JSON.`;
     const llmRes = await callLlmJsonDetailed(
-      'Bạn là phát thanh viên sóng ngắn của hầm sinh tồn Trạm 09 (hậu tận thế thực tế, ngắn gọn, không bịa vật phẩm). Chỉ trả JSON đúng schema: {"esp_bulletin":"<=220 ký tự","web_bulletin":"<=480 ký tự"}.',
+      weatherSystemPrompt,
       `Chuyển thể dữ liệu thời tiết thật sau sang giọng radio Trạm 09:\nMã thời tiết: ${weatherCode} (${def.name})\nDữ liệu đo thật: ${groundedSummary || def.web_bulletin}`,
       WeatherBulletinLlmSchema,
       { config: opts?.llmConfig ?? llmConfigFromSettings(ingestSettings), fetchFn }
