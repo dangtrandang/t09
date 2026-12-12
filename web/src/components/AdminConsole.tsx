@@ -50,7 +50,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
 
   return (
     <section className="admin-console" aria-label="Quản trị và mô phỏng">
-      <div className="card">
+      <div className="dossier-sheet admin-head">
         <h2>Quản trị &amp; Mô phỏng Trạm 09</h2>
         <p className="meta-line">
           Khi chạy môi trường <code>production</code> mà chưa cấu hình <code>ADMIN_TOKEN</code>, máy chủ tự động từ chối mọi yêu cầu quản trị.
@@ -68,7 +68,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
         />
       </div>
 
-      <div className="card">
+      <div className="admin-section">
         <h3>Điều khiển thời gian mô phỏng</h3>
         <div className="inline-actions">
           {[1, 6, 12, 24, 36].map(h => (
@@ -95,7 +95,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
         </div>
       </div>
 
-      <div className="card">
+      <div className="admin-section">
         <h3>Công cụ kiểm thử kịch bản</h3>
         <div className="inline-actions">
           <button
@@ -171,7 +171,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
         </div>
       </div>
 
-      <div className="card">
+      <div className="admin-section">
         <h3>Sổ cái &amp; Sáu phong cách lãnh đạo</h3>
         <div className="inline-actions">
           <select className="field-select compact-select" value={tagFilter} onChange={e => setTagFilter(e.target.value)}>
@@ -225,7 +225,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
         )}
       </div>
 
-      <div className="card">
+      <div className="admin-section">
         <h3>Xem 14 hồ sơ YAML</h3>
         <button
           type="button"
@@ -246,7 +246,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
         )}
       </div>
 
-      <div className="card danger-zone">
+      <div className="admin-section danger-zone">
         <h3>Đặt lại thế giới</h3>
         {!confirmReset ? (
           <button type="button" className="btn btn-danger" onClick={() => setConfirmReset(true)}>

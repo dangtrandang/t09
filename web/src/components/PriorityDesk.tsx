@@ -42,7 +42,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
       </div>
 
       {/* 1. Phiếu Điện Tín mới nhất */}
-      <section className="card telegraph-card">
+      <section className="desk-slip telegraph-card">
         <div className="card-kicker">1. Điện tín mới nhất</div>
         <pre className="telegraph-body">
           {telegraph || 'TRẠM 09 · ĐƯỜNG TRUYỀN ỔN ĐỊNH\nChưa phát sinh điện tín khẩn từ hiện trường.'}
@@ -68,7 +68,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
             const remaining = formatRemainingHours(c.soft_deadline_utc_ms, nowMs);
 
             return (
-              <article className={`card crisis-card ${isEscalated ? 'is-stage-2' : 'is-stage-1'}`} key={c.id}>
+              <article className={`layered-folio crisis-card ${isEscalated ? 'is-stage-2' : 'is-stage-1'}`} key={c.id}>
                 <div className="card-head">
                   <h3>{def?.crisis_title || threatName}</h3>
                   <span className={`stamp ${isEscalated ? 'stamp-danger' : 'stamp-warn'}`}>
@@ -146,7 +146,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
             const waitingLabel = WAITING_TYPE_LABELS[e.waiting_type] || 'Chờ chỉ thị';
 
             return (
-              <article className="card order-card" key={e.id}>
+              <article className="desk-slip order-card" key={e.id}>
                 <div className="card-head">
                   <h3>{zone?.name || 'Khu vực thực địa'}</h3>
                   <span className="stamp stamp-warn">CHỜ CHỈ THỊ</span>
@@ -208,7 +208,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
         <section className="priority-group">
           <div className="group-title">4. Báo cáo năm phần chờ duyệt ({pendingDebriefs.length})</div>
           {pendingDebriefs.map(d => (
-            <article className="card debrief-card" key={d.id}>
+            <article className="layered-folio debrief-card" key={d.id}>
               <div className="card-head">
                 <h3>Phiếu Tường Trình Tự Quyết</h3>
                 <span className="stamp stamp-steel">CHỜ ĐÓNG DẤU</span>
@@ -269,7 +269,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
             const remaining = formatRemainingHours(o.expires_at_utc_ms, nowMs);
             const reqKey = `offer-${o.id}`;
             return (
-              <article className="card offer-card" key={o.id}>
+              <article className="note-slip offer-card" key={o.id}>
                 <div className="card-head">
                   <h3>{npcDef?.name || 'Khách ngoài trạm'}</h3>
                   <span className="stamp stamp-steel">GIAO DỊCH</span>

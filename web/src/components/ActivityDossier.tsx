@@ -201,7 +201,7 @@ export function ActivityDossier({
               </div>
             </div>
 
-            {res.power_stasis && (
+            {Boolean(res.power_stasis) && (
               <div className="lock-banner">
                 <span className="stamp stamp-danger">KHÓA DO TÊ LIỆT ĐIỆN</span>
                 <span>Cần hồi phục Điện lên từ 20 trở lên để nâng cấp công trình.</span>
@@ -216,7 +216,7 @@ export function ActivityDossier({
                 const repairKey = `repair-${b.building_id}`;
                 const isMax = Number(b.level) >= 4;
                 return (
-                  <article className="card building-card" key={b.building_id}>
+                  <article className="folio-entry building-card" key={b.building_id}>
                     <SketchFrame category="buildings" id={b.building_id} title={name} compact />
                     <div className="card-head">
                       <h3>{name}</h3>
@@ -286,18 +286,14 @@ export function ActivityDossier({
                       className={`roster-item ${active ? 'is-selected' : ''}`}
                       onClick={() => setSelectedScavId(s.id)}
                     >
-                      <SketchFrame
-                        category="scavengers"
-                        id={s.id}
-                        fallbackId={s.background_id}
-                        title={s.name}
-                        compact
-                        className="roster-thumb"
-                      />
                       <span className="roster-item-info">
-                        <strong>{s.name}</strong>
+                        <span className="roster-name-row">
+                          <strong>{s.name}</strong>
+                          <span className={`roster-status ${s.status === 'IDLE' ? 'is-ok' : 'is-warn'}`}>
+                            {STATUS_LABELS[s.status] || s.status}
+                          </span>
+                        </span>
                         <small>{bgName}</small>
-                        <small className="roster-status">{STATUS_LABELS[s.status] || s.status}</small>
                       </span>
                     </button>
                   );
@@ -322,7 +318,7 @@ export function ActivityDossier({
             </div>
 
             {activeExpeditions.length > 0 && (
-              <div className="card active-exp-box">
+              <div className="desk-slip active-exp-box">
                 <h3>Chuyến thám hiểm đang diễn ra ({activeExpeditions.length})</h3>
                 <ul className="exp-list">
                   {activeExpeditions.map(e => (
@@ -380,7 +376,7 @@ export function ActivityDossier({
                 return (
                   <article
                     key={z.id}
-                    className={`card zone-card ${isSelected ? 'is-selected' : ''}`}
+                    className={`folio-entry zone-card ${isSelected ? 'is-selected' : ''}`}
                     onClick={() => setSelectedZoneId(z.id)}
                   >
                     <SketchFrame category="zones" id={z.id} title={z.name} compact />
@@ -413,7 +409,7 @@ export function ActivityDossier({
             </div>
 
             {selectedZone && (
-              <div className="card dispatch-panel">
+              <div className="dossier-sheet dispatch-panel">
                 <h3>Xuất phát tới: {selectedZone.name}</h3>
                 <p className="meta-line">{TIER_LABELS[selectedZone.tier] || `Cấp ${selectedZone.tier}`}</p>
                 {idleScavengers.length === 0 ? (
@@ -468,7 +464,7 @@ export function ActivityDossier({
                       </div>
                     )}
 
-                    {res.food_stasis && selectedZone.tier >= 3 && (
+                    {Boolean(res.food_stasis) && selectedZone.tier >= 3 && (
                       <div className="lock-banner">
                         <span className="stamp stamp-danger">KHÓA DO TÊ LIỆT LƯƠNG THỰC</span>
                         <span>Cần hồi phục Lương thực lên từ 20 trở lên để cử đi khu vực cấp 3–4.</span>
@@ -505,7 +501,7 @@ export function ActivityDossier({
         {activeTab === 'world' && (
           <div className="tab-section">
             <h2>Sáu phong cách lãnh đạo</h2>
-            <div className="card">
+            <div className="ledger-section">
               {Object.entries(data.leadership_profile ?? {}).map(([k, v]) => (
                 <div className="bar-row" key={k}>
                   <span>{LEADERSHIP_LABELS[k] || k}</span>
@@ -523,7 +519,7 @@ export function ActivityDossier({
                 const def = npcCat[n.npc_id];
                 const zoneName = zoneById.get(n.current_zone_id)?.name || 'Đang di chuyển';
                 return (
-                  <article className="card npc-card" key={n.npc_id}>
+                  <article className="folio-entry npc-card" key={n.npc_id}>
                     <SketchFrame
                       category="npcs"
                       id={n.npc_id}
@@ -554,7 +550,7 @@ export function ActivityDossier({
             </div>
 
             <h2>Kho bí mật &amp; Băng ghi âm</h2>
-            <div className="card">
+            <div className="ledger-section">
               {(data.blind_vault ?? []).length === 0 && (data.story_tapes ?? []).length === 0 ? (
                 <p className="muted">Chưa ghi nhận kho bí mật hoặc băng ghi âm nào được giải mã.</p>
               ) : (
