@@ -37,9 +37,9 @@ function App() {
     void refresh();
     const timer = window.setInterval(() => {
       void refresh();
-    }, 8000);
+    }, Number(data?.world?.time_scale || 1) > 1 ? 1800 : 15000);
     return () => window.clearInterval(timer);
-  }, [refresh]);
+  }, [refresh, data?.world?.time_scale]);
 
   useEffect(() => {
     const onPop = () => setIsAdmin(window.location.pathname === '/admin');

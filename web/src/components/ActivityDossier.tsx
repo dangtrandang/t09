@@ -63,6 +63,7 @@ export function ActivityDossier({
   const [selectedZoneId, setSelectedZoneId] = useState<string>(zones[0]?.id ?? '');
   const [dispatchScavId, setDispatchScavId] = useState<string>(idleScavengers[0]?.id ?? '');
   const [zoneView, setZoneView] = useState<'list' | 'map'>('list');
+  const [dispatchOpen, setDispatchOpen] = useState(false);
   const [riskPreview, setRiskPreview] = useState<any | null>(null);
   const [riskError, setRiskError] = useState<string>('');
   const [equipGearId, setEquipGearId] = useState<string>('');
@@ -681,7 +682,7 @@ export function ActivityDossier({
                         type="button"
                         className={`map-pin ${active ? 'is-selected' : ''} ${locked ? 'is-locked' : ''}`}
                         style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
-                        onClick={() => setSelectedZoneId(z.id)}
+                        onClick={() => {setSelectedZoneId(z.id);setDispatchOpen(true)}}
                       >
                         <span className="pin-dot">{z.tier}</span>
                         <span className="pin-label">
@@ -712,9 +713,9 @@ export function ActivityDossier({
                   <article
                     key={z.id}
                     className={`folio-entry zone-card ${isSelected ? 'is-selected' : ''}`}
-                    onClick={() => setSelectedZoneId(z.id)}
+                    onClick={() => {setSelectedZoneId(z.id);setDispatchOpen(true)}}
                   >
-                    <SketchFrame category="zones" id={z.id} title={z.name} compact />
+                    <SketchFrame category="zones" id={z.id} title={z.name} />
                     <div className="card-head">
                       <h3>{z.name}</h3>
                       {locked && <span className="stamp stamp-danger">KHÓA DO TÊ LIỆT</span>}
@@ -733,19 +734,23 @@ export function ActivityDossier({
                       className="btn"
                       onClick={ev => {
                         ev.stopPropagation();
-                        setSelectedZoneId(z.id);
+                        setSelectedZoneId(z.id);setDispatchOpen(true);
                       }}
                     >
-                      {isSelected ? 'Đang chọn khu vực này' : 'Chọn khu vực'}
+                      Chọn & Lập lệnh xuất phát
                     </button>
                   </article>
                 );
               })}
             </div>
 
-            {selectedZone && (
-              <div className="dossier-sheet dispatch-panel">
-                <h3>Xuất phát tới: {selectedZone.name}</h3>
+            {dispatchOpen && selectedZone && (
+              <div className="dispatch-backdrop" onClick={()=>setDispatchOpen(false)} />
+            )}
+            {dispatchOpen && selectedZone && (
+              <div className="dossier-sheet dispatch-panel" role="dialog" aria-modal="true" aria-label="Lập Lệnh Thám Hiểm">
+                <button type="button" className="btn" onClick={()=>setDispatchOpen(false)}>Đóng ×</button>
+                <h3>Lập Lệnh Thám Hiểm · {selectedZone.name}</h3>
                 <p className="meta-line">{TIER_LABELS[selectedZone.tier] || `Cấp ${selectedZone.tier}`}</p>
                 {idleScavengers.length === 0 ? (
                   <p className="muted">Hiện không có nhân sự rảnh tại trạm.</p>
@@ -767,6 +772,7 @@ export function ActivityDossier({
                       ))}
                     </select>
 
+                    <div className="dispatch-roster-cards">{scavengers.map(s=>{const away=s.status!=='IDLE';const expedition=activeExpByScav.get(s.id);const remaining=expedition?Math.max(0,Math.ceil((Number(expedition.started_at_utc_ms)+Number(expedition.total_duration_ms)-nowMs)/60000)):0;return <button type="button" key={s.id} disabled={away} className={`dispatch-person ${dispatchScavId===s.id?'is-picked':''} ${away?'is-away':''}`} onClick={()=>setDispatchScavId(s.id)}><SketchFrame category="scavengers" id={s.id} title={s.name} compact/><span><strong>{s.name}</strong><small>{bgCat[s.background_id]?.name||'Nhân sự'} · {away?`Đang ngoài thực địa · còn ${remaining} phút`:'Sẵn sàng'}</small><small>Máu {s.hp} · Thể lực {s.stamina} · Tinh thần {s.morale}</small><small>{(s.traits??[]).map((t:string)=>TRAIT_LABELS[t]||t).join(', ')} · {s.gear?.map((g:any)=>g.name).join(', ')||'Chưa có trang bị'}</small></span></button>})}</div>
                     {dispatchScav && (
                       <div className="dispatch-summary">
                         <p>

@@ -23,6 +23,10 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
   const [confirmReset, setConfirmReset] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [tagFilter, setTagFilter] = useState('');
+  const [authStatus, setAuthStatus] = useState<'unknown'|'valid'|'invalid'>('unknown');
+  const [simNow, setSimNow] = useState(Number(data.world?.sim_now_utc_ms ?? data.world?.simulatedClockUtcMs ?? Date.now()));
+  React.useEffect(()=>{setSimNow(Number(data.world?.sim_now_utc_ms ?? data.world?.simulatedClockUtcMs ?? Date.now()));const t=window.setInterval(()=>setSimNow(v=>v+1000*Number(data.world?.time_scale||1)),1000);return()=>window.clearInterval(t)},[data.world?.sim_now_utc_ms,data.world?.time_scale]);
+  const verifyToken=async()=>{setBusy('verify-token');try{await apiRequest('/api/admin/configs',{token});setAuthStatus('valid');onFeedback('ok','Token quản trị hợp lệ.')}catch{setAuthStatus('invalid');onFeedback('err','Token sai hoặc máy chủ chưa cấu hình ADMIN_TOKEN.')}finally{setBusy(null)}};
 
   const callAdmin = async (
     key: string,
@@ -64,12 +68,17 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
           type="password"
           placeholder="Nhập mã nếu máy chủ yêu cầu..."
           value={token}
-          onChange={e => onTokenChange(e.target.value)}
+          onChange={e => {onTokenChange(e.target.value);setAuthStatus('unknown')}}
         />
+        <div className="inline-actions"><button className="btn btn-primary" type="button" disabled={!token||busy==='verify-token'} onClick={()=>void verifyToken()}>Lưu &amp; Xác thực Token</button><button className="btn" type="button" onClick={()=>{onTokenChange('');setAuthStatus('unknown')}}>Xóa Token</button><strong className={`stamp ${authStatus==='valid'?'stamp-ok':authStatus==='invalid'?'stamp-danger':''}`}>{authStatus==='valid'?'ĐÃ XÁC THỰC HỢP LỆ':authStatus==='invalid'?'CHƯA XÁC THỰC / TOKEN SAI':'CHƯA XÁC THỰC'}</strong></div>
+        <p className="meta-line">Token được lưu trên trình duyệt hiện tại (localStorage) và dùng cho mọi thao tác bên dưới. Giá trị đối chiếu với ADMIN_TOKEN trên máy chủ.</p>
       </div>
 
       <div className="admin-section">
-        <h3>Điều khiển thời gian mô phỏng</h3>
+        <h3>Điều khiển tốc độ &amp; Thời gian</h3>
+        <p className="meta-line">Tăng tốc đồng hồ mô phỏng để kiểm thử tiến độ; nhảy giờ vẫn dùng các nút tua bên dưới.</p>
+        <p className="sim-clock">Đồng hồ mô phỏng: <strong>{new Date(simNow).toLocaleString('vi-VN')}</strong> · hiện tại {data.world?.time_scale||1}x</p>
+        <div className="inline-actions">{[1,2,5,20,100].map(scale=><button key={scale} type="button" className={`btn ${Number(data.world?.time_scale||1)===scale?'btn-primary':''}`} disabled={busy==='scale'} onClick={()=>callAdmin('scale','/api/admin/time-scale',{time_scale:scale},`Đã chuyển tốc độ mô phỏng sang ${scale}x.`)}>{scale===1?'1x (Thực)':`${scale}x`}</button>)}</div>
         <div className="inline-actions">
           {[1, 6, 12, 24, 36].map(h => (
             <button
@@ -97,6 +106,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
 
       <div className="admin-section">
         <h3>Công cụ kiểm thử kịch bản</h3>
+        <p className="meta-line">Tạo tình huống tài nguyên, khủng hoảng và sự cố để kiểm tra phản ứng của trạm.</p>
         <div className="inline-actions">
           <button
             type="button"
@@ -173,6 +183,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
 
       <div className="admin-section">
         <h3>Sổ cái &amp; Sáu phong cách lãnh đạo</h3>
+        <p className="meta-line">Tra cứu lịch sử sự kiện và thống kê quyết định lãnh đạo đã ghi nhận.</p>
         <div className="inline-actions">
           <select className="field-select compact-select" value={tagFilter} onChange={e => setTagFilter(e.target.value)}>
             <option value="">Tất cả phong cách</option>
@@ -227,6 +238,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
 
       <div className="admin-section">
         <h3>Xem 14 hồ sơ YAML</h3>
+        <p className="meta-line">Đọc cấu hình nền máy chủ đang nạp; chế độ xem không chỉnh sửa trực tiếp.</p>
         <button
           type="button"
           className="btn"
@@ -248,6 +260,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
 
       <div className="admin-section danger-zone">
         <h3>Đặt lại thế giới</h3>
+        <p className="meta-line">Xóa tiến trình hiện tại và khởi tạo thế giới mới; thao tác này không thể hoàn tác.</p>
         {!confirmReset ? (
           <button type="button" className="btn btn-danger" onClick={() => setConfirmReset(true)}>
             Đặt lại thế giới...

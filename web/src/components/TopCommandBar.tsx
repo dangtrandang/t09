@@ -48,6 +48,7 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome }
           <h1>TRẠM 09 — BÀN CHỈ HUY</h1>
           <div className="meta-row">
             <span>{formatDayClock(data.world.simulatedClockUtcMs)}</span>
+            {Number(data.world.time_scale || 1) > 1 && <span className="stamp stamp-danger">TỐC ĐỘ MÔ PHỎNG: {data.world.time_scale}x</span>}
             <span className="meta-sep" aria-hidden="true">·</span>
             <span>{weatherName}</span>
           </div>
