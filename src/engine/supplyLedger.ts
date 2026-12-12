@@ -37,6 +37,20 @@ const itemCatalog = YAML.parse(
   fs.readFileSync(path.resolve(process.cwd(), 'config/items.yaml'), 'utf8')
 ).items as Record<string, { name?: string }>;
 
+const zoneCatalog = YAML.parse(
+  fs.readFileSync(path.resolve(process.cwd(), 'config/zones.yaml'), 'utf8')
+).zones as Record<string, { name?: string }>;
+
+const npcCatalog = YAML.parse(
+  fs.readFileSync(path.resolve(process.cwd(), 'config/external_npcs_p2.yaml'), 'utf8')
+).npcs as Record<string, { name?: string }>;
+
+function vaultKindLabel(kind?: string | null): string {
+  if (kind === 'vault_lore_fragment') return 'Hộp đen nhật ký';
+  if (kind === 'vault_radio_signal') return 'Tín hiệu cứu hộ';
+  return 'Tủ sắt niêm phong';
+}
+
 const RESOURCE_LABELS: Record<string, string> = {
   water: 'Nước',
   food: 'Lương thực',
@@ -234,7 +248,12 @@ function extractLegacyEntriesFromEventLedger(
     if (r.event_type === 'WORLD_NEWS_RESOLVED') {
       sourceType = 'RSS_SIGNAL';
       sourceId = String(facts.signalId || sourceId);
-      sourceTitle = `Sóng ngắn · ${outcome.choiceLabel || r.summary_short}`;
+      const rawChoice = String(outcome.choiceLabel || r.summary_short || 'Tín hiệu Đài 09');
+      const cleanChoice = rawChoice
+        .replace(/\bscan_salvage\b/gi, 'Dò tọa độ gom linh kiện')
+        .replace(/\bdecode_coords\b/gi, 'Giải mã bản đồ & tìm dị thường')
+        .replace(/\bbrace_bunker\b/gi, 'Gia cố cửa hầm đề phòng');
+      sourceTitle = `Sóng ngắn · ${cleanChoice}`;
       if (Number(outcome.spent?.power ?? 0) > 0) spent.push(makeResourceDelta('power', -Number(outcome.spent.power)));
       for (const [k, q] of Object.entries(outcome.spent?.items ?? {})) {
         if (Number(q) > 0) spent.push(makeItemDelta(k, -Number(q)));
@@ -246,7 +265,15 @@ function extractLegacyEntriesFromEventLedger(
     } else if (r.event_type === 'EXPEDITION_DEBRIEF') {
       sourceType = 'EXPEDITION';
       sourceId = String(facts.expeditionId || sourceId);
-      sourceTitle = `Thám hiểm · ${facts.zoneId || 'Thực địa'}`;
+      const zoneName = zoneCatalog[String(facts.zoneId || '')]?.name || 'Khu vực thực địa';
+      let scavName = '';
+      if (facts.expeditionId) {
+        const expRow = db.db
+          .prepare('SELECT s.name FROM expeditions e JOIN scavengers s ON s.id = e.scavenger_id WHERE e.id=?')
+          .get(String(facts.expeditionId)) as any;
+        if (expRow?.name) scavName = String(expRow.name);
+      }
+      sourceTitle = `Thám hiểm · ${zoneName}${scavName ? ` (${scavName})` : ''}`;
       for (const entry of facts.loot ?? []) {
         if (entry?.item_id && Number(entry.qty) > 0) gained.push(makeItemDelta(entry.item_id, Number(entry.qty)));
       }
@@ -266,7 +293,8 @@ function extractLegacyEntriesFromEventLedger(
     } else if (r.event_type === 'NPC_TRADE') {
       sourceType = 'NPC_TRADE';
       sourceId = `${facts.npcId || 'npc'}:${facts.offerId || r.seq}`;
-      sourceTitle = `Giao dịch NPC · ${facts.npcId || ''}`;
+      const npcName = npcCatalog[String(facts.npcId || '')]?.name || 'Khách ngoài trạm';
+      sourceTitle = `Giao dịch · ${npcName}`;
       for (const [k, q] of Object.entries(facts.give ?? {})) {
         if (Number(q) > 0) spent.push(makeItemDelta(k, -Number(q)));
       }
@@ -276,7 +304,18 @@ function extractLegacyEntriesFromEventLedger(
     } else if (r.event_type === 'BLIND_VAULT_CLAIMED') {
       sourceType = 'VAULT';
       sourceId = String(facts.entryId || sourceId);
-      sourceTitle = `Kho bí mật · ${facts.label || facts.entryId || ''}`;
+      let vaultLabel = typeof facts.label === 'string' && facts.label.trim() ? facts.label.trim() : '';
+      if (!vaultLabel && facts.entryId) {
+        const vRow = db.db
+          .prepare('SELECT kind, payload_json FROM blind_vault_entries WHERE id=? AND world_id=?')
+          .get(String(facts.entryId), worldId) as any;
+        if (vRow) {
+          const vPayload = safeJson<any>(vRow.payload_json, {});
+          const matchedChoice = (vPayload.choices ?? []).find((c: any) => c.id === facts.choiceId);
+          vaultLabel = matchedChoice?.label || vaultKindLabel(vRow.kind);
+        }
+      }
+      sourceTitle = `Kho bí mật · ${vaultLabel || 'Mở niêm phong'}`;
       for (const [k, q] of Object.entries(outcome.items ?? {})) {
         if (Number(q) > 0) gained.push(makeItemDelta(k, Number(q)));
       }
@@ -284,7 +323,7 @@ function extractLegacyEntriesFromEventLedger(
     } else if (r.event_type === 'STORY_TAPE_DECODED') {
       sourceType = 'VAULT';
       sourceId = String(facts.tapeId || sourceId);
-      sourceTitle = `Giải mã băng · ${facts.title || facts.tapeId || ''}`;
+      sourceTitle = `Giải mã băng · ${facts.title || (facts.chapter ? `Chương ${facts.chapter}` : 'Hồ sơ mật')}`;
       spent.push(makeItemDelta('story_tape', -1));
       if (Number(facts.powerCost ?? 0) > 0) spent.push(makeResourceDelta('power', -Number(facts.powerCost)));
     } else if (r.event_type === 'STATION_RESUPPLIED') {

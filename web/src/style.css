@@ -67,7 +67,7 @@ html, body {
    Open ledger header — no enclosing rectangle or 4 boxed meters
    =========================== */
 .command-bar {
-  padding: 6px 2px 14px;
+  padding: 16px 12px 18px;
   border-bottom: 3px double var(--ink-border);
   position: relative;
 }
@@ -75,15 +75,23 @@ html, body {
 .command-bar-top {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
+  align-items: flex-start;
+  gap: 16px 24px;
   flex-wrap: wrap;
 }
 
+.brand-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 380px;
+}
+
 .brand-block h1 {
-  margin: 4px 0 5px;
+  margin: 4px 0 2px;
   font-size: clamp(24px, 3vw, 34px);
-  line-height: 1.12;
+  line-height: 1.18;
   letter-spacing: 0.005em;
   font-weight: 700;
 }
@@ -93,6 +101,7 @@ html, body {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  margin-bottom: 2px;
 }
 
 .brand-code {
@@ -106,10 +115,11 @@ html, body {
 .meta-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 8px 10px;
   flex-wrap: wrap;
   font-family: var(--font-mono);
   font-size: 12px;
+  line-height: 1.5;
   color: var(--ink-muted);
 }
 
@@ -2271,8 +2281,8 @@ pre {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  margin-top: 12px;
-  padding-top: 10px;
+  margin-top: 16px;
+  padding-top: 12px;
   border-top: 1px solid var(--rule-strong);
 }
 
@@ -2572,7 +2582,7 @@ pre {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  z-index: 40;
+  z-index: 65;
   width: min(360px, calc(100vw - 32px));
   padding: 12px 14px;
   background: #FAF6EC;
@@ -2598,7 +2608,13 @@ pre {
 .weather-bulletin-row {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 9px;
+  margin-top: 2px;
+}
+
+.weather-bulletin {
+  margin: 0;
+  line-height: 1.55;
 }
 
 .weather-inline-chips,
@@ -3367,10 +3383,20 @@ pre {
    =========================== */
 .command-bar.command-bar-atmo {
   position: relative;
-  z-index: 2;
+  z-index: 25;
 }
 
-.command-bar.command-bar-atmo > :not(.weather-atmosphere-layer) {
+.command-bar.command-bar-atmo > .command-bar-top {
+  position: relative;
+  z-index: 20;
+}
+
+.command-bar.command-bar-atmo > .resource-bar-head {
+  position: relative;
+  z-index: 10;
+}
+
+.command-bar.command-bar-atmo > :not(.weather-atmosphere-layer):not(.command-bar-top):not(.resource-bar-head) {
   position: relative;
   z-index: 2;
 }

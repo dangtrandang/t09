@@ -979,7 +979,27 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
     expect(state20x.priority_queue.world_news_signals).toHaveLength(0);
     expect(state20x.priority_queue.world_news_reports.some((r: any) => r.id === sig2.id)).toBe(true);
 
-    // 5) GET /api/supply-history filter endpoint
+    // 5) GET /api/supply-history filter endpoint + clean Vietnamese titles for legacy event_ledger rows (no raw vault-xxxx / old_tenement / old_hung)
+    db.db
+      .prepare(
+        `INSERT INTO event_ledger(world_id,event_type,actor_type,occurred_at_utc_ms,seed,summary_short,preconditions_json,facts_json,outcome_json,consequences_json,leadership_tags_json,leadership_tags_pending_json)
+         VALUES(?,'BLIND_VAULT_CLAIMED','SYSTEM',?,'s1','Claimed vault vault-e4ec5064','{}','{"entryId":"vault-e4ec5064","choiceId":"open"}','{"items":{"canned_food":2}}','{}','[]','[]'),
+               (?,'EXPEDITION_DEBRIEF','SYSTEM',?,'s2','Expedition returned from old_tenement','{}','{"expeditionId":"exp-old","zoneId":"old_tenement","loot":[{"item_id":"scrap_metal","qty":4}]}','{"phase":"COMPLETED"}','{}','[]','[]'),
+               (?,'NPC_TRADE','SYSTEM',?,'s3','Traded with old_hung','{}','{"npcId":"old_hung","offerId":"o1","give":{"canned_food":2}}','{"receive":{"map_fragment":1}}','{}','[]','[]')`
+      )
+      .run(worldId, now - 60_000, worldId, now - 120_000, worldId, now - 180_000);
+
+    const allSupply = (await app.inject({ method: 'GET', url: '/api/supply-history' })).json().entries as any[];
+    const vaultEntry = allSupply.find(e => e.source_type === 'VAULT' && e.source_id === 'vault-e4ec5064');
+    const expEntry = allSupply.find(e => e.source_type === 'EXPEDITION' && e.source_id === 'exp-old');
+    const npcEntry = allSupply.find(e => e.source_type === 'NPC_TRADE' && e.source_id === 'old_hung:o1');
+    expect(vaultEntry?.source_title).toBe('Kho bí mật · Mở niêm phong');
+    expect(vaultEntry?.source_title).not.toContain('vault-');
+    expect(expEntry?.source_title).toContain('Khu Tập Thể Cũ');
+    expect(expEntry?.source_title).not.toContain('old_tenement');
+    expect(npcEntry?.source_title).toContain('Lão Hùng');
+    expect(npcEntry?.source_title).not.toContain('old_hung');
+
     const supplyRes = await app.inject({ method: 'GET', url: '/api/supply-history?sourceType=RSS_SIGNAL' });
     expect(supplyRes.statusCode).toBe(200);
     expect(supplyRes.json().entries.length).toBeGreaterThanOrEqual(2);
