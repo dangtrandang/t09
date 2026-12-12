@@ -118,6 +118,7 @@ describe('M12 Scavenger R/SR/SSR diversity, background perks, Awakening & balanc
   it('rewards FIGHT with exclusive bio/crystals, makes RETREAT pay a real cost, and applies real COUNTERMEASURE/NEGOTIATE DB effects', async () => {
     db = new GameDatabase(':memory:');
     app = buildServer({ db, clock: () => START, logger: false });
+    db.db.prepare("UPDATE worlds SET world_seed='m12-deterministic-combat-seed' WHERE id='station-09'").run();
 
     // 1) FIGHT vs mutant_beast -> exclusive mutant_tissue + mutant_crystal + threat +5
     const fExp = forceEncounter('station-09', 'scav-reckless', 'old_tenement', 'mutant_beast', START);
