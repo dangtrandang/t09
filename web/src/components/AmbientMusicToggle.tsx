@@ -106,13 +106,31 @@ export function AmbientMusicToggle() {
 
   useEffect(() => {
     if (!awaitingGesture || !wantsPlay || playing || !tracks.length) return;
+    let attempting = false;
+    const isAutoplayBlocked = (err: any) =>
+      err?.name === 'NotAllowedError' || /interact with the document|not allowed|user gesture/i.test(String(err?.message || ''));
+
+    const cleanup = () => {
+      window.removeEventListener('click', unlock, true);
+      window.removeEventListener('touchend', unlock, true);
+      window.removeEventListener('keydown', unlock, true);
+    };
+
     const unlock = (event: Event) => {
+      if (attempting) return;
       const target = event.target as Element | null;
       if (target?.closest?.('.ambient-music')) return;
-      cleanup();
       const audio = audioRef.current;
       const list = tracksRef.current;
       if (!audio || !list.length) return;
+      if (!audio.paused) {
+        cleanup();
+        setPlaying(true);
+        setAwaitingGesture(false);
+        setError('');
+        return;
+      }
+      attempting = true;
       ensureTrackSrc(audio, list, trackIndexRef.current);
       audio.volume = volumeRef.current;
       try {
@@ -120,37 +138,50 @@ export function AmbientMusicToggle() {
         if (result && typeof result.then === 'function') {
           result
             .then(() => {
+              attempting = false;
               if (!audio.paused) {
+                cleanup();
                 setPlaying(true);
                 setAwaitingGesture(false);
                 setError('');
-              } else {
-                setPlaying(false);
-                setAwaitingGesture(false);
-                setError('Trình duyệt vẫn tạm dừng âm thanh — hãy chạm nút nhạc để bật.');
               }
             })
             .catch((err: any) => {
+              attempting = false;
               setPlaying(false);
+              if (isAutoplayBlocked(err)) {
+                // Keep listening silently until a real tap/click grants user activation (scrolls do not)
+                setAwaitingGesture(true);
+                return;
+              }
+              cleanup();
               setAwaitingGesture(false);
-              setError(`Không tự phát được nhạc: ${err?.message || 'trình duyệt chặn phát'}`);
+              setError(`Không tự phát được nhạc: ${err?.message || 'lỗi đọc file âm thanh'}`);
             });
-        } else if (!audio.paused) {
-          setPlaying(true);
-          setAwaitingGesture(false);
-          setError('');
+        } else {
+          attempting = false;
+          if (!audio.paused) {
+            cleanup();
+            setPlaying(true);
+            setAwaitingGesture(false);
+            setError('');
+          }
         }
       } catch (err: any) {
+        attempting = false;
         setPlaying(false);
+        if (isAutoplayBlocked(err)) {
+          setAwaitingGesture(true);
+          return;
+        }
+        cleanup();
         setAwaitingGesture(false);
-        setError(`Không tự phát được nhạc: ${err?.message || 'trình duyệt chặn phát'}`);
+        setError(`Không tự phát được nhạc: ${err?.message || 'lỗi đọc file âm thanh'}`);
       }
     };
-    const cleanup = () => {
-      window.removeEventListener('pointerdown', unlock, true);
-      window.removeEventListener('keydown', unlock, true);
-    };
-    window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+
+    window.addEventListener('click', unlock, { capture: true, passive: true });
+    window.addEventListener('touchend', unlock, { capture: true, passive: true });
     window.addEventListener('keydown', unlock, { capture: true, passive: true });
     return cleanup;
   }, [awaitingGesture, wantsPlay, playing, tracks.length]);
