@@ -1,0 +1,1 @@
+Thả các file nhạc có quyền sử dụng vào thư mục này (`.mp3`, `.ogg` hoặc `.wav`). Máy chủ liệt kê file qua `GET /api/audio/tracks`; giao diện phát tuần tự rồi lặp. Nếu thư mục chưa có file nhạc, giao diện tự dùng nhạc Radio Hầm Ngầm tổng hợp bằng Web Audio API.

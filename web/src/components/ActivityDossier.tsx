@@ -17,6 +17,7 @@ import {
   localizeGearName,
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
+import { formatCountdown, useLiveSimNow } from '../hooks/useLiveSimNow';
 
 export type DossierTab = 'station' | 'roster' | 'zones' | 'world';
 
@@ -137,21 +138,19 @@ export function ActivityDossier({
     () => new Map<string, any>(activeExpeditions.map(e => [e.scavenger_id, e])),
     [activeExpeditions]
   );
-  const nowMs = Number(data.world?.simulatedClockUtcMs ?? Date.now());
+  const timeScale = Number(data.world?.time_scale || 1);
+  const countdownTargets = activeExpeditions.map((e:any) => e.phase === 'WAITING_ORDER' ? Number(e.waiting_deadline_utc_ms) : Number(e.eta_utc_ms ?? (Number(e.started_at_utc_ms) + Number(e.total_duration_ms))));
+  const nowMs = useLiveSimNow(Number(data.world?.sim_now_utc_ms ?? data.world?.simulatedClockUtcMs ?? Date.now()), timeScale, Number(data.world?.syncedAtMs ?? Date.now()), countdownTargets);
 
   const formatMissionInfo = (exp: any) => {
     const z = zoneById.get(exp.zone_id);
     const totalMin = Math.max(1, Math.round(Number(exp.total_duration_ms || 0) / 60_000));
-    const etaMs = Number(exp.started_at_utc_ms) + Number(exp.total_duration_ms || 0);
-    const remainMin = Math.max(0, Math.ceil((etaMs - nowMs) / 60_000));
+    const etaMs = Number(exp.eta_utc_ms ?? (Number(exp.started_at_utc_ms) + Number(exp.total_duration_ms || 0)));
+    const targetMs = exp.phase === 'WAITING_ORDER' && exp.waiting_deadline_utc_ms ? Number(exp.waiting_deadline_utc_ms) : etaMs;
     const etaDate = new Date(etaMs);
     const etaClock = `${String(etaDate.getHours()).padStart(2, '0')}:${String(etaDate.getMinutes()).padStart(2, '0')}`;
-    const remainingText =
-      exp.phase === 'WAITING_ORDER' && exp.waiting_deadline_utc_ms
-        ? `Đang chờ chỉ thị: ${formatRemainingHours(exp.waiting_deadline_utc_ms, nowMs).toLowerCase()}`
-        : remainMin > 0
-          ? `Còn ${remainMin} phút`
-          : 'Sắp về tới Trạm';
+    const countdown = formatCountdown(targetMs, nowMs);
+    const remainingText = exp.phase === 'WAITING_ORDER' ? `Chờ chỉ thị · còn ${countdown}` : `Còn ${countdown}`;
     return {
       zoneName: z?.name || exp.zone_id,
       tier: z?.tier,
@@ -159,12 +158,8 @@ export function ActivityDossier({
       totalMin,
       remainingText,
       etaText: exp.phase === 'WAITING_ORDER' ? 'Tạm dừng chờ chỉ thị' : `${etaClock} · ${formatDayClock(etaMs).split(' · ')[0]}`,
-      shortRemaining:
-        exp.phase === 'WAITING_ORDER' && exp.waiting_deadline_utc_ms
-          ? formatRemainingHours(exp.waiting_deadline_utc_ms, nowMs)
-          : remainMin > 0
-            ? `còn ${remainMin}p`
-            : 'sắp về',
+      shortRemaining: countdown,
+      speedLabel: timeScale > 1 ? `Đang chạy tốc độ ${timeScale}x` : 'Tốc độ thực 1x',
     };
   };
 
@@ -215,7 +210,7 @@ export function ActivityDossier({
                 <strong>Pha hiện tại:</strong> {mission.phaseLabel}
               </div>
               <div>
-                <strong>Thời gian:</strong> Tổng {mission.totalMin} phút · <strong>{mission.remainingText}</strong>
+                <strong>Thời gian:</strong> Tổng {mission.totalMin} phút · <strong>{mission.remainingText}</strong> · <span>{mission.speedLabel}</span>
               </div>
               <div>
                 <strong>Dự kiến về trạm:</strong> {mission.etaText}
@@ -588,7 +583,7 @@ export function ActivityDossier({
                             {mission ? `${mission.phaseLabel} · ${mission.shortRemaining}` : STATUS_LABELS[s.status] || s.status}
                           </span>
                         </span>
-                        <small>{mission ? `${bgName} · ${mission.zoneName}` : bgName}</small>
+                        <small>{mission ? `${bgName} · ${mission.zoneName} · ${mission.speedLabel}` : bgName}</small>
                       </span>
                     </button>
                   );

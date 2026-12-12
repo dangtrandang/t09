@@ -7,9 +7,9 @@ import {
   TRAIT_AUTONOMY_HINT,
   TRAIT_LABELS,
   WAITING_TYPE_LABELS,
-  formatRemainingHours,
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
+import { formatCountdown, useLiveSimNow } from '../hooks/useLiveSimNow';
 
 interface PriorityDeskProps {
   data: any;
@@ -19,7 +19,10 @@ interface PriorityDeskProps {
 
 export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
   const pending = data.priority_queue;
-  const nowMs = data.world.simulatedClockUtcMs;
+  const timeScale = Number(data.world?.time_scale || 1);
+  const deadlines = [...(pending.crises ?? []).map((x:any)=>Number(x.soft_deadline_utc_ms)),...(pending.waiting_orders ?? []).map((x:any)=>Number(x.waiting_deadline_utc_ms)),...(pending.external_npc_offers ?? []).map((x:any)=>Number(x.expires_at_utc_ms))];
+  const nowMs = useLiveSimNow(Number(data.world?.sim_now_utc_ms ?? data.world?.simulatedClockUtcMs ?? Date.now()), timeScale, Number(data.world?.syncedAtMs ?? Date.now()), deadlines);
+  const runningSpeed = timeScale > 1 ? ` · Đang chạy tốc độ ${timeScale}x` : '';
   const threats = data.catalogs?.threats ?? {};
   const npcs = data.catalogs?.npcs ?? {};
   const scavMap = new Map<string, any>(data.roster.scavengers.map((s: any) => [s.id, s]));
@@ -65,7 +68,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
             const threatName = def?.name || 'Mối đe dọa chưa rõ';
             const stage1Opts: any[] = c.stage_options?.[1]?.options ?? [];
             const isEscalated = Number(c.stage) === 2;
-            const remaining = formatRemainingHours(c.soft_deadline_utc_ms, nowMs);
+            const remaining = `Còn ${formatCountdown(c.soft_deadline_utc_ms, nowMs)}`;
 
             return (
               <article className={`layered-folio crisis-card ${isEscalated ? 'is-stage-2' : 'is-stage-1'}`} key={c.id}>
@@ -84,7 +87,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                 />
                 <p className="card-desc">{def?.crisis_description || threatName}</p>
                 <p className="meta-line">
-                  Hạn xử lý: <strong>{remaining}</strong>
+                  Hạn xử lý: <strong>{remaining}</strong>{runningSpeed}
                 </p>
 
                 {isEscalated && stage1Opts.length > 0 && (
@@ -142,7 +145,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
             const scav = scavMap.get(e.scavenger_id);
             const zone = zoneMap.get(e.zone_id);
             const trait = scav?.traits?.[0];
-            const remaining = formatRemainingHours(e.waiting_deadline_utc_ms, nowMs);
+            const remaining = `Còn ${formatCountdown(e.waiting_deadline_utc_ms, nowMs)}`;
             const waitingLabel = WAITING_TYPE_LABELS[e.waiting_type] || 'Chờ chỉ thị';
 
             return (
@@ -155,7 +158,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                   Nhân sự: <strong>{scav?.name || 'Chưa rõ'}</strong> · {waitingLabel}
                 </p>
                 <p className="meta-line">
-                  Thời gian chờ còn lại: <strong>{remaining}</strong>
+                  Thời gian chờ còn lại: <strong>{remaining}</strong>{runningSpeed}
                 </p>
                 <div className="risk-box">
                   <div>
@@ -266,7 +269,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
           {npcOffers.slice(0, 2).map(o => {
             const npcDef = npcs[o.npc_id];
             const offerDef = npcDef?.offers?.find((x: any) => x.id === o.offer_id);
-            const remaining = formatRemainingHours(o.expires_at_utc_ms, nowMs);
+            const remaining = `Còn ${formatCountdown(o.expires_at_utc_ms, nowMs)}`;
             const reqKey = `offer-${o.id}`;
             return (
               <article className="note-slip offer-card" key={o.id}>
@@ -275,7 +278,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                   <span className="stamp stamp-steel">GIAO DỊCH</span>
                 </div>
                 <p className="card-desc">{offerDef?.label || 'Đề nghị trao đổi vật tư'}</p>
-                <p className="meta-line">Thời hạn: <strong>{remaining}</strong></p>
+                <p className="meta-line">Thời hạn: <strong>{remaining}</strong>{runningSpeed}</p>
                 <button
                   type="button"
                   className="btn"
@@ -300,7 +303,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
               {npcOffers.slice(2).map(o => {
                 const npcDef = npcs[o.npc_id];
                 const offerDef = npcDef?.offers?.find((x: any) => x.id === o.offer_id);
-                const remaining = formatRemainingHours(o.expires_at_utc_ms, nowMs);
+                const remaining = `Còn ${formatCountdown(o.expires_at_utc_ms, nowMs)}`;
                 const reqKey = `offer-${o.id}`;
                 return (
                   <article className="note-slip offer-card" key={o.id}>
@@ -309,7 +312,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                       <span className="stamp stamp-steel">GIAO DỊCH</span>
                     </div>
                     <p className="card-desc">{offerDef?.label || 'Đề nghị trao đổi vật tư'}</p>
-                    <p className="meta-line">Thời hạn: <strong>{remaining}</strong></p>
+                    <p className="meta-line">Thời hạn: <strong>{remaining}</strong>{runningSpeed}</p>
                     <button
                       type="button"
                       className="btn"

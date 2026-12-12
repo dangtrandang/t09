@@ -26,7 +26,7 @@ function App() {
   const refresh = useCallback(async () => {
     try {
       const next = await apiRequest('/api/state');
-      setData(next);
+      setData({ ...next, world: { ...next.world, syncedAtMs: Date.now() } });
       setLoadError('');
     } catch (err: any) {
       setLoadError(err.message);
@@ -40,6 +40,18 @@ function App() {
     }, Number(data?.world?.time_scale || 1) > 1 ? 1800 : 15000);
     return () => window.clearInterval(timer);
   }, [refresh, data?.world?.time_scale]);
+
+  useEffect(() => {
+    let lastSync = 0;
+    const syncOnDeadline = () => {
+      const now = Date.now();
+      if (now - lastSync < 800) return;
+      lastSync = now;
+      void refresh();
+    };
+    window.addEventListener('t09:sync-state', syncOnDeadline);
+    return () => window.removeEventListener('t09:sync-state', syncOnDeadline);
+  }, [refresh]);
 
   useEffect(() => {
     const onPop = () => setIsAdmin(window.location.pathname === '/admin');
