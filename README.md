@@ -1,0 +1,256 @@
+# Tần Số Cuối — Trạm 09
+
+**Trạm 09** là game quản lý sinh tồn hậu tận thế chạy trên web. Người chơi điều hành một căn cứ, giữ ổn định các nguồn lực, nâng cấp công trình, trang bị và điều phối đội Scavenger tới những khu vực nguy hiểm để tìm vật tư, giải quyết sự cố và khám phá bí mật. Trạng thái thế giới được lưu bền vững trong SQLite; giao diện web và máy chủ cùng dùng một nguồn dữ liệu.
+
+> **Tình trạng dự án:** bản hiện tại gồm game server Fastify/TypeScript, React web companion, SQLite migrations, dữ liệu game YAML, Docker image workflow và bộ test. Các sự kiện quan trọng được mô phỏng bằng seed xác định và ghi vào Event Ledger. Tính năng đồng bộ chính xác thứ tự timeline khi tăng tốc thời gian / Autonomy đang được rà soát; không nên xem các ca tua qua đồng thời nhiều deadline là đã được xác nhận cho bản này.
+
+## Mục lục
+
+- [Bắt đầu chơi](#bắt-đầu-chơi)
+- [Vòng lặp gameplay](#vòng-lặp-gameplay)
+- [Quản lý Trạm 09](#quản-lý-trạm-09)
+- [Đội Scavenger và thám hiểm](#đội-scavenger-và-thám-hiểm)
+- [Đe dọa, thời tiết và NPC](#đe-dọa-thời-tiết-và-npc)
+- [Các tab và giao diện](#các-tab-và-giao-diện)
+- [Thời gian mô phỏng và quản trị](#thời-gian-mô-phỏng-và-quản-trị)
+- [Âm nhạc nền](#âm-nhạc-nền)
+- [Phát triển và kiểm thử](#phát-triển-và-kiểm-thử)
+- [Docker, Dockge và GHCR](#docker-dockge-và-ghcr)
+- [Cấu hình, dữ liệu và migrations](#cấu-hình-dữ-liệu-và-migrations)
+- [API chính](#api-chính)
+- [Cấu trúc repository](#cấu-trúc-repository)
+- [Giới hạn đã biết](#giới-hạn-đã-biết)
+
+## Bắt đầu chơi
+
+### Chạy bằng Docker Compose
+
+Yêu cầu Docker Engine và Docker Compose. Trong production, đặt `ADMIN_TOKEN` thành chuỗi bí mật mạnh, duy nhất; không giữ giá trị mẫu trong `compose.yaml`.
+
+```powershell
+$env:ADMIN_TOKEN = "thay-bang-chuoi-bi-mat-dai-va-ngau-nhien"
+docker compose pull
+docker compose up -d
+```
+
+Mặc định service sử dụng image `ghcr.io/dangtrandang/t09:latest`, cổng `3010` với `network_mode: host`, và lưu database tại `./data/realchill.db` trên host. Truy cập địa chỉ/domain đã cấu hình reverse proxy trỏ tới cổng đó. Kiểm tra trạng thái:
+
+```powershell
+docker compose ps
+docker compose logs -f t09
+```
+
+Endpoint health check là `/health`. Volume `./data:/app/data` giữ tiến trình khi container được tạo lại hoặc nâng image. Sao lưu thư mục `data` trước khi nâng cấp hoặc thao tác quản trị có tính phá hủy.
+
+### Chạy trực tiếp từ source
+
+Yêu cầu Node.js 22 trở lên (workflow CI kiểm thử với Node 24).
+
+```powershell
+npm ci
+npm run validate:config
+npm run typecheck
+npm test
+npm run build
+npm start
+```
+
+Mặc định server nghe ở `0.0.0.0:3000`, database ở `data/t09.sqlite` (trừ khi đặt `DB_PATH`). Mở `http://localhost:3000`. Có thể chọn host/cổng/database qua biến môi trường `HOST`, `PORT`, `DB_PATH`.
+
+Để phát triển frontend bằng Vite, chạy server API riêng và frontend dev server:
+
+```powershell
+npm run dev:web
+```
+
+Vite được cấu hình trong `web/vite.config.ts`; khi build production, tài nguyên frontend được đóng vào `dist/public` và Fastify phục vụ cùng server.
+
+## Vòng lặp gameplay
+
+1. **Giữ Trạm hoạt động:** cân bằng Nước, Lương thực, Điện và Phòng thủ; đầu tư các công trình sản xuất và mở khóa khu vực.
+2. **Chuẩn bị đội:** chọn Scavenger phù hợp, bảo đảm HP/thể lực và trang bị còn độ bền.
+3. **Lập lệnh thám hiểm:** chọn một trong tám khu vực, đọc mức rủi ro, thời gian, chiến lợi phẩm dự kiến và các điều kiện mở khóa.
+4. **Xử lý sự kiện:** khi Scavenger gặp sự cố, Commander chọn hành động trong Khay Việc Cần Ký. Nếu hết cửa sổ chờ, Autonomy quyết định dựa trên tính cách, tình trạng và vật tư có sẵn, sau đó tạo báo cáo.
+5. **Thu hồi kết quả:** nhận loot, xem nhật ký hành trình và báo cáo; trang bị rơi tại Corpse Beacon có thể được thu hồi bởi chuyến đi sau.
+6. **Mở rộng căn cứ:** nâng cấp Radio, Máy Lọc Nước, Vườn Thủy Canh, Bàn Chế Tạo và Lưới Pin/Phòng Thủ để tiến sâu hơn.
+
+Game dùng seed xác định cho các kết quả mô phỏng. Với cùng seed, input và trạng thái, các phép rút ngẫu nhiên trong engine được tái lập; các sự kiện quan trọng được ghi trong `event_ledger`.
+
+## Quản lý Trạm 09
+
+### Tài nguyên và Tê liệt
+
+- **Nước, Lương thực, Điện:** bị tiêu hao theo nhịp ngày; công trình và thời tiết ảnh hưởng sản lượng.
+- **Phòng thủ:** chỉ thay đổi bởi hành động/sự kiện, không tự giảm theo tiêu hao hằng ngày.
+- **Sàn sinh tồn:** Heartbeat giữ Nước/Lương thực/Điện không tụt dưới 10 chỉ bởi tiêu hao nền.
+- **Stasis/Tê liệt:** từng tài nguyên có trạng thái khóa riêng. Tài nguyên chạm 10 có thể kích hoạt khóa tương ứng; cần hồi lên ngưỡng 20 để gỡ. Tê liệt Nước khóa hành động hồi phục tiêu thụ nước; Điện ảnh hưởng hoạt động cần điện/nâng cấp; Lương thực giới hạn thể lực và khóa một số chuyến Tier cao.
+- Công trình hư hại hoặc nhiễm bẩn giảm hiệu suất cho tới khi được sửa; nâng cấp cấp công trình tối đa là 4.
+
+### Công trình
+
+| Công trình | Vai trò |
+| --- | --- |
+| Trạm Radio (`radio_station`) | Mở khóa Tier khu vực cao hơn; cấp cao tăng cơ hội phát hiện Blind Vault. |
+| Máy Lọc Nước (`water_purifier`) | Tạo Nước; cấp cao hỗ trợ giảm nhiễm xạ khi nghỉ. |
+| Vườn Thủy Canh (`hydroponic_garden`) | Tạo Lương thực. |
+| Bàn Chế Tạo (`workbench`) | Mở cấp công thức và giảm một số chi phí ở cấp cao. |
+| Lưới Pin & Phòng Thủ (`solar_grid`) | Tạo Điện và mở rộng giới hạn Phòng thủ. |
+
+Chi phí nâng cấp, hiệu suất, hiệu ứng thời tiết, công thức và vật phẩm đặt trong `config/*.yaml`; giao diện Admin có thể xem nội dung cấu hình máy chủ đang nạp.
+
+## Đội Scavenger và thám hiểm
+
+### Nhân sự
+
+Mỗi người có HP, Thể lực, Nhiễm xạ, Tinh thần, nghề và Trait. Nghề cung cấp lợi thế/trade-off khác nhau; Trait định hướng cách nhân vật tự quyết khi Commander không kịp phản hồi. Chỉ nhân sự còn sống được tính vào giới hạn đội hình; cap hiện tại là **6 người còn sống**. Chiêu mộ trong phiên bản hiện tại miễn phí. Người đã hy sinh được lưu ở tab **Di sản · Đã hy sinh**, không còn tính vào cap và không xuất hiện trong đội hình hoạt động.
+
+Trang bị gồm các slot vũ khí, giáp và phụ kiện. Độ bền về 0 làm trang bị tạm mất hiệu lực, không xóa vật phẩm; có thể sửa bằng vật tư/công thức phù hợp. Điều trị và nghỉ ngơi tiêu thụ vật tư theo hành động.
+
+### Tám khu vực
+
+| Tier | Khu vực | Thời lượng cấu hình | Điều kiện chính |
+| --- | --- | ---: | --- |
+| 1 | Khu Tập Thể Cũ | 15 phút | Radio cấp 1 |
+| 1 | Chợ Đầu Mối Hoang | 20 phút | Radio cấp 1 |
+| 2 | Bệnh Viện Dã Chiến | 30 phút | Radio cấp 2 |
+| 2 | Trạm Biến Áp | 35 phút | Radio cấp 2, cần Mảnh bản đồ |
+| 3 | Hầm Metro Ngập Nước | 45 phút | Radio cấp 3, cần Mặt nạ lọc khí |
+| 3 | Cảng Container | 55 phút | Radio cấp 3, cần Mảnh bản đồ |
+| 4 | Phòng Thí Nghiệm Nghiên Cứu | 75 phút | Radio cấp 4, cần Đồ bảo hộ chống xạ |
+| 4 | Tháp Phát Sóng | 90 phút | Radio cấp 4 và yêu cầu manh mối/cốt truyện |
+
+Thời lượng và yêu cầu chính thức được định nghĩa trong `config/zones.yaml` (bảng trên là hướng dẫn tổng quan). Các pha chuyến đi gồm di chuyển ra ngoài, khảo sát, quay về và chờ nhận kết quả. Sự cố có thể tạm dừng hành trình và yêu cầu Commander chọn phương án; cửa sổ FIELD mặc định 12 giờ, STRATEGIC 24 giờ. Khi kỳ ngộ được tự quyết, game tạo báo cáo Autonomy gồm vấn đề, thời gian chờ, lý do, hành động và kết quả/hậu quả.
+
+### Hy sinh và Corpse Beacon
+
+Nhân sự có thể hy sinh ngoài thực địa khi HP cạn. Trạm, kho, bản đồ và NPC không bị xóa cùng nhân vật. Trang bị rơi được lưu thành tín hiệu di vật tại khu vực tử nạn; một nhân sự khác có thể quay lại khu đó và hoàn thành chuyến trở về an toàn để thu hồi. Tab tưởng niệm hiển thị nghề, nơi/thời điểm tử nạn khi có dữ liệu, thông tin chuyến cuối và trạng thái di vật.
+
+## Đe dọa, thời tiết và NPC
+
+- **Ba hệ đe dọa:** Thú Biến Dị, Thực Vật Biến Dị và Phiến Quân Lang Thang. Áp lực tích tụ có thể tạo các manh mối báo trước, sau đó mở Crisis; hàng đợi Crisis được giới hạn và có thời gian hồi riêng.
+- **Khủng hoảng:** người chơi lựa chọn phương án xử lý và trả chi phí. Khủng hoảng Phiến Quân có cửa sổ mềm dài hơn; hết hạn có thể chuyển giai đoạn, không đồng nghĩa tự động xử thua.
+- **Thời tiết:** có các mã thời tiết cấu hình sẵn, ảnh hưởng tài nguyên và/hoặc chuyến đi. Tích hợp RSS/LLM mặc định tắt; engine có dữ liệu fallback xác định.
+- **NPC bên ngoài:** Old Hung, Dr. Mai, Tuấn Spark và Red Crow có độ tin cậy, vị trí, giao dịch và lịch sử tương tác. Tác động từng giao dịch/cửa sổ được cấu hình trong YAML.
+- **Blind Vault:** các khám phá có thể chứa loot, sự kiện hoặc mảnh truyện. Nội dung chưa mở được bảo vệ khỏi API Admin công khai.
+- **Event Ledger:** lưu sự kiện, điều kiện, seed, kết quả và hệ quả để hỗ trợ kiểm tra lịch sử.
+
+## Các tab và giao diện
+
+Giao diện chính chia thành:
+
+- **Trạm 09:** tổng quan căn cứ, tài nguyên, công trình, thời tiết và trạng thái vận hành.
+- **Đội ngũ:** đội hình sống, hồ sơ chỉ số/trang bị/điều trị, chiêu mộ; sub-tab Di sản cho người đã hy sinh.
+- **Khu vực:** lưới khu vực, loot/rủi ro/điều kiện và modal lập lệnh thám hiểm.
+- **Chế tạo:** công thức, nguyên liệu và thao tác chế tạo.
+- **Thế giới & Sổ cái:** NPC, hoạt động và lịch sử lãnh đạo tùy dữ liệu.
+- **Khay Việc Cần Ký:** lệnh sự cố, Crisis, báo cáo và đề nghị cần người chơi phản hồi.
+- **Quản trị & Mô phỏng (`/admin`):** điều khiển tốc độ, tua giờ, chạy Heartbeat, tạo kịch bản thử, xem Ledger/cấu hình và đặt lại thế giới.
+
+Giao diện có thanh điều hướng mobile và được kiểm tra responsive. Playlist nền có nút bài trước/kế tiếp, phát lặp theo danh sách và báo lỗi rõ khi không thể tải/phát âm thanh.
+
+## Thời gian mô phỏng và quản trị
+
+Đồng hồ game được lưu theo UTC milliseconds; UI trình bày theo giờ địa phương. Admin có các mức `1x`, `2x`, `5x`, `20x`, `100x` và các nút tua `+1h`, `+6h`, `+12h`, `+24h`, `+36h`. Đây là công cụ kiểm thử/mô phỏng, nên cần dùng cẩn trọng trên thế giới đang chơi thật.
+
+Trang quản trị tại `/admin` yêu cầu token khi máy chủ được cấu hình `ADMIN_TOKEN`. Token được lưu trong `localStorage` của trình duyệt hiện tại. Nếu chạy production mà thiếu biến này, các route quản trị bị khóa; nếu sử dụng, hãy thay giá trị mặc định trong Compose bằng secret riêng, không chia sẻ qua ảnh chụp/log và không commit secret vào Git.
+
+Các thao tác **Đặt lại thế giới** xóa tiến trình hiện tại và tạo seed mới; thao tác không thể hoàn tác. Sao lưu database trước khi dùng.
+
+## Âm nhạc nền
+
+Các file âm thanh được đặt tại `web/public/assets/audio/`. Server liệt kê `.mp3`, `.ogg`, `.wav` qua `GET /api/audio/tracks` theo thứ tự tên file. Thêm file có quyền sử dụng vào thư mục này rồi build/deploy lại để playlist nhận file mới. Trình duyệt cần tương tác người dùng để cho phép phát âm thanh; nếu danh sách trống hoặc codec không phát được, giao diện phải báo trạng thái thay vì giả vờ đang phát.
+
+## Phát triển và kiểm thử
+
+Cài dependencies đúng lockfile:
+
+```powershell
+npm ci
+```
+
+Các lệnh thường dùng:
+
+| Lệnh | Tác dụng |
+| --- | --- |
+| `npm run validate:config` | Kiểm tra cú pháp YAML và liên kết ID cấu hình. |
+| `npm run typecheck` | TypeScript strict typecheck, không phát sinh build output. |
+| `npm test` | Chạy toàn bộ Vitest suite. |
+| `npm run build` | Build web static và compile backend vào `dist`. |
+| `npm run dev:web` | Khởi chạy Vite dev server cho frontend. |
+| `npm run simulate:balance` | Chạy mô phỏng audit cân bằng. |
+| `npm start` | Chạy server đã build. |
+
+Trước khi gửi thay đổi, nên chạy lần lượt `validate:config`, `typecheck`, `test`, `build`, và `git diff --check`. Test hiện bao phủ migration, state/engine, timeline, API, âm thanh và hồi quy giao diện/nghiệp vụ. Không sửa migration đã chạy trên môi trường production; thay đổi schema cần migration mới, tăng version và kiểm tra nâng cấp dữ liệu cũ.
+
+## Docker, Dockge và GHCR
+
+Repository có `Dockerfile` multi-stage: build frontend/backend ở stage Node, sau đó tạo runtime image. `compose.yaml` dùng `ghcr.io/dangtrandang/t09:latest`, mount `./data:/app/data`, health check `/health` và restart policy.
+
+GitHub Actions workflow `.github/workflows/docker-publish.yml` chạy khi push lên `main` hoặc chạy thủ công (`workflow_dispatch`). Gate trước build image thực hiện `npm ci`, `validate:config`, `typecheck`, `npm test`; chỉ khi pass mới build/push GHCR với tag nhánh `latest` và SHA. Khi workflow publish xong, Dockge có thể kéo image mới:
+
+```powershell
+docker compose pull
+docker compose up -d
+```
+
+Trong UI Dockge, thao tác Update cần kéo image mới; nếu workflow chưa thành công, registry vẫn giữ image cũ. Kiểm tra run trong tab Actions và image/tag trên GHCR trước khi nâng production. Không dùng `docker compose down -v` nếu muốn giữ database.
+
+## Cấu hình, dữ liệu và migrations
+
+- **Gameplay/config:** `config/*.yaml`, được load/validate lúc server khởi động. Thay đổi config phải qua `npm run validate:config`.
+- **Database:** SQLite; mặc định local là `data/t09.sqlite`, container dùng `/app/data/realchill.db`.
+- **Migrations:** `src/db/migrations/001_init.sql` trở đi được áp dụng theo version. Các file migration cũ là lịch sử schema; không sửa ngược migration đã triển khai. Thêm migration mới để mở rộng schema an toàn.
+- **Logs:** `docker compose logs`; Event Ledger là lịch sử sự kiện trong DB, không thay thế backup.
+- **Backup:** dừng/đóng băng ghi nếu có thể rồi sao lưu file SQLite cùng các file `-wal`/`-shm` khi tồn tại, hoặc dùng SQLite backup API thích hợp. Không đặt database production trong container filesystem không có volume.
+
+## API chính
+
+Các route hiện hành nằm trong `src/api/app.ts` (không nhầm với API versioned trong tài liệu thiết kế cũ):
+
+| Route | Mục đích |
+| --- | --- |
+| `GET /health` | Health check. |
+| `GET /api/state` | Đồng bộ timeline rồi trả trạng thái thế giới, trạm, đội, chuyến đi, queue, loot và catalogs. |
+| `GET /api/risk?scavengerId=…&zoneId=…` | Tính preview rủi ro chuyến đi. |
+| `GET /api/audio/tracks` | Danh sách file playlist. |
+| `POST /api/actions/dispatch` | Cử nhân sự đi thám hiểm. |
+| `POST /api/actions/order` | Trả lời sự kiện hiện trường. |
+| `POST /api/actions/heartbeat` | Chạy nhịp sinh tồn thủ công. |
+| `POST /api/actions/station/*` | Công trình, chế tạo, trang bị, hồi phục và chiêu mộ. |
+| `POST /api/actions/crisis/:id/resolve` | Chọn phương án giải quyết Crisis. |
+| `/api/admin/*` | Điều khiển thời gian, tài nguyên thử nghiệm, ledger, cấu hình và reset; cần token nếu cấu hình. |
+
+Schema body/validation là nguồn chính xác cho từng lệnh; xem `src/api/app.ts` và component tương ứng. API Admin không nên public trực tiếp ra Internet mà không có reverse proxy/TLS và secret mạnh.
+
+## Cấu trúc repository
+
+```text
+.
+├── .github/workflows/     # CI gate và publish image GHCR
+├── config/                # YAML game data: zones, items, threats, weather, NPCs…
+├── src/
+│   ├── api/               # Fastify routes, bootstrap và state projection
+│   ├── db/                # SQLite connection và migrations
+│   ├── engine/            # Expedition, autonomy, heartbeat, station, world…
+│   ├── config/            # Loader/validator cho YAML
+│   └── sim/               # Mô phỏng cân bằng
+├── tests/                 # Vitest regression và engine/API tests
+├── tools/                 # Kiểm tra CDP/headless và công cụ phát triển
+├── web/
+│   ├── src/               # React UI, components, hooks và styles
+│   └── public/assets/     # Ảnh, âm thanh và static assets
+├── Dockerfile
+├── compose.yaml
+└── package.json
+```
+
+## Giới hạn đã biết
+
+- RSS/LLM không phải dependency bắt buộc của game loop và mặc định tắt; không kỳ vọng nội dung động từ nguồn ngoài nếu chưa cấu hình/tích hợp.
+- `time_scale` và tua giờ là công cụ mô phỏng mạnh. Với một lần nhảy qua nhiều sự kiện/deadline, timeline Expedition/Autonomy cần được kiểm chứng cho đúng thứ tự nhân quả trước khi dựa vào nó trong production. Báo lỗi kèm seed, phase, thời gian mô phỏng và log liên quan để có thể tái lập.
+- Local development dùng dữ liệu database tách biệt với volume production. Không copy database live vào test hoặc chạy reset trên nhầm instance.
+- `GAME_BUILD_SPEC.md` là tài liệu thiết kế/lịch sử rộng hơn; README này mô tả route, lệnh và cách deploy theo repository hiện tại.
+
+## Giấy phép và nội dung
+
+Chỉ thêm hình ảnh, nhạc và nội dung mà dự án có quyền sử dụng. Nếu phân phối repository hoặc Docker image công khai, hãy bổ sung giấy phép phù hợp cho mã nguồn và ghi attribution/điều khoản riêng cho mọi tài sản bên thứ ba.
