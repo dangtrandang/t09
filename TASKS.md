@@ -1,0 +1,312 @@
+# T09 — TRẠM 09: BẢNG ĐIỀU PHỐI TASK & LỘ TRÌNH NÂNG CẤP (`M11` → `M14`)
+
+> **Tài liệu tối cao (Source of Truth):** Mọi thiết kế, schema, logic mô phỏng và văn bản đều phải tuân thủ bất biến tại [00-T09-MASTER-CORE.md](00-T09-MASTER-CORE.md), đối chiếu cùng [01-world-design.md](01-world-design.md), [Gamecore.md](Gamecore.md), [GAME_BUILD_SPEC.md](GAME_BUILD_SPEC.md) và [12file.md](12file.md).
+
+---
+
+## 1. Trạng thái Hiện tại (Current Status)
+
+- **Nhánh Git & Commit nền:** `main` @ `8aa08c9` (`feat(m10.1): add 1-click suggested quick-resupply bar & update README`)
+- **Các mốc đã hoàn tất (`M1` → `M10.1`):**
+  - `M1–M4`: Core Engine (SQLite WAL, Deterministic RNG, Append-only Event Ledger + 6 `leadership_tags`, Floor 10 / Wake 20 hysteresis, Threat/Crisis Stage 1→2, Scavenger Autonomy 12h/24h, External NPCs, 14 YAML configs + Zod validator).
+  - `M5–M6.1`: Web Companion (Sepia Bunker Dossier), Timeline FSM đóng băng ETA khi `WAITING_ORDER`, Nhật ký hành trình theo thời gian, Tab Chế tạo, Di sản (`Corpse Beacon`) & Audio playlist.
+  - `M7–M8`: Hiển thị chi phí nâng cấp & điều kiện mở khu vực, bể ứng viên tuyển mộ xoay vòng 12h (`recruit_pool_candidates`), hàng đợi thi công nâng cấp & chế tạo theo thời gian thực (`station_jobs`).
+  - `M9`: Xác thực Chỉ huy (HttpOnly cookie), giải ngũ Scavenger, chân dung 1:1, icon chế tạo, unlock audio trên mobile.
+  - `M10–M10.1`: Android installable PWA, VAPID Web Push + Background timeline ticker, Tiếp tế Trạm 09 từ kho (kèm thanh gợi ý 1-click) & sửa độ bền trang bị bằng `repair_kit`.
+- **Database Migration cuối cùng hiện có:** `src/db/migrations/009_m10_push.sql`
+  - **Bắt buộc:** Mọi migration mới từ `M11` trở đi **phải đánh số tuần tự từ `010_` trở đi** (`010_*.sql`, `011_*.sql`, ...). Không sửa các migration `001_`–`009_` đã áp dụng.
+- **Trạng thái Ảnh minh họa (`web/public/assets/sketches/`):**
+  - Hiện có **`28/30` slot ảnh** (`18 .jpg` + `10 .png`, tổng **`16.99 MB`**), chưa chuyển sang `.webp`.
+  - Còn thiếu **`2` ảnh chân dung nghề tuyển mới**: `scavengers/mechanic` và `scavengers/night_guard`.
+
+---
+
+## 2. Đang thực hiện & Bàn giao (Handover Notes)
+
+> *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
+
+- **Ngày cập nhật:** 2026-12-12
+- **Trạng thái hiện tại:** Đã hoàn tất Audit toàn diện codebase + 5 file docs và khởi tạo `TASKS.md`. Chưa chỉnh sửa code.
+- **Mốc / Task ID đang mở:** Sẵn sàng khởi động **`M11.1`** (hoặc chốt commit `docs(roadmap): create TASKS.md for M11-M14` trước).
+- **Files đang chạm:** `TASKS.md` (chỉ tạo mới, chưa commit).
+- **Test / Build gần nhất:** Chưa chạy ở phiên lập kế hoạch (trước đó `M10.1` xanh toàn bộ).
+- **Ghi chú bàn giao cho phiên kế tiếp:**
+  - Nếu người dùng duyệt `TASKS.md` → commit `docs(roadmap): create TASKS.md for M11-M14` trước rồi mới bắt tay vào `M11`.
+  - Khi làm `M11.1`, kiểm tra công cụ chuyển WebP sẵn có trên máy (Node `sharp` hoặc CLI `cwebp`/script tự viết) để giữ chất lượng tranh Sepia nhưng tổng 28 ảnh `< 2.5 MB`.
+  - Khi sang `M14`, cần chốt nhanh 3 điểm Nhóm B trong `01-world-design.md` (định mức tiêu hao tài nguyên của cư dân, khung 3–4 dân khởi đầu, ngưỡng đình công/lật đổ) trước khi viết migration.
+
+---
+
+## 3. Quy tắc Làm việc Bắt buộc (Working Rules)
+
+1. **Cập nhật tiến độ tức thì:** Làm xong subtask nào thì đánh dấu `[x]` ngay vào `TASKS.md` và ghi tóm tắt ngắn vào mục **Đang thực hiện & Bàn giao** trước khi kết thúc phiên.
+2. **Bảo toàn bất biến T09 (`00-T09-MASTER-CORE.md`):**
+   - **Realchill:** Offline không tự phá Trạm, không giết nhân sự/cư dân ở căn cứ, không xóa kho, không auto-loss Crisis.
+   - **Facts-First & Deterministic:** Tuyệt đối không dùng `Math.random()` trong `src/engine/*`. LLM chỉ diễn đạt từ `Facts` đã kiểm chứng + Zod Guardrails, 100% có YAML fallback.
+   - **Sync Core vs. Async Side-Channel:** Mọi thao tác mạng (RSS fetch, gọi LLM) chạy bất đồng bộ bên ngoài `db.transaction()` / `withTx()`, ghi vào bảng cache SQLite; engine chỉ đọc đồng bộ.
+3. **Chất lượng & Git hygiene:**
+   - Trước mỗi commit mốc, bắt buộc chạy pass sạch: `npm run validate:config`, `npm run typecheck`, `npm test`, `npm run build` (và `npm run simulate:balance` với các mốc đụng tới combat/economy như `M12`).
+   - Commit local gọn gàng theo từng mốc/subtask hợp lý (Conventional Commits). **Chỉ `git push` khi người dùng yêu cầu rõ ràng.**
+
+---
+
+## 4. Lộ trình Chi tiết 4 Mốc Nâng cấp (`M11` → `M14`) & Assets
+
+### M11 (Giai đoạn A) — UX Boong-ke, Dọn Wall-of-text & Tăng tốc Tải ảnh
+
+> **Mục tiêu:** Cắt giảm thời gian tải giao diện & băng thông ảnh từ `16.99 MB` xuống `< 2.5 MB`, triệt tiêu chuỗi 404 cascade, gỡ thao tác dev khỏi giao diện người chơi và biến Bàn chỉ huy thành giao diện gọn, dễ quét mắt (không wall-of-text).
+
+- [ ] **`M11.1` — Chuyển đổi 28 ảnh `sketches/` sang `.webp` & loại bỏ 404 cascade**
+  - **Nội dung:**
+    - Chuyển toàn bộ 28 ảnh hiện có (`18 .jpg` 1152×864 / 864×1152 và `10 .png` 320×320) sang định dạng `.webp` tối ưu kích thước hiển thị thực tế sao cho **tổng dung lượng toàn thư mục `< 2.5 MB`**.
+    - Sửa `web/src/assets/resolver.ts`: loại bỏ cơ chế thử mù 3 đuôi `['webp', 'png', 'jpg']` gây 2–6 request 404 tuần tự; chỉ định rõ định dạng chuẩn `.webp` (hoặc manifest ảnh hợp lệ cho các slot đã có).
+    - Thêm `decoding="async"` (và giữ `loading="lazy"`) trong `web/src/components/SketchFrame.tsx`.
+  - **File dự kiến:** `web/public/assets/sketches/**/*`, `web/src/assets/resolver.ts`, `web/src/components/SketchFrame.tsx`.
+  - **Tiêu chí hoàn thành (DoD):** Tổng dung lượng `web/public/assets/sketches/` `< 2.5 MB`; mở tất cả 5 tab không phát sinh 404 ảnh thừa (trừ 2 slot `mechanic`/`night_guard` chưa sinh hoặc đã có fallback hợp lệ không bắn 404 lặp).
+
+- [ ] **`M11.2` — Nén HTTP (`@fastify/compress`) & `Cache-Control` 7 ngày cho ảnh**
+  - **Nội dung:**
+    - Cài và đăng ký `@fastify/compress` trong `src/api/app.ts` để nén gzip/brotli cho API JSON và static assets văn bản (JS/CSS/HTML).
+    - Cấu hình `@fastify/static` (hoặc hook `onSend`) trả `Cache-Control: public, max-age=604800` (7 ngày) cho `/assets/sketches/*` (giữ `no-cache` cho `/sw.js` và `/manifest.webmanifest`).
+    - Cân nhắc bổ sung chiến lược cache-first / stale-while-revalidate gọn cho `/assets/sketches/*` trong `web/public/sw.js` (nếu phù hợp, không ảnh hưởng cập nhật app shell).
+  - **File dự kiến:** `package.json`, `package-lock.json`, `src/api/app.ts`, `web/public/sw.js`.
+  - **Tiêu chí hoàn thành (DoD):** Response `/api/state` và JS/CSS có `Content-Encoding: gzip|br`; response `/assets/sketches/*.webp` trả đúng header `Cache-Control` 7 ngày (`max-age=604800`); test API kiểm tra header pass.
+
+- [ ] **`M11.3` — Làm sạch Tab `Trạm 09`, gom `PwaPushPanel` & sửa bug `defense_max` của `solar_grid`**
+  - **Nội dung:**
+    - Gỡ hoàn toàn nút dev `Chạy nhịp sinh tồn` khỏi Tab `Trạm 09` (`web/src/components/ActivityDossier.tsx`); chỉ giữ nút này trong `AdminConsole.tsx`.
+    - Di chuyển `PwaPushPanel` ra khỏi phần thân Tab `Trạm 09`, đưa vào ngăn/popover `⚙ Thiết bị` gọn gàng trên `TopCommandBar.tsx` (giữ đủ tính năng Cài App, Bật/Tắt Push, Gửi thử).
+    - Làm gọn nút `Gia cố phòng thủ`: tách hiển thị chi phí (`3 Phế liệu · 4 Điện → +8 Phòng thủ`) và lý do khóa ra ngoài thẻ `<button>` để nút ngắn gọn, rõ trạng thái.
+    - Sửa bug `solar_grid`: khi `completeStationJobs()` hoàn tất nâng cấp `solar_grid` lên cấp `2/3/4` (và kiểm tra cả khi bootstrap), cập nhật lại `base_resources.defense_max = base_defense_max + defense_max_bonus` (40 + 15/30/45/60) theo `config/resources.yaml` & `config/buildings.yaml`.
+  - **File dự kiến:** `src/engine/station.ts`, `src/api/app.ts`, `web/src/components/ActivityDossier.tsx`, `web/src/components/TopCommandBar.tsx`, `web/src/components/PwaPushPanel.tsx`, `web/src/style.css`.
+  - **Tiêu chí hoàn thành (DoD):** Tab `Trạm 09` không còn nút `Chạy nhịp sinh tồn` và không còn khối PWA lớn ở giữa trang; nâng cấp `solar_grid` tăng đúng trần `defense_max` trong DB & UI; có unit test xác nhận `defense_max`.
+
+- [ ] **`M11.4` — Dọn Wall-of-text & sửa lỗi hiển thị trên Giao diện Chơi chính**
+  - **Nội dung:**
+    - `TopCommandBar.tsx`: chuyển dòng `.resource-legend` dài sang biểu tượng/tooltip `?` gọn cạnh khu vực tài nguyên; hiển thị tóm tắt bản tin radio `web_bulletin` của thời tiết hiện tại (gọn, dễ đọc).
+    - `PriorityDesk.tsx`:
+      - Bỏ câu giải thích luật autonomy 12h/24h lặp lại ở từng thẻ `WAITING_ORDER`.
+      - Format tiếng Việt sạch cho `outcome_and_consequences` trong Phiếu Tường Trình 5 phần thay vì in raw `JSON.stringify(v)`.
+      - Ẩn hoặc disable rõ ràng nút `Thương lượng (NEGOTIATE)` khi mối đe dọa không phải `roaming_raiders` (không để người chơi bấm vào rồi ăn lỗi 400).
+      - Làm gọn câu mô tả trong các nút chiến thuật (`i18n.ts`).
+    - `ActivityDossier.tsx`:
+      - Bỏ câu lặp giải thích luật autonomy 12h/24h ở Tab `Đội ngũ` và Modal `Lập Lệnh Thám Hiểm`.
+      - Chống trùng lặp cảnh báo khóa trong Modal `Lập Lệnh Thám Hiểm` (hiện 1 hộp lý do hợp nhất thay vì lặp 3 lần cùng lỗi `food_stasis`).
+      - Rút gọn văn bản hướng dẫn dài ở hộp Tiếp tế khẩn, thẻ Công trình, thẻ Công thức chế tạo và hộp Corpse Beacon.
+      - Gỡ khối `Kho vật tư` bị trùng ở Tab `Thế giới & Sổ cái` (giữ một nguồn duy nhất tại Tab `Chế tạo`).
+  - **File dự kiến:** `web/src/components/TopCommandBar.tsx`, `web/src/components/PriorityDesk.tsx`, `web/src/components/ActivityDossier.tsx`, `web/src/lib/i18n.ts`, `web/src/style.css`.
+  - **Tiêu chí hoàn thành (DoD):** Không còn `JSON.stringify` lộ ra UI; không còn lỗi khóa lặp 3 lần hay nút `NEGOTIATE` bấm vào báo lỗi 400; giao diện gọn trên cả Desktop lẫn Mobile (390px).
+
+- [ ] **`M11.5` — Kiểm thử & Nghiệm thu M11**
+  - **Nội dung:** Chạy `validate:config`, `typecheck`, `test`, `build`; kiểm tra thực tế trên trình duyệt (Desktop + Mobile) về dung lượng transfer, HTTP headers, 0 console/404 thừa; commit local gọn cho `M11`.
+  - **Tiêu chí hoàn thành (DoD):** Toàn bộ test pass, build xanh, xác nhận bằng số liệu đo thực tế trước khi chuyển sang `M12`.
+
+- [ ] **`M11.6` — Tự hồi phục thụ động khi Scavenger ở Trạm (`Passive Base Recovery`)**
+  - **Nội dung:**
+    - Bổ sung migration `010_m11_passive_recovery.sql` (lưu mốc `last_recovery_at_utc_ms` / phần dư tích lũy chính xác theo giây/phút của `simNow` để không mất phần lẻ khi chạy `1x–100x`).
+    - Trong `advanceTimeline(simNow)` (`src/engine/station.ts` / `src/api/app.ts`), áp dụng hồi phục chậm theo giờ mô phỏng cho mọi Scavenger còn sống đang ở trạng thái `IDLE` tại Trạm:
+      - **Thể lực:** `+6 / giờ` (kẹp trần `60` nếu đang `food_stasis`, bình thường tới trần tối đa `100`).
+      - **Máu:** `+2 / giờ` (giảm một nửa còn `+1 / giờ` hoặc tạm ngừng nếu đồng thời bật cả `water_stasis` & `food_stasis`).
+      - **Tinh thần:** `+2 / giờ` (hồi dần tới ngưỡng ổn định `80`).
+      - **Nhiễm xạ:** `-1 / 2 giờ` (tạm ngừng khi `water_stasis` đang bật — muốn giải nhanh vẫn cần dùng Thuốc giải xạ).
+    - Trên UI (`Tab Đội ngũ` & `Tab Trạm 09`), hiển thị 1 dòng trạng thái ngắn gọn kiểu *"Đang hồi phục tự nhiên tại Trạm..."* khi chỉ số nhân sự ở Trạm chưa đầy; nút `Nghỉ ngơi` / `Dùng vật tư` dùng để hồi tức thì.
+    - Viết test kiểm chứng hồi phục thụ động khi tua `+4h` / `+12h`, tích lũy không mất phần lẻ và bị kẹp trần khi `food_stasis` / `water_stasis`.
+  - **File dự kiến:** `src/db/migrations/010_m11_passive_recovery.sql`, `src/engine/station.ts`, `src/api/app.ts`, `web/src/components/ActivityDossier.tsx`, `tests/m11_ux_recovery.test.ts`.
+  - **Tiêu chí hoàn thành (DoD):** Scavenger ở Trạm tự hồi phục đều đặn theo đồng hồ mô phỏng không bị mất phần lẻ, tuân thủ giới hạn `stasis`, UI hiển thị trạng thái gọn gàng, test pass 100%.
+
+---
+
+### M12 (Giai đoạn B) — Đa dạng Scavenger (`R/SR/SSR`), Người Thức Tỉnh & Lý do Chiến đấu
+
+> **Mục tiêu:** Biến từng Scavenger thành nhân sự có cá tính thực chiến khác biệt (không còn 100/100 giống hệt nhau), mở vòng lặp săn **Tinh thạch dị biến** để đột phá **Người Thức Tỉnh**, và tạo lý do rõ ràng/đánh đổi thật giữa `FIGHT` vs `COUNTERMEASURE` vs `RETREAT` vs `NEGOTIATE`.
+
+- [ ] **`M12.1` — Migration `011_` & Mở rộng Schema/Chỉ số Đa dạng cho Scavenger (`R/SR/SSR`, `Perks`)**
+  - **Nội dung:**
+    - Tạo migration `src/db/migrations/011_m12_scavenger_diversity.sql` bổ sung vào `scavengers` (và `recruit_pool_candidates`):
+      - Trần & chỉ số riêng: `max_hp`, `max_stamina`, `speed` (hoặc `speed_pct`), `base_combat_power`, `loot_bonus_pct`.
+      - Phẩm chất & kỹ năng: `rarity` (`'R' | 'SR' | 'SSR'`), `passive_perks_json` (nội tại riêng), `awakening_stage` (`0..3` hoặc cờ `is_awakened` + cấp bậc).
+    - Tạo config `config/scavenger_rarities.yaml` (hoặc mở rộng `backgrounds.yaml`) quy định biên chỉ số, tỉ lệ ra `R / SR / SSR` trong bể chiêu mộ 12h, và danh sách Nội tại (`Perks`) có hiệu ứng deterministic rõ ràng.
+    - Cập nhật `bootstrapWorld()`, `resetWorld()`, `ensureRecruitPool()`, `recruitScavenger()`, `healScavenger()`, `restScavenger()`, `previewExpedition()` dùng `max_hp`/`max_stamina` riêng thay vì hardcode `100`.
+    - Đồng bộ hoặc loại bỏ nhánh sinh ứng viên cũ `scavenger_candidates` (cứng 100/100) ở `expedition.ts` khi Scavenger hy sinh để thống nhất với `recruit_pool_candidates`.
+  - **File dự kiến:** `src/db/migrations/011_m12_scavenger_diversity.sql`, `config/scavenger_rarities.yaml` (hoặc `config/backgrounds.yaml`), `src/config/schemas.ts`, `src/config/loader.ts`, `src/api/app.ts`, `src/engine/station.ts`, `src/engine/expedition.ts`.
+  - **Tiêu chí hoàn thành (DoD):** Mỗi Scavenger có `max_hp`, `max_stamina`, tốc độ, chiến lực, khả năng loot, hạng `R/SR/SSR` và nội tại riêng; hồi máu/nghỉ ngơi chặn đúng theo `max_hp`/`max_stamina` cá nhân; migration chạy an toàn trên DB có sẵn dữ liệu cũ.
+
+- [ ] **`M12.2` — Nối `9/12` Modifier Nghề nghiệp từ `backgrounds.yaml` vào Engine thực chiến**
+  - **Nội dung:** Hiện thực hóa toàn bộ modifier đang bị bỏ quên của 5 nghề trong `config/backgrounds.yaml`:
+    - `courier`: `expedition_time_pct` (-15% thời gian đi), `combat_power_pct` (-10% sức chiến đấu).
+    - `night_guard`: `climbing_time_pct` (+10% thời gian ở zone `needs_climbing: true`), `bad_weather_morale_bonus` (+5 tinh thần khi thời tiết xấu).
+    - `electrician`: `electric_loot_bonus_pct` (+25% lượng/tỉ lệ đồ điện tử & pin).
+    - `field_medic`: `med_heal_bonus_pct` (+30% hiệu quả thuốc hồi phục), `safe_trip_hp_regen` (+5 HP sau chuyến về an toàn), `extra_loot_slots` (-1 ô loot phụ).
+    - `mechanic`: `durability_wear_reduction_pct` (-25% hao mòn gear), `repair_bonus_pct` (+25% hiệu quả sửa đồ), `rest_water_cost_pct` (+15% chi phí nước khi nghỉ).
+  - **File dự kiến:** `src/engine/expedition.ts`, `src/engine/station.ts`, `src/engine/heartbeat.ts` (nếu cần).
+  - **Tiêu chí hoàn thành (DoD):** 12/12 modifier trong `backgrounds.yaml` đều có hiệu ứng thực tế trong engine và có unit test kiểm chứng từng nghề.
+
+- [ ] **`M12.3` — Cơ chế Người Thức Tỉnh & Tinh thạch Dị biến (`mutant_crystal`)**
+  - **Nội dung:**
+    - Thêm vật phẩm `mutant_crystal` (**Tinh thạch dị biến**) vào `config/items.yaml` (và `i18n.ts`).
+    - Xây dựng action `POST /api/actions/station/awaken` + hàm engine `awakenScavenger()` trong `src/engine/station.ts`: tiêu hao `mutant_crystal` (+ vật tư sinh học/điện tùy bậc) cho Scavenger đang `IDLE` tại Trạm để **Thức Tỉnh / Đột phá** (tăng `max_hp`, `max_stamina`, `base_combat_power`, `loot_bonus_pct`, mở khóa/nâng cấp Nội tại Thức Tỉnh; ghi nhận `SCAVENGER_AWAKENED` vào `event_ledger`).
+  - **File dự kiến:** `config/items.yaml`, `config/scavenger_rarities.yaml`, `src/engine/station.ts`, `src/api/app.ts`, `web/src/lib/i18n.ts`.
+  - **Tiêu chí hoàn thành (DoD):** Có vòng lặp hoàn chỉnh Săn Tinh thạch → Thức Tỉnh Scavenger → tăng sức mạnh/nội tại rõ rệt; không lỗi khi không đủ nguyên liệu hoặc nhân sự đang đi vắng.
+
+- [ ] **`M12.4` — Tái cân bằng Kỳ ngộ, Nối `combat_p2.yaml` (`rewards_on_victory`) & Sửa đánh đổi 4 phương án**
+  - **Nội dung:**
+    - **Chọn mối đe dọa thực địa có trọng số** theo `zone.threat_exposure` bằng `DeterministicRng` (thay vì luôn chọn cứng 1 loại địch cao nhất).
+    - **Nối `combat_p2.yaml` (`force_mult`, `risk_mult`, `rewards_on_victory`) vào `resolveEncounter()`:**
+      - `FIGHT` (Giao tranh trực diện): tính sức mạnh theo `base_combat_power` + nghề + nội tại + gear + `force_mult`; khi thắng rơi **phần thưởng độc quyền** đưa vào `staged_loot_json` / `staged_gear_json`:
+        - *Thú biến dị (`mutant_beast`)* → `mutant_tissue` + **`mutant_crystal` (Tinh thạch)** + cơ hội rơi Gear.
+        - *Thực vật biến dị (`mutant_flora`)* → `mutant_herb` + **`mutant_crystal` (Tinh thạch)** + cơ hội rơi Gear.
+        - *Phiến quân (`roaming_raiders`)* → `battery_cell` / `electronic_parts` / `map_fragment` + tỉ lệ rơi **Gear Random Stat** cao.
+      - `COUNTERMEASURE` (Đối sách khắc chế): tiêu hao vật tư/điện đúng `combat_p2.yaml`, giảm sát thương & hao gear, nhận phần thưởng chiến lợi phẩm ở mức an toàn (có thể thấp hơn `FIGHT` hoặc không rơi bonus hiếm bằng `FIGHT`), VÀ **trừ thật `threatDelta` âm vào `threat_states.pressure`** trong DB.
+      - `RETREAT` (Rút lui): **bỏ lợi thế vô lý "về nhanh gấp đôi mà vẫn ôm 100% loot"** — rút lui bảo toàn HP/Gear nhưng phải đánh đổi thực tế: mất toàn bộ hoặc phần lớn chiến lợi phẩm đang gom (hoặc chỉ giữ một phần nhỏ tùy nội tại/chỉ số), tốn thêm thể lực hoặc tăng Threat đuổi bám nếu gặp Thú/Phiến quân.
+      - `NEGOTIATE` (Thương lượng — chỉ dành cho `roaming_raiders`): **tiêu hao vật tư thật** (căn cứ `red_crow` trust), giảm sát thương về 0, **ghi nhận thật `trustDelta` vào `external_npcs`** và giảm áp lực `roaming_raiders` thật trong `threat_states`.
+    - Nối thưởng encounter (`staged_loot_json`, `staged_gear_json`, `lootDelta`) vào `advanceExpedition()` & `claimExpedition()` để hiển thị rõ trong Báo cáo chuyến đi về trạm.
+  - **File dự kiến:** `config/combat_p2.yaml`, `src/engine/expedition.ts`, `src/engine/crisis.ts` (hàm giảm pressure an toàn), `src/engine/autonomy.ts`.
+  - **Tiêu chí hoàn thành (DoD):** `RETREAT` không còn thắng áp đảo mọi trục; `FIGHT` là nguồn chính săn `mutant_tissue`, `mutant_herb`, `mutant_crystal` và Gear; `COUNTERMEASURE` và `NEGOTIATE` có chi phí và tác động DB thật.
+
+- [ ] **`M12.5` — UI Thẻ `CHỜ CHỈ THỊ` Minh bạch Thưởng/Phạt & Hồ sơ Scavenger `R/SR/SSR`**
+  - **Nội dung:**
+    - Trên `PriorityDesk.tsx` (thẻ `CHỜ CHỈ THỊ`): hiển thị rõ **Loại địch + Ước lượng tương quan lực lượng + Phần thưởng độc quyền nếu Giao tranh vs Chi phí Đối sách/Thương lượng vs Cái giá nếu Rút lui** (cập nhật API `/api/state` trả `encounter_preview` từ server, giữ nguyên tắc Facts-First).
+    - Trên `ActivityDossier.tsx` (Tab `Đội ngũ` & `Ứng viên chiêu mộ`): hiển thị badge Hạng **`R / SR / SSR`**, thanh `HP / max_hp`, `Thể lực / max_stamina`, tốc độ, chiến lực, thưởng loot, Nội tại nghề & Perk riêng, trạng thái **Người Thức Tỉnh** và nút Đột phá bằng Tinh thạch.
+  - **File dự kiến:** `src/api/app.ts`, `web/src/components/PriorityDesk.tsx`, `web/src/components/ActivityDossier.tsx`, `web/src/lib/i18n.ts`, `web/src/style.css`.
+  - **Tiêu chí hoàn thành (DoD):** Người chơi nhìn vào thẻ `CHỜ CHỈ THỊ` biết ngay tại sao nên Đánh / Dùng đối sách / Thương lượng hay Rút lui; hồ sơ từng Scavenger nhìn rõ sự khác biệt ngay từ cái nhìn đầu tiên.
+
+- [ ] **`M12.6` — Balance Simulation & Kiểm thử M12**
+  - **Nội dung:** Cập nhật `src/sim/balance.ts` phản ánh công thức thật của `resolveEncounter`, chạy `npm run simulate:balance` xác nhận **Anti-Dominant Choice** (không phương án nào thống trị tuyệt đối mọi tình huống); chạy full test + build + commit local.
+  - **Tiêu chí hoàn thành (DoD):** Balance simulator xác nhận không có dominant strategy; toàn bộ test & build pass.
+
+---
+
+### M13 (Giai đoạn C) — Thế giới sống (`RSS + LLM`) & Giải mật Cốt truyện Trạm 09
+
+> **Mục tiêu:** Đưa thế giới bên ngoài vào đời sống thật qua RSS thời tiết & tin tức (kèm LLM chuyển thể đúng chất Trạm 09, 100% có fallback), làm thời tiết ảnh hưởng rõ rệt lên đi loot/chiến đấu, và hoàn thiện hệ thống Cốt truyện (`Story Tapes` + `Blind Vault`).
+
+- [ ] **`M13.1` — Nối đủ `5` nhóm Weather Modifier bị bỏ quên vào Gameplay & UI Bảng Lợi/Hại Thời tiết**
+  - **Nội dung:**
+    - Nối toàn bộ modifier trong `config/weather_p2.yaml` vào engine:
+      - `loot_bonus_pct` → tác động số lượng/tỉ lệ loot chuyến đi (`expedition.ts`).
+      - `expedition_time_pct` → tác động thời lượng chuyến đi (`previewExpedition` & `dispatchExpedition`).
+      - `rad_per_leg_delta` → tác động nhiễm xạ tích lũy mỗi chuyến đi.
+      - `stamina_cap_delta` → tác động trần thể lực hiệu dụng trong ngày.
+      - `combat_modifiers` (`beastPowerPct`, `floraRadPct`, `raiderAggroPct`) → tác động vào giao tranh thực địa.
+      - `threat_bias` → cộng vào áp lực `threat_states` trong `dailyWorldTick()` (khi áp lực > 0 hoặc theo drift ngày, vẫn tôn trọng cooldown & Foreshadowing Chain).
+    - Hiển thị **Bảng Lợi / Bất lợi thời tiết hôm nay** (ảnh hưởng sản xuất, đi loot, tốc độ, bức xạ, mối đe dọa) gọn gàng ngay trên `TopCommandBar` (popover/drawer) và trong Modal `Lập Lệnh Thám Hiểm`.
+  - **File dự kiến:** `src/engine/expedition.ts`, `src/engine/world.ts`, `src/engine/heartbeat.ts`, `src/api/app.ts`, `web/src/components/TopCommandBar.tsx`, `web/src/components/ActivityDossier.tsx`.
+  - **Tiêu chí hoàn thành (DoD):** 100% modifier trong `weather_p2.yaml` có tác động thật lên chuyến đi/chiến đấu/sản xuất và hiển thị rõ lợi/hại cho người chơi trước khi cử đội đi loot.
+
+- [ ] **`M13.2` — Async Side-Channel: RSS Thời tiết thật + Fallback YAML (`weatherIngest`)**
+  - **Nội dung:**
+    - Tạo `src/services/weatherIngest.ts` chạy **hoàn toàn ngoài `withTx()`**: kéo RSS thời tiết (timeout 8s, giới hạn 256 KB), phân loại sang 12 mã thời tiết cố định bằng `keyword_rules` (`weather_p2.yaml`) hoặc LLM (nếu `llm_enabled=1`), lưu kết quả vào `daily_weather` (`source`: `RSS_LLM` | `RSS_KEYWORD` | `DETERMINISTIC_FALLBACK`, kèm `headline_raw_json`).
+    - Đảm bảo lỗi mạng/timeout/parse RSS **không bao giờ** chặn `syncTimeline` hay `dailyWorldTick`.
+    - Bổ sung Admin API & UI `/admin`: bật/tắt `rss_enabled`, cấu hình danh sách URL RSS (`rss_feeds_json`), nút `Làm mới thời tiết ngay` (`/api/admin/weather/refresh`).
+  - **File dự kiến:** `src/services/weatherIngest.ts`, `src/engine/world.ts`, `src/api/app.ts`, `web/src/components/AdminConsole.tsx`, `.env.example`.
+  - **Tiêu chí hoàn thành (DoD):** Mặc định `RSS_ENABLED=0`; khi bật + có feed hợp lệ, cập nhật `daily_weather` từ RSS; khi feed lỗi/timeout, rơi êm về `DETERMINISTIC_FALLBACK` và có test mock kiểm chứng.
+
+- [ ] **`M13.3` — RSS Tin tức ngoài đời + LLM Chuyển thể thành Sóng Radio & Kỳ ngộ Trạm 09**
+  - **Nội dung:**
+    - Tạo `src/services/llmClient.ts` (hỗ trợ cấu hình API key/model qua env, timeout chặt, mặc định `LLM_ENABLED=0`) và `src/services/newsEncounterService.ts`.
+    - Luồng **Facts-First**: lấy tiêu đề/tóm tắt RSS tin tức thực tế → chuyển cho LLM chuyển thể thành:
+      1. Bản tin sóng ngắn (`esp_bulletin <= 220` chars & `web_bulletin ~500` chars) mang văn phong hậu tận thế Trạm 09.
+      2. **Kỳ ngộ đặc biệt (News-driven Vault Encounter)** lưu vào `blind_vault_entries` (`status='SEALED'`, `source='RSS_LLM'`) — bắt buộc đi qua **Zod Guardrails** (whitelist `item_id` trong `items.yaml`, chặn chết ngay, khóa sát thương & rarity theo Tier, chặn tràn ký tự).
+    - Bổ sung công tắc `llm_enabled` & nút tạo kỳ ngộ / xem thống kê (ẩn nội dung `SEALED`) trên `/admin`.
+  - **File dự kiến:** `src/services/llmClient.ts`, `src/services/newsEncounterService.ts`, `src/config/schemas.ts`, `src/api/app.ts`, `web/src/components/AdminConsole.tsx`, `.env.example`.
+  - **Tiêu chí hoàn thành (DoD):** Khi tắt hoặc lỗi LLM, game vận hành 100% deterministic không crash; Zod Guardrails chặn 100% payload AI bịa item/sát thương vượt ngưỡng; Admin không bao giờ lộ `payload_json` của bản ghi `SEALED`.
+
+- [ ] **`M13.4` — Kho Băng ghi âm (`Story Tapes`) & Tuyến Cốt truyện "Ngày Tắt Lưới"**
+  - **Nội dung:**
+    - Tạo `config/story_tapes.yaml` (validate bằng Zod trong `loader.ts`) chứa chuỗi chương cốt truyện chính thức (tối thiểu 6–8 cuộn băng chia theo Tier 1→4, dẫn dắt bí mật Ngày Tắt Lưới tới `broadcast_tower`).
+    - Sửa `decodeStoryTape()` (`src/engine/world.ts`): **tiêu hao `1 story_tape`** trong kho, tự động chọn cuộn băng kế tiếp chưa giải mã (deterministic, không trùng), lưu `tape_id` + tiêu đề + `lore_text` chuẩn vào `decoded_tapes`, ghi Ledger.
+    - Sửa UI Tab `Thế giới & Sổ cái` (`ActivityDossier.tsx`): bỏ ô input tự gõ tay; thay bằng nút **Giải mã băng ghi âm** (kèm tiến độ `X/N` cuộn băng & giao diện đọc hồ sơ giải mật đẹp mắt).
+  - **File dự kiến:** `config/story_tapes.yaml`, `src/config/schemas.ts`, `src/config/loader.ts`, `src/engine/world.ts`, `src/api/app.ts`, `web/src/components/ActivityDossier.tsx`.
+  - **Tiêu chí hoàn thành (DoD):** Giải mã băng trừ đúng 1 `story_tape`, mở đúng chương cốt truyện kế tiếp, không còn ô gõ tay thủ công, tiến độ giải mã nối sạch với điều kiện mở `broadcast_tower`.
+
+- [ ] **`M13.5` — Hoàn thiện luồng `Blind Vault` End-to-End**
+  - **Nội dung:**
+    - Mở rộng `config/blind_vault_fallback.yaml` đa dạng hơn cho cả 4 Tier; khởi tạo pool `SEALED` khi bootstrap/reset (kèm bổ sung từ LLM nếu bật) để không phát hiện trùng lặp vô hạn 1 trong 3 mẫu cũ.
+    - Sửa `claimBlindVault()` (`src/engine/world.ts`): áp dụng đầy đủ `hp_delta`, `radiation_delta`, `items`, và sinh `gear_items` khi có `gear_bonus_rarity` (tôn trọng sàn an toàn / không gây chết oan ngoài quy tắc).
+    - Sửa luồng `WAITING_ORDER` dạng `BLIND_VAULT`: khi expedition dừng gặp Blind Vault (`expedition.ts:43`), `PriorityDesk.tsx` hiển thị đúng các trang nội dung & lựa chọn của Vault (không hiện 4 nút combat `FIGHT/COUNTERMEASURE/RETREAT/NEGOTIATE`); sau khi Commander chọn (hoặc hết hạn 24h autonomy), expedition chuyển tiếp về `RETURNING` bình thường.
+  - **File dự kiến:** `config/blind_vault_fallback.yaml`, `src/engine/world.ts`, `src/engine/expedition.ts`, `src/engine/autonomy.ts`, `src/api/app.ts`, `web/src/components/PriorityDesk.tsx`, `web/src/components/ActivityDossier.tsx`.
+  - **Tiêu chí hoàn thành (DoD):** Chọn phương án Blind Vault áp dụng đủ HP/Xạ/Item/Gear và giải phóng chuyến đi đang chờ lệnh; Admin chỉ xem được bộ đếm `SEALED / DISCOVERED / CLAIMED`.
+
+- [ ] **`M13.6` — Kiểm thử & Nghiệm thu M13**
+  - **Nội dung:** Unit/integration tests cho 5 weather modifiers, RSS/LLM mock + fallback, Zod Guardrails, Story Tapes & Blind Vault; chạy full `validate:config`, `typecheck`, `test`, `build` và commit local.
+  - **Tiêu chí hoàn thành (DoD):** 100% test pass, không regression các mốc trước.
+
+---
+
+### M14 (Giai đoạn D) — Dân cư Boong-ke, Xung đột Trong/Ngoài Trạm & Bản sắc Trạm 09 (Phase 3–4)
+
+> **Mục tiêu:** Biến Trạm 09 từ một căn cứ trống thành cộng đồng sống động `4–8` cư dân có tên tuổi, phân công công việc, phòng thủ căn cứ 2 lớp thật sự, xung đột nội/ngoại trạm, điều tra `Case Facts` và Bản sắc Trạm 09 hình thành tự nhiên từ `leadership_tags`.
+
+- [ ] **`M14.1` — Schema & Hệ thống Cư dân (`residents`), Phân công Công việc & Người xin trú (`wanderers`)**
+  - **Nội dung:**
+    - Chốt 3 điểm Nhóm B (`01-world-design.md`): định mức tiêu hao tài nguyên của cư dân, khung 3–4 dân khởi đầu, điều kiện mở rộng sức chứa lên 8 dân.
+    - Tạo migration mới (`011+`): bảng `residents` (`identity`, `personality`, `goals_json`, `needs_json`, `skills_json`, `trust`, `loyalty`, `memories_json`, `secrets_json`, `job_role`, `status`), `resident_relationships`, `wanderer_arrivals`.
+    - Tách biệt hoàn toàn `residents` với `scavengers`. Hỗ trợ phân công 5 vai trò cốt lõi: **Kỹ thuật bảo trì**, **Y tế**, **Kho & Hậu cần**, **Trồng trọt/Lọc nước**, **Bảo vệ thủ Trạm** (`assignedGuardCount`).
+    - Mô phỏng theo `Daily Heartbeat` + `event-driven` (tuân thủ `Realchill`: offline không giết cư dân). Sự kiện `WANDERER_ARRIVAL` chờ Commander duyệt nhận/từ chối.
+    - UI quản lý Cư dân & Phân công trên Web Companion.
+  - **File dự kiến:** `src/db/migrations/011_*.sql`, `config/residents_p3.yaml`, `src/engine/residents.ts`, `src/engine/heartbeat.ts`, `src/api/app.ts`, `web/src/components/ActivityDossier.tsx`.
+  - **Tiêu chí hoàn thành (DoD):** Khởi đầu 3–4 cư dân, phát triển tối đa 8; phân công việc tạo hiệu quả thật lên Trạm 09; offline 30 ngày không giết cư dân.
+
+- [ ] **`M14.2` — Hiện thực hóa `CombatResolver` 2 lớp cho Thủ Trạm (`Defense` + `assignedGuardCount`)**
+  - **Nội dung:**
+    - Nâng cấp `resolveCrisis()` (`src/engine/crisis.ts`) tách thành `src/engine/combatResolver.ts` chuẩn 2 lớp theo `01-world-design.md` & `GAME_BUILD_SPEC.md`:
+      - **Lớp 1 (`Perimeter`):** `base_resources.defense` vs `threat_score` (đã trừ `prepared_mitigation_pct`) quyết định mức hao `defense` và xác suất hư hại công trình (`buildings.condition = 'DAMAGED'` từ Thú hoặc `'CONTAMINATED'` từ Thực vật → giảm 50% sản lượng, không hạ level).
+      - **Lớp 2 (`Active Defense`):** Scavenger đang `IDLE` tại Trạm (`hp > 30`, có gear `durability > 0`) + **`assignedGuardCount`** từ cư dân Bảo vệ (tuyệt đối **không cộng thẳng** `defense + combat_power`).
+      - **Base Defender Safety:** Scavenger thủ nhà **không thể chết** (`hp >= 15`); tài nguyên kho bị trừ vẫn kẹp sàn `>= 10`.
+    - Bổ sung lệnh `MITIGATE_THREAT` (phòng ngừa ở giai đoạn `FORESHADOW_1/2`) lên API & UI `PriorityDesk`.
+  - **File dự kiến:** `src/engine/combatResolver.ts`, `src/engine/crisis.ts`, `src/api/app.ts`, `web/src/components/PriorityDesk.tsx`.
+  - **Tiêu chí hoàn thành (DoD):** `Gia cố phòng thủ` và cư dân Bảo vệ có tác dụng rõ ràng khi thủ Trạm; công trình có thể bị `DAMAGED`/`CONTAMINATED` và sửa lại được bằng `repairBuilding`; Base Defender không bao giờ tụt dưới `15 HP`.
+
+- [ ] **`M14.3` — 5 nhóm Xung đột Nội bộ & Liên kết Xung đột Ngoài trạm**
+  - **Nội dung:**
+    - Xây dựng máy trạng thái xung đột nội bộ (`internal_conflicts`) phát sinh có điều kiện từ lịch sử vận hành, thiếu hụt tài nguyên, thiên vị, hoặc sức ép bên ngoài (5 nhóm: Tài nguyên, Lợi ích, Quan hệ, Tư tưởng, Quyền lực/chống đối).
+    - Nối liên kết xung đột trong/ngoài trạm (VD: Phiến quân cài người / áp lực từ `red_crow` kích hoạt mâu thuẫn tư tưởng hoặc gián điệp trong Trạm).
+    - Tôn trọng hàng đợi `CRISIS_PENDING` và `Realchill` (chờ quyết định Commander, không tự nổi loạn xử thua lúc offline).
+  - **File dự kiến:** `src/db/migrations/012_*.sql`, `config/internal_conflicts_p3.yaml`, `src/engine/conflicts.ts`, `src/engine/world.ts`, `web/src/components/PriorityDesk.tsx`.
+  - **Tiêu chí hoàn thành (DoD):** Xung đột nội bộ phát sinh có nhân quả ghi trong `event_ledger`, quyết định của Commander tạo thay đổi thật về `trust`/`loyalty`/`relationships` và gắn `leadership_tags`.
+
+- [ ] **`M14.4` — Tội phạm, Điều tra `Case Facts` & Tư pháp trên Web (Phase 4)**
+  - **Nội dung:**
+    - Tạo bảng `crime_cases` & engine sinh `Case Facts` bất biến trên Server trước (`victim`, `culprit`, `motive`, `opportunity`, `method`, `timeline`, `witnesses`, `evidence`, `witness_knowledge[]`, `contradictions[]`).
+    - LLM (hoặc template fallback) chỉ diễn đạt lời khai theo đúng `witness_knowledge[]` — không bịa thông tin nhân chứng không chứng kiến.
+    - UI Điều tra & Xét xử trên Web Companion: đọc hồ sơ bằng chứng, đối chất nhân chứng, chọn bản án (Cảnh cáo, Bồi thường, Lao động công ích, Tước quyền, Giam giữ, Trục xuất...) + cơ chế hậu quả kết án oan (giảm uy tín/trust, hung thủ thật còn tự do).
+  - **File dự kiến:** `src/db/migrations/013_*.sql`, `src/engine/investigation.ts`, `src/services/witnessDialogue.ts`, `src/api/app.ts`, `web/src/components/InvestigationModal.tsx` (hoặc tab chuyên biệt).
+  - **Tiêu chí hoàn thành (DoD):** Vụ án nhất quán 100% với `Case Facts`; kết án đúng và kết án oan cho hậu quả khác biệt rõ ràng và được ghi vào `event_ledger`.
+
+- [ ] **`M14.5` — Bản sắc Trạm 09 (`Station Identity`) & Đồng bộ `leadership_tags`**
+  - **Nội dung:**
+    - Bổ sung ghi `leadership_tags` còn thiếu trong `resolveEncounter()` (`src/engine/expedition.ts`) và toàn bộ quyết định cư dân/xung đột/tư pháp theo `config/leadership_tags.yaml`.
+    - Tính toán **Bản sắc Trạm 09 (`Station Identity`)** động từ tổng hợp 6 `leadership_tags` trong `event_ledger` (Nhân đạo / Quân sự kỷ luật / Thương mại thực dụng / Độc tài kiểm soát / Chia rẽ), tác động ngược lên thái độ NPC ngoài, tỷ lệ người xin trú và phản ứng cư dân.
+    - Bổ sung các mốc kết cục mở tại `broadcast_tower` phản ánh Bản sắc Trạm 09 & tiến trình giải mật Ngày Tắt Lưới.
+  - **File dự kiến:** `src/engine/expedition.ts`, `src/engine/identity.ts`, `src/api/app.ts`, `web/src/components/ActivityDossier.tsx`.
+  - **Tiêu chí hoàn thành (DoD):** `leadership_profile` phản ánh đầy đủ mọi quyết định chỉ huy; Bản sắc Trạm 09 hiển thị trực quan và có tác động gameplay thật.
+
+- [ ] **`M14.6` — Kiểm thử & Nghiệm thu M14**
+  - **Nội dung:** Test suite đầy đủ cho cư dân, Combat 2 lớp + `assignedGuardCount`, xung đột nội bộ, `Case Facts`, Station Identity & Realchill invariants; chạy `validate:config`, `typecheck`, `test`, `build` và commit local.
+  - **Tiêu chí hoàn thành (DoD):** Toàn bộ gate tests pass 100%, không còn nợ kỹ thuật từ Phase 1–4.
+
+---
+
+### Task Bổ sung Assets (`ASSETS-FINAL`)
+
+- [ ] **`ASSETS-FINAL` — Hoàn thiện nốt 2 ảnh nghề còn thiếu (`30/30` slot ảnh `.webp`)**
+  - **Nội dung:**
+    - Sinh 2 ảnh chân dung còn thiếu cho ứng viên tuyển mới theo đúng phong cách **Sepia Ink & Watercolor** ([ASSET_STYLE_GUIDE.md](ASSET_STYLE_GUIDE.md), [ASSET_MANIFEST.md](ASSET_MANIFEST.md)):
+      1. `web/public/assets/sketches/scavengers/mechanic.webp` (*Thợ cơ khí*)
+      2. `web/public/assets/sketches/scavengers/night_guard.webp` (*Cựu bảo vệ đêm*)
+    - Chuyển đổi và kiểm tra tối ưu dung lượng `.webp` khớp chuẩn `M11.1`, kiểm tra `resolver.ts` nhận diện đủ **`30/30`** slot ảnh không còn fallback placeholder hay 404.
+  - **File dự kiến:** `web/public/assets/sketches/scavengers/mechanic.webp`, `web/public/assets/sketches/scavengers/night_guard.webp`, `ASSET_MANIFEST.md`.
+  - **Tiêu chí hoàn thành (DoD):** Đủ `30/30` ảnh `.webp`, hiển thị đồng nhất phong cách Sepia trên toàn bộ ứng viên chiêu mộ và đội hình.
+
+---
+
+## 5. Bảng Theo dõi Tổng quan (Milestone Tracker)
+
+| Mốc | Giai đoạn | Trọng tâm | Trạng thái | Tiến độ Subtasks |
+| :--- | :---: | :--- | :---: | :---: |
+| **`M1` → `M10.1`** | Core + P2 nền + PWA | Engine nền, Web Companion, Push, Resupply | Hoàn tất | `100%` |
+| **`M11`** | **Giai đoạn A** | UX Boong-ke, Dọn Wall-of-text, Tối ưu Ảnh & Tự hồi phục | Chưa bắt đầu | `0 / 6` |
+| **`M12`** | **Giai đoạn B** | Scavenger `R/SR/SSR`, Thức Tỉnh & Cân bằng Chiến đấu | Chưa bắt đầu | `0 / 6` |
+| **`M13`** | **Giai đoạn C** | RSS Thời tiết/Tin tức + LLM, Story Tapes & Blind Vault | Chưa bắt đầu | `0 / 6` |
+| **`M14`** | **Giai đoạn D** | Dân cư, Thủ Trạm 2 lớp, Xung đột & Station Identity | Chưa bắt đầu | `0 / 6` |
+| **`ASSETS-FINAL`** | Bổ sung | 2 ảnh nghề (`mechanic`, `night_guard`) → `30/30` `.webp` | Chưa bắt đầu | `0 / 1` |
