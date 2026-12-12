@@ -32,16 +32,17 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
   const waitingOrders: any[] = pending.waiting_orders ?? [];
   const pendingDebriefs: any[] = pending.pending_debriefs ?? [];
   const npcOffers: any[] = pending.external_npc_offers ?? [];
+  const returnReports: any[] = (pending.return_reports ?? []).filter((r:any) => !r.acknowledged);
   const telegraph: string | null = data.station.telegraph_esp32 ?? null;
 
   const hasUrgent =
-    crises.length > 0 || waitingOrders.length > 0 || pendingDebriefs.length > 0 || npcOffers.length > 0;
+    crises.length > 0 || waitingOrders.length > 0 || pendingDebriefs.length > 0 || npcOffers.length > 0 || returnReports.length > 0;
 
   return (
     <aside className="priority-desk" aria-label="Khay việc cần ký">
       <div className="section-heading">
         <h2>Khay Việc Cần Ký</h2>
-        <span className="count-badge">{crises.length + waitingOrders.length + pendingDebriefs.length + npcOffers.length}</span>
+        <span className="count-badge">{crises.length + waitingOrders.length + pendingDebriefs.length + npcOffers.length + returnReports.length}</span>
       </div>
 
       {/* 1. Phiếu Điện Tín mới nhất */}
@@ -51,6 +52,8 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
           {telegraph || 'TRẠM 09 · ĐƯỜNG TRUYỀN ỔN ĐỊNH\nChưa phát sinh điện tín khẩn từ hiện trường.'}
         </pre>
       </section>
+
+      {returnReports.length > 0 && <section className="priority-group return-reports"><div className="group-title">Báo cáo chuyến đi vừa về ({returnReports.length})</div>{returnReports.map((r:any) => <article className="desk-slip return-report-card" key={r.id}><div className="card-head"><h3>Phiếu kết quả · {r.scavenger_name}</h3><span className="stamp stamp-ok">ĐÃ VỀ TRẠM</span></div><p className="meta-line">Khu vực: <strong>{r.zone_name}</strong> · Thời lượng: {Math.round(Number(r.duration_ms||0)/60000)} phút</p><h4>Nhật ký hành trình</h4><ol className="journey-log">{(r.journey_logs||[]).map((log:any,i:number)=><li key={i}><time>{new Date(Number(log.at)).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time> {log.text}</li>)}</ol><h4>Chiến lợi phẩm</h4><p>{r.loot_empty?'Không thu được vật phẩm nào':(r.loot||[]).map((x:any)=>`${data.catalogs?.items?.[x.item_id]?.name||x.item_id} ×${x.qty}`).join(', ')}</p><p className="meta-line">Thay đổi: Máu {r.stat_changes?.hp>=0?'+':''}{r.stat_changes?.hp} · Thể lực {r.stat_changes?.stamina>=0?'+':''}{r.stat_changes?.stamina} · Tinh thần {r.stat_changes?.morale>=0?'+':''}{r.stat_changes?.morale} · Nhiễm xạ {r.stat_changes?.radiation>=0?'+':''}{r.stat_changes?.radiation}</p><button className="btn" type="button" disabled={busyKey===`ack-${r.id}`} onClick={()=>onAction(`ack-${r.id}`,`/api/actions/expedition-report/${r.id}/ack`,{},'Đã lưu báo cáo hành trình vào sổ.')}>Đã xem · Lưu sổ</button></article>)}</section>}
 
       {!hasUrgent && (
         <div className="empty-desk">

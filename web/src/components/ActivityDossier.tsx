@@ -233,6 +233,7 @@ export function ActivityDossier({
           <p className="meta-line">
             Tính cách: <strong>{(s.traits ?? []).map((t: string) => TRAIT_LABELS[t] || t).join(', ')}</strong>
           </p>
+          {(() => { const last=(data.priority_queue?.return_reports??[]).find((r:any)=>r.scavenger_id===s.id || r.scavenger_name===s.name); return last ? <div className="mission-box"><div className="mission-box-title">Chuyến đi gần nhất</div><strong>{last.zone_name}</strong><ul className="journey-log">{(last.journey_logs||[]).slice(-3).map((log:any,i:number)=><li key={i}>{log.text}</li>)}</ul><div>{last.loot_empty?'Không thu được vật phẩm nào':(last.loot||[]).map((x:any)=>`${itemName(x.item_id)} ×${x.qty}`).join(', ')}</div></div> : null; })()}
           <p className="autonomy-note">
             Hết hạn chờ chỉ thị (12 giờ / 24 giờ): {TRAIT_AUTONOMY_HINT[trait] || 'Tự chọn phương án an toàn nhất.'}
           </p>

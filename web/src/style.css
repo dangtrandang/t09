@@ -1557,3 +1557,17 @@ pre {
 .ambient-volume { display:inline-flex; align-items:center; gap:6px; color:var(--ink-muted); font-size:11px; }
 .ambient-volume input { width:82px; accent-color:var(--amber); }
 .ambient-error { color:var(--red); font-size:11px; max-width:180px; }
+
+/* M5.4 compact header and expedition return reports */
+.command-bar-top { align-items:center; }
+.bar-actions { display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:nowrap; min-width:0; }
+.bar-actions > .btn { white-space:nowrap; padding:7px 10px; font-size:12px; }
+.ambient-music { display:flex; align-items:center; gap:6px; flex-wrap:nowrap; max-width:100%; }
+.ambient-toggle { white-space:nowrap; font-size:12px; padding:7px 9px; }
+.ambient-volume { gap:4px; font-size:12px; }
+.ambient-volume input { width:68px; }
+.ambient-error { position:absolute; top:100%; right:0; z-index:5; background:#fff8ef; padding:4px 7px; max-width:240px; }
+.return-report-card { padding:16px; margin-bottom:12px; }
+.journey-log { padding-left:22px; line-height:1.55; }
+.journey-log time { font-variant-numeric:tabular-nums; font-weight:700; margin-right:6px; }
+@media (max-width:620px) { .command-bar-top { align-items:flex-start; flex-direction:column; } .bar-actions { width:100%; justify-content:flex-start; gap:5px; } .bar-actions > .btn,.ambient-toggle { font-size:11px; padding:6px 7px; } .ambient-volume input { width:56px; } .ambient-error { position:static; } }
