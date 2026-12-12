@@ -1539,3 +1539,16 @@ pre {
   font-size: 11px;
   color: var(--red);
 }
+
+/* Waiting-order slip is dark field stock: keep every label readable on it. */
+.order-card { background:#60402e; color:#f1eee8; border-color:#d0b99e; }
+.order-card h3, .order-card p, .order-card .meta-line, .order-card .meta-line strong,
+.order-card .risk-box, .order-card .risk-box strong, .order-card .autonomy-note,
+.order-card .autonomy-note span, .order-card .card-head { color:#f1eee8; }
+.order-card .stamp { color:#f1eee8; border-color:#d0b99e; }
+.order-card .risk-box { background:rgba(255,255,255,.09); border-color:rgba(255,255,255,.25); }
+.order-card .btn-action { color:#f5f2ed; background:#3f2b20; border-color:#d0b99e; }
+.order-card .btn-action:hover:not(:disabled) { background:#2f2119; color:#fff; }
+.order-card .btn-action small { color:#e2d9cf; }
+.ambient-toggle { white-space:nowrap; font-size:12px; }
+.ambient-toggle.is-playing { color:#f5f2ed; background:#3e5143; border-color:#657e68; }

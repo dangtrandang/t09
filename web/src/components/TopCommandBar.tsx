@@ -1,4 +1,5 @@
 import React from 'react';
+import { AmbientMusicToggle } from './AmbientMusicToggle';
 import { formatDayClock } from '../lib/i18n';
 
 interface TopCommandBarProps {
@@ -55,6 +56,7 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome }
         </div>
 
         <div className="bar-actions">
+          <AmbientMusicToggle />
           {isAdmin ? (
             <button type="button" className="btn btn-primary" onClick={onNavigateHome}>
               ← Về Bàn chỉ huy
