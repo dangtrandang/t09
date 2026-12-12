@@ -1556,7 +1556,7 @@ pre {
 .ambient-music { display:flex; align-items:center; gap:8px; flex-wrap:wrap; max-width:100%; }
 .ambient-volume { display:inline-flex; align-items:center; gap:6px; color:var(--ink-muted); font-size:11px; }
 .ambient-volume input { width:82px; accent-color:var(--amber); }
-.ambient-error { color:var(--red); font-size:11px; max-width:180px; }
+.ambient-track-name { max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink-muted); font-size:10px; }
 
 /* M5.4 compact header and expedition return reports */
 .command-bar-top { align-items:center; }

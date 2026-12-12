@@ -43,6 +43,7 @@ export function AmbientMusicToggle() {
     <button type="button" className={`btn ambient-toggle ${playing ? 'is-playing' : ''}`} onClick={() => void toggle()} aria-pressed={playing}>
       {playing ? '♫ Đang phát' : '♪ Nhạc: Tắt'}
     </button>
+    {playing && tracks[trackIndex] && <small className="ambient-track-name">{tracks[trackIndex].name}</small>}
     <label className="ambient-volume" title="Âm lượng nhạc nền">
       <span aria-hidden="true">🔊</span><input type="range" min="0" max="100" value={Math.round(volume * 100)} onChange={e => setVolume(Number(e.target.value) / 100)} aria-label="Âm lượng nhạc nền" />
     </label>

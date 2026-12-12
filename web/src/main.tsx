@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { apiRequest } from './lib/api';
 import { TopCommandBar } from './components/TopCommandBar';
@@ -18,25 +18,31 @@ function App() {
   const [token, setToken] = useState(() => localStorage.getItem('t09-admin-token') || '');
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
+  const requestSeqRef = useRef(0);
+  const pendingActionsRef = useRef(0);
+  const isSubmittingRef = useRef(false);
 
   const showFeedback = useCallback((type: 'ok' | 'err', msg: string) => {
     setFeedback({ type, msg });
   }, []);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (force = false) => {
+    if (isSubmittingRef.current && !force) return;
+    const seq = ++requestSeqRef.current;
     try {
       const next = await apiRequest('/api/state');
+      if (seq !== requestSeqRef.current) return;
       setData({ ...next, world: { ...next.world, syncedAtMs: Date.now() } });
       setLoadError('');
     } catch (err: any) {
-      setLoadError(err.message);
+      if (seq === requestSeqRef.current) setLoadError(err.message);
     }
   }, []);
 
   useEffect(() => {
     void refresh();
     const timer = window.setInterval(() => {
-      void refresh();
+      if (!isSubmittingRef.current) void refresh();
     }, Number(data?.world?.time_scale || 1) > 1 ? 1800 : 15000);
     return () => window.clearInterval(timer);
   }, [refresh, data?.world?.time_scale]);
@@ -54,7 +60,7 @@ function App() {
   }, [refresh]);
 
   useEffect(() => {
-    const onPop = () => setIsAdmin(window.location.pathname === '/admin');
+    const onPop = () => { setIsAdmin(window.location.pathname === '/admin'); if (window.location.pathname !== '/admin') void refresh(true); };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -70,6 +76,7 @@ function App() {
       window.history.pushState({}, '', path);
     }
     setIsAdmin(path === '/admin');
+    if (path === '/') void refresh(true);
   };
 
   const handleAction = async (
@@ -78,16 +85,20 @@ function App() {
     body: Record<string, any>,
     successMsg: string
   ) => {
+    pendingActionsRef.current += 1;
+    isSubmittingRef.current = true;
+    ++requestSeqRef.current;
     setBusyKey(key);
-    setFeedback(null);
     try {
       await apiRequest(url, { method: 'POST', body, token });
-      await refresh();
       showFeedback('ok', successMsg);
     } catch (err: any) {
       showFeedback('err', err.message);
     } finally {
+      pendingActionsRef.current = Math.max(0, pendingActionsRef.current - 1);
+      isSubmittingRef.current = pendingActionsRef.current > 0;
       setBusyKey(null);
+      if (!isSubmittingRef.current) await refresh(true);
     }
   };
 
@@ -116,6 +127,7 @@ function App() {
     (pq.crises?.length ?? 0) +
     (pq.waiting_orders?.length ?? 0) +
     (pq.pending_debriefs?.length ?? 0) +
+    (pq.return_reports?.filter((r:any) => !r.acknowledged).length ?? 0) +
     (pq.external_npc_offers?.length ?? 0);
 
   const currentTab: DossierTab = mobileView === 'desk' ? desktopTab : mobileView;
