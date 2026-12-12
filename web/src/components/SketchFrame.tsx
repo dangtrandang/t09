@@ -53,6 +53,7 @@ export function SketchFrame({
             alt={title}
             className={`sketch-img ${loaded ? 'is-loaded' : ''}`}
             loading="lazy"
+            decoding="async"
             onLoad={() => setLoaded(true)}
             onError={() => {
               setLoaded(false);

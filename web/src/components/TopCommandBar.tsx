@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AmbientMusicToggle } from './AmbientMusicToggle';
+import { PwaPushPanel } from './PwaPushPanel';
 import { formatDayClock } from '../lib/i18n';
 import { computeSuggestedResupply } from '../lib/resupply';
 
@@ -38,9 +39,38 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
   const res = data.station.resources;
   const weather = data.station.weather;
   const weatherCatalog = data.catalogs?.weather?.[weather?.weather_code];
-  const weatherName = weatherCatalog?.name || weather?.web_bulletin || 'Thời tiết ổn định';
+  const weatherName = weatherCatalog?.name || 'Thời tiết ổn định';
+  const weatherBulletin = weather?.web_bulletin || weatherCatalog?.web_bulletin || '';
   const anyStasis = Boolean(res.water_stasis || res.power_stasis || res.food_stasis);
   const suggested = computeSuggestedResupply(data, true);
+  const [deviceOpen, setDeviceOpen] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(false);
+  const deviceRef = useRef<HTMLDivElement | null>(null);
+  const legendRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!deviceOpen && !legendOpen) return;
+    const onPointerDown = (ev: MouseEvent) => {
+      if (deviceOpen && deviceRef.current && !deviceRef.current.contains(ev.target as Node)) {
+        setDeviceOpen(false);
+      }
+      if (legendOpen && legendRef.current && !legendRef.current.contains(ev.target as Node)) {
+        setLegendOpen(false);
+      }
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setDeviceOpen(false);
+        setLegendOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [deviceOpen, legendOpen]);
 
   return (
     <header className="command-bar">
@@ -59,10 +89,40 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
             <span className="meta-sep" aria-hidden="true">·</span>
             <span>{weatherName}</span>
           </div>
+          {weatherBulletin && (
+            <p className="weather-bulletin" title={weatherBulletin}>
+              <span className="weather-bulletin-tag">SÓNG NGẮN</span>
+              <span>{weatherBulletin}</span>
+            </p>
+          )}
         </div>
 
         <div className="bar-actions">
           <AmbientMusicToggle />
+          {!isAdmin && (
+            <div className="device-drawer-wrap" ref={deviceRef}>
+              <button
+                type="button"
+                className={`btn btn-device ${deviceOpen ? 'is-open' : ''}`}
+                aria-expanded={deviceOpen}
+                aria-controls="device-settings-popover"
+                onClick={() => setDeviceOpen(v => !v)}
+              >
+                ⚙ Thiết bị
+              </button>
+              {deviceOpen && (
+                <div id="device-settings-popover" className="device-popover" role="region" aria-label="Cài đặt thiết bị & Thông báo">
+                  <div className="device-popover-head">
+                    <strong>Thiết bị &amp; Thông báo</strong>
+                    <button type="button" className="toast-close" onClick={() => setDeviceOpen(false)} aria-label="Đóng">
+                      ×
+                    </button>
+                  </div>
+                  <PwaPushPanel />
+                </div>
+              )}
+            </div>
+          )}
           {authEnabled && !isAdmin && <button type="button" className="btn btn-lock-station" onClick={onLockStation}>Khóa Trạm</button>}
           {isAdmin ? (
             <button type="button" className="btn btn-primary" onClick={onNavigateHome}>
@@ -72,6 +132,30 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
             <button type="button" className="btn btn-admin" onClick={onNavigateAdmin}>
               Quản trị &amp; Mô phỏng
             </button>
+          )}
+        </div>
+      </div>
+
+      <div className="resource-bar-head">
+        <span className="resource-bar-label">Tài nguyên Trạm 09</span>
+        <div className="resource-bar-tools" ref={legendRef}>
+          {anyStasis && <span className="legend-warning">⚠ Đang Tê liệt — nạp lên ≥ 20 để mở khóa</span>}
+          <button
+            type="button"
+            className={`legend-help-btn ${legendOpen ? 'is-open' : ''}`}
+            aria-label="Chú giải ngưỡng bảo toàn 10/20"
+            aria-expanded={legendOpen}
+            title="Tê liệt ≤ 10 · Hồi phục ≥ 20"
+            onClick={() => setLegendOpen(v => !v)}
+          >
+            ?
+          </button>
+          {legendOpen && (
+            <div className="legend-popover" role="tooltip">
+              <strong>Ngưỡng bảo toàn Realchill</strong>
+              <p><strong>≤ 10 (Tê liệt):</strong> Khóa tạm tác vụ phụ thuộc tài nguyên đó, không giảm thêm.</p>
+              <p><strong>≥ 20 (Hồi phục):</strong> Tự động gỡ Tê liệt và bật lại công trình.</p>
+            </div>
           )}
         </div>
       </div>
@@ -116,15 +200,6 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
           );
         })}
       </div>
-
-      <p className="resource-legend">
-        Chú giải ngưỡng bảo toàn: <strong>Tê liệt: 10</strong> · <strong>Hồi phục: 20</strong>
-        {anyStasis && (
-          <span className="legend-warning">
-            — Một số hoạt động đang bị khóa do tài nguyên ở ngưỡng tê liệt; cần hồi phục lên từ 20 trở lên để mở lại.
-          </span>
-        )}
-      </p>
 
       {!isAdmin && suggested.items.length > 0 && onQuickResupply && (
         <div className="quick-resupply-bar" role="region" aria-label="Đề xuất tiếp tế nhanh">

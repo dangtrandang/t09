@@ -1,7 +1,10 @@
 import React from 'react';
 import {
   FEEDBACK_LABELS,
+  ITEM_FALLBACK_LABELS,
+  PROBLEM_LABELS,
   REPORT_FIELD_LABELS,
+  STATUS_LABELS,
   TACTIC_LABELS,
   TACTIC_TRADEOFF,
   TRAIT_AUTONOMY_HINT,
@@ -16,6 +19,39 @@ interface PriorityDeskProps {
   data: any;
   busyKey: string | null;
   onAction: (key: string, url: string, body: Record<string, any>, successMsg: string) => Promise<void>;
+}
+
+function formatDebriefOutcome(v: any, itemCat: Record<string, any>): string {
+  if (!v || typeof v !== 'object') return String(v ?? '—');
+  const outcome = v.outcome ?? {};
+  const cons = v.consequences ?? {};
+  const parts: string[] = [];
+  if (outcome.action) parts.push(`Lệnh: ${TACTIC_LABELS[outcome.action] || outcome.action}`);
+  if (typeof outcome.hpDelta === 'number' && outcome.hpDelta !== 0) {
+    parts.push(`Máu ${outcome.hpDelta > 0 ? '+' : ''}${outcome.hpDelta}`);
+  }
+  if (typeof cons.hp === 'number') parts.push(`còn ${cons.hp} HP`);
+  if (typeof outcome.gearWear === 'number' && outcome.gearWear > 0) {
+    parts.push(`Hao trang bị -${outcome.gearWear}`);
+  }
+  if (outcome.itemsSpent && typeof outcome.itemsSpent === 'object') {
+    const spent = Object.entries(outcome.itemsSpent)
+      .filter(([, q]) => Number(q) > 0)
+      .map(([id, q]) => `${itemCat[id]?.name || ITEM_FALLBACK_LABELS[id] || id} ×${q}`)
+      .join(', ');
+    if (spent) parts.push(`Tiêu hao: ${spent}`);
+  }
+  if (typeof outcome.powerSpent === 'number' && outcome.powerSpent > 0) {
+    parts.push(`Điện -${outcome.powerSpent}`);
+  }
+  if (typeof outcome.threatDelta === 'number' && outcome.threatDelta !== 0) {
+    parts.push(`Đe dọa ${outcome.threatDelta > 0 ? '+' : ''}${outcome.threatDelta}`);
+  }
+  if (typeof outcome.trustDelta === 'number' && outcome.trustDelta !== 0) {
+    parts.push(`Tin cậy ${outcome.trustDelta > 0 ? '+' : ''}${outcome.trustDelta}`);
+  }
+  if (cons.phase) parts.push(`Trạng thái: ${STATUS_LABELS[cons.phase] || cons.phase}`);
+  return parts.length > 0 ? parts.join(' · ') : 'Đã hoàn tất xử lý.';
 }
 
 export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
@@ -50,7 +86,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
       <section className="desk-slip telegraph-card">
         <div className="card-kicker">1. Điện tín mới nhất</div>
         <pre className="telegraph-body">
-          {telegraph || 'TRẠM 09 · ĐƯỜNG TRUYỀN ỔN ĐỊNH\nChưa phát sinh điện tín khẩn từ hiện trường.'}
+          {telegraph || 'TRẠM 09 · SÓNG ỔN ĐỊNH — Chưa có điện tín khẩn.'}
         </pre>
       </section>
 
@@ -185,12 +221,12 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                     <span>{TRAIT_AUTONOMY_HINT[trait] || 'Tự quyết theo tình hình thực tế'}</span>
                   </div>
                 </div>
-                <p className="autonomy-note">
-                  Nếu hết thời gian chờ chỉ thị, nhân sự sẽ tự chọn phương án theo tính cách và gửi báo cáo năm phần về trạm.
-                </p>
                 <p className="order-action-label">Chọn chỉ thị thực địa:</p>
                 <div className="action-stack order-action-stack">
-                  {(['FIGHT', 'COUNTERMEASURE', 'RETREAT', 'NEGOTIATE'] as const).map(act => {
+                  {(threatId === 'roaming_raiders'
+                    ? (['FIGHT', 'COUNTERMEASURE', 'RETREAT', 'NEGOTIATE'] as const)
+                    : (['FIGHT', 'COUNTERMEASURE', 'RETREAT'] as const)
+                  ).map(act => {
                     const reqKey = `order-${e.id}-${act}`;
                     return (
                       <button
@@ -236,11 +272,15 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                     <dd>
                       {k === 'action_taken'
                         ? TACTIC_LABELS[String(v)] || String(v)
-                        : k === 'waited_hours'
-                          ? `${v} giờ`
-                          : typeof v === 'object'
-                            ? JSON.stringify(v)
-                            : String(v)}
+                        : k === 'initial_problem'
+                          ? PROBLEM_LABELS[String(v)] || String(v)
+                          : k === 'waited_hours'
+                            ? `${Math.round(Number(v) * 10) / 10} giờ`
+                            : k === 'outcome_and_consequences'
+                              ? formatDebriefOutcome(v, data.catalogs?.items ?? {})
+                              : typeof v === 'object'
+                                ? formatDebriefOutcome(v, data.catalogs?.items ?? {})
+                                : String(v)}
                     </dd>
                   </div>
                 ))}

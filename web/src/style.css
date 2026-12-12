@@ -2201,3 +2201,179 @@ pre {
     flex: 1 1 auto;
   }
 }
+
+/* M11: Compact Header Weather Bulletin, Device Popover, Legend Tooltip, Fortify & Passive Recovery */
+.weather-bulletin {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 6px 0 0;
+  max-width: 720px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.weather-bulletin-tag {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--steel);
+  border-bottom: 1.5px solid var(--steel);
+}
+
+.device-drawer-wrap {
+  position: relative;
+}
+
+.btn-device.is-open {
+  background: var(--ink);
+  color: var(--card);
+  border-color: var(--ink);
+}
+
+.device-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 60;
+  width: min(420px, calc(100vw - 32px));
+  padding: 12px 14px;
+  background: #FAF6EC;
+  border: 1px solid var(--ink-border);
+  border-top: 3px solid var(--steel);
+  box-shadow: var(--shadow-sheet);
+}
+
+.device-popover-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.device-popover .pwa-push-panel {
+  margin: 4px 0 0;
+  padding: 8px 0 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.resource-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule-strong);
+}
+
+.resource-bar-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.resource-bar-tools {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legend-help-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--rule-strong);
+  background: var(--card);
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.legend-help-btn:hover,
+.legend-help-btn.is-open {
+  background: var(--ink);
+  color: var(--card);
+  border-color: var(--ink);
+}
+
+.legend-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 50;
+  width: min(300px, calc(100vw - 36px));
+  padding: 10px 12px;
+  background: #FAF6EC;
+  border: 1px solid var(--ink-border);
+  box-shadow: var(--shadow-sheet);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.legend-popover p {
+  margin: 4px 0 0;
+  color: var(--ink-muted);
+}
+
+.command-bar .resource-grid {
+  margin-top: 8px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.fortify-control {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.fortify-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.passive-recovery-strip,
+.passive-recovery-note {
+  margin: 10px 0;
+  padding: 8px 11px;
+  background: rgba(45, 90, 61, 0.08);
+  border-left: 3px solid var(--green);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #1f422c;
+}
+
+@media (max-width: 620px) {
+  .device-popover {
+    left: 0;
+    right: auto;
+  }
+
+  .fortify-control {
+    align-items: flex-start;
+    width: 100%;
+  }
+}

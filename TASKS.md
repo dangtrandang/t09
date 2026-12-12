@@ -13,11 +13,11 @@
   - `M7–M8`: Hiển thị chi phí nâng cấp & điều kiện mở khu vực, bể ứng viên tuyển mộ xoay vòng 12h (`recruit_pool_candidates`), hàng đợi thi công nâng cấp & chế tạo theo thời gian thực (`station_jobs`).
   - `M9`: Xác thực Chỉ huy (HttpOnly cookie), giải ngũ Scavenger, chân dung 1:1, icon chế tạo, unlock audio trên mobile.
   - `M10–M10.1`: Android installable PWA, VAPID Web Push + Background timeline ticker, Tiếp tế Trạm 09 từ kho (kèm thanh gợi ý 1-click) & sửa độ bền trang bị bằng `repair_kit`.
-- **Database Migration cuối cùng hiện có:** `src/db/migrations/009_m10_push.sql`
-  - **Bắt buộc:** Mọi migration mới từ `M11` trở đi **phải đánh số tuần tự từ `010_` trở đi** (`010_*.sql`, `011_*.sql`, ...). Không sửa các migration `001_`–`009_` đã áp dụng.
+- **Database Migration cuối cùng hiện có:** `src/db/migrations/010_m11_passive_recovery.sql`
+  - **Bắt buộc:** Mọi migration mới từ `M12` trở đi **phải đánh số tuần tự từ `011_` trở đi** (`011_*.sql`, `012_*.sql`, ...). Không sửa các migration `001_`–`010_` đã áp dụng.
 - **Trạng thái Ảnh minh họa (`web/public/assets/sketches/`):**
-  - Hiện có **`28/30` slot ảnh** (`18 .jpg` + `10 .png`, tổng **`16.99 MB`**), chưa chuyển sang `.webp`.
-  - Còn thiếu **`2` ảnh chân dung nghề tuyển mới**: `scavengers/mechanic` và `scavengers/night_guard`.
+  - Hiện có **`28/30` slot ảnh `.webp`** (tổng **`1.24 MB`**, giảm `92.7%` từ `16.99 MB`, `0` lỗi 404 cascade).
+  - Còn thiếu **`2` ảnh chân dung nghề tuyển mới**: `scavengers/mechanic.webp` và `scavengers/night_guard.webp` (thuộc `ASSETS-FINAL`).
 
 ---
 
@@ -26,13 +26,12 @@
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
 - **Ngày cập nhật:** 2026-12-12
-- **Trạng thái hiện tại:** Đã hoàn tất Audit toàn diện codebase + 5 file docs và khởi tạo `TASKS.md`. Chưa chỉnh sửa code.
-- **Mốc / Task ID đang mở:** Sẵn sàng khởi động **`M11.1`** (hoặc chốt commit `docs(roadmap): create TASKS.md for M11-M14` trước).
-- **Files đang chạm:** `TASKS.md` (chỉ tạo mới, chưa commit).
-- **Test / Build gần nhất:** Chưa chạy ở phiên lập kế hoạch (trước đó `M10.1` xanh toàn bộ).
+- **Trạng thái hiện tại:** **Hoàn tất trọn vẹn Mốc `M11` (`M11.1` → `M11.6`)** — 28 ảnh `.webp` (`1.24 MB`), `@fastify/compress` + `Cache-Control` 7 ngày, gỡ `Chạy nhịp sinh tồn`, gom `⚙ Thiết bị`, fix `solar_grid` `defense_max` (`55/70/85/100`), dọn wall-of-text & 0 lỗi 404 cascade, thêm Tự hồi phục thụ động tại Trạm (`010_m11_passive_recovery.sql`).
+- **Mốc / Task ID đang mở:** Sẵn sàng khởi động **`M12.1`** (Giai đoạn B — Đa dạng Scavenger `R/SR/SSR`, Người Thức Tỉnh & Lý do Chiến đấu) hoặc **`ASSETS-FINAL`** (sinh nốt 2 ảnh `mechanic`/`night_guard`).
+- **Files vừa hoàn tất ở M11:** `src/db/migrations/010_m11_passive_recovery.sql`, `src/db/connection.ts`, `src/engine/station.ts`, `src/engine/expedition.ts`, `src/api/app.ts`, `web/public/sw.js`, `web/public/assets/sketches/**/*.webp`, `web/src/assets/resolver.ts`, `web/src/components/SketchFrame.tsx`, `web/src/components/CraftOutputIcon.tsx`, `web/src/components/TopCommandBar.tsx`, `web/src/components/PriorityDesk.tsx`, `web/src/components/ActivityDossier.tsx`, `web/src/lib/i18n.ts`, `web/src/style.css`, `tests/m11_ux_recovery.test.ts`, `tests/migration.test.ts`, `tests/m10_pwa_push.test.ts`.
+- **Test / Build gần nhất:** `validate:config` PASS · `typecheck` PASS · `vitest` 20/20 files (68/68 tests) PASS · `npm run build` PASS · Chrome CDP xác nhận `0` lỗi 404, `image/webp` + `Cache-Control: public, max-age=604800`, `Content-Encoding: zstd/gzip`.
 - **Ghi chú bàn giao cho phiên kế tiếp:**
-  - Nếu người dùng duyệt `TASKS.md` → commit `docs(roadmap): create TASKS.md for M11-M14` trước rồi mới bắt tay vào `M11`.
-  - Khi làm `M11.1`, kiểm tra công cụ chuyển WebP sẵn có trên máy (Node `sharp` hoặc CLI `cwebp`/script tự viết) để giữ chất lượng tranh Sepia nhưng tổng 28 ảnh `< 2.5 MB`.
+  - Bắt đầu **`M12.1`** với migration **`011_m12_scavenger_diversity.sql`** (không sửa `001`–`010`).
   - Khi sang `M14`, cần chốt nhanh 3 điểm Nhóm B trong `01-world-design.md` (định mức tiêu hao tài nguyên của cư dân, khung 3–4 dân khởi đầu, ngưỡng đình công/lật đổ) trước khi viết migration.
 
 ---
@@ -56,7 +55,7 @@
 
 > **Mục tiêu:** Cắt giảm thời gian tải giao diện & băng thông ảnh từ `16.99 MB` xuống `< 2.5 MB`, triệt tiêu chuỗi 404 cascade, gỡ thao tác dev khỏi giao diện người chơi và biến Bàn chỉ huy thành giao diện gọn, dễ quét mắt (không wall-of-text).
 
-- [ ] **`M11.1` — Chuyển đổi 28 ảnh `sketches/` sang `.webp` & loại bỏ 404 cascade**
+- [x] **`M11.1` — Chuyển đổi 28 ảnh `sketches/` sang `.webp` & loại bỏ 404 cascade**
   - **Nội dung:**
     - Chuyển toàn bộ 28 ảnh hiện có (`18 .jpg` 1152×864 / 864×1152 và `10 .png` 320×320) sang định dạng `.webp` tối ưu kích thước hiển thị thực tế sao cho **tổng dung lượng toàn thư mục `< 2.5 MB`**.
     - Sửa `web/src/assets/resolver.ts`: loại bỏ cơ chế thử mù 3 đuôi `['webp', 'png', 'jpg']` gây 2–6 request 404 tuần tự; chỉ định rõ định dạng chuẩn `.webp` (hoặc manifest ảnh hợp lệ cho các slot đã có).
@@ -64,7 +63,7 @@
   - **File dự kiến:** `web/public/assets/sketches/**/*`, `web/src/assets/resolver.ts`, `web/src/components/SketchFrame.tsx`.
   - **Tiêu chí hoàn thành (DoD):** Tổng dung lượng `web/public/assets/sketches/` `< 2.5 MB`; mở tất cả 5 tab không phát sinh 404 ảnh thừa (trừ 2 slot `mechanic`/`night_guard` chưa sinh hoặc đã có fallback hợp lệ không bắn 404 lặp).
 
-- [ ] **`M11.2` — Nén HTTP (`@fastify/compress`) & `Cache-Control` 7 ngày cho ảnh**
+- [x] **`M11.2` — Nén HTTP (`@fastify/compress`) & `Cache-Control` 7 ngày cho ảnh**
   - **Nội dung:**
     - Cài và đăng ký `@fastify/compress` trong `src/api/app.ts` để nén gzip/brotli cho API JSON và static assets văn bản (JS/CSS/HTML).
     - Cấu hình `@fastify/static` (hoặc hook `onSend`) trả `Cache-Control: public, max-age=604800` (7 ngày) cho `/assets/sketches/*` (giữ `no-cache` cho `/sw.js` và `/manifest.webmanifest`).
@@ -72,7 +71,7 @@
   - **File dự kiến:** `package.json`, `package-lock.json`, `src/api/app.ts`, `web/public/sw.js`.
   - **Tiêu chí hoàn thành (DoD):** Response `/api/state` và JS/CSS có `Content-Encoding: gzip|br`; response `/assets/sketches/*.webp` trả đúng header `Cache-Control` 7 ngày (`max-age=604800`); test API kiểm tra header pass.
 
-- [ ] **`M11.3` — Làm sạch Tab `Trạm 09`, gom `PwaPushPanel` & sửa bug `defense_max` của `solar_grid`**
+- [x] **`M11.3` — Làm sạch Tab `Trạm 09`, gom `PwaPushPanel` & sửa bug `defense_max` của `solar_grid`**
   - **Nội dung:**
     - Gỡ hoàn toàn nút dev `Chạy nhịp sinh tồn` khỏi Tab `Trạm 09` (`web/src/components/ActivityDossier.tsx`); chỉ giữ nút này trong `AdminConsole.tsx`.
     - Di chuyển `PwaPushPanel` ra khỏi phần thân Tab `Trạm 09`, đưa vào ngăn/popover `⚙ Thiết bị` gọn gàng trên `TopCommandBar.tsx` (giữ đủ tính năng Cài App, Bật/Tắt Push, Gửi thử).
@@ -81,7 +80,7 @@
   - **File dự kiến:** `src/engine/station.ts`, `src/api/app.ts`, `web/src/components/ActivityDossier.tsx`, `web/src/components/TopCommandBar.tsx`, `web/src/components/PwaPushPanel.tsx`, `web/src/style.css`.
   - **Tiêu chí hoàn thành (DoD):** Tab `Trạm 09` không còn nút `Chạy nhịp sinh tồn` và không còn khối PWA lớn ở giữa trang; nâng cấp `solar_grid` tăng đúng trần `defense_max` trong DB & UI; có unit test xác nhận `defense_max`.
 
-- [ ] **`M11.4` — Dọn Wall-of-text & sửa lỗi hiển thị trên Giao diện Chơi chính**
+- [x] **`M11.4` — Dọn Wall-of-text & sửa lỗi hiển thị trên Giao diện Chơi chính**
   - **Nội dung:**
     - `TopCommandBar.tsx`: chuyển dòng `.resource-legend` dài sang biểu tượng/tooltip `?` gọn cạnh khu vực tài nguyên; hiển thị tóm tắt bản tin radio `web_bulletin` của thời tiết hiện tại (gọn, dễ đọc).
     - `PriorityDesk.tsx`:
@@ -97,11 +96,11 @@
   - **File dự kiến:** `web/src/components/TopCommandBar.tsx`, `web/src/components/PriorityDesk.tsx`, `web/src/components/ActivityDossier.tsx`, `web/src/lib/i18n.ts`, `web/src/style.css`.
   - **Tiêu chí hoàn thành (DoD):** Không còn `JSON.stringify` lộ ra UI; không còn lỗi khóa lặp 3 lần hay nút `NEGOTIATE` bấm vào báo lỗi 400; giao diện gọn trên cả Desktop lẫn Mobile (390px).
 
-- [ ] **`M11.5` — Kiểm thử & Nghiệm thu M11**
+- [x] **`M11.5` — Kiểm thử & Nghiệm thu M11**
   - **Nội dung:** Chạy `validate:config`, `typecheck`, `test`, `build`; kiểm tra thực tế trên trình duyệt (Desktop + Mobile) về dung lượng transfer, HTTP headers, 0 console/404 thừa; commit local gọn cho `M11`.
   - **Tiêu chí hoàn thành (DoD):** Toàn bộ test pass, build xanh, xác nhận bằng số liệu đo thực tế trước khi chuyển sang `M12`.
 
-- [ ] **`M11.6` — Tự hồi phục thụ động khi Scavenger ở Trạm (`Passive Base Recovery`)**
+- [x] **`M11.6` — Tự hồi phục thụ động khi Scavenger ở Trạm (`Passive Base Recovery`)**
   - **Nội dung:**
     - Bổ sung migration `010_m11_passive_recovery.sql` (lưu mốc `last_recovery_at_utc_ms` / phần dư tích lũy chính xác theo giây/phút của `simNow` để không mất phần lẻ khi chạy `1x–100x`).
     - Trong `advanceTimeline(simNow)` (`src/engine/station.ts` / `src/api/app.ts`), áp dụng hồi phục chậm theo giờ mô phỏng cho mọi Scavenger còn sống đang ở trạng thái `IDLE` tại Trạm:
@@ -305,7 +304,7 @@
 | Mốc | Giai đoạn | Trọng tâm | Trạng thái | Tiến độ Subtasks |
 | :--- | :---: | :--- | :---: | :---: |
 | **`M1` → `M10.1`** | Core + P2 nền + PWA | Engine nền, Web Companion, Push, Resupply | Hoàn tất | `100%` |
-| **`M11`** | **Giai đoạn A** | UX Boong-ke, Dọn Wall-of-text, Tối ưu Ảnh & Tự hồi phục | Chưa bắt đầu | `0 / 6` |
+| **`M11`** | **Giai đoạn A** | UX Boong-ke, Dọn Wall-of-text, Tối ưu Ảnh & Tự hồi phục | Hoàn tất | `6 / 6` |
 | **`M12`** | **Giai đoạn B** | Scavenger `R/SR/SSR`, Thức Tỉnh & Cân bằng Chiến đấu | Chưa bắt đầu | `0 / 6` |
 | **`M13`** | **Giai đoạn C** | RSS Thời tiết/Tin tức + LLM, Story Tapes & Blind Vault | Chưa bắt đầu | `0 / 6` |
 | **`M14`** | **Giai đoạn D** | Dân cư, Thủ Trạm 2 lớp, Xung đột & Station Identity | Chưa bắt đầu | `0 / 6` |

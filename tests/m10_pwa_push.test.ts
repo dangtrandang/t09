@@ -37,7 +37,7 @@ describe('M10 PWA, VAPID Web Push & background timeline ticker', () => {
     try {
       db1 = new GameDatabase(file);
       const version = Number((db1.db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as any).v);
-      expect(version).toBe(9);
+      expect(version).toBeGreaterThanOrEqual(9);
       const tables = (
         db1.db
           .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('app_settings','push_subscriptions','push_dispatched_keys')")

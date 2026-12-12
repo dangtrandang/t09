@@ -5,14 +5,18 @@ const ICON_KIND: Record<string, string> = {
   herbal_medkit: 'medical', repair_kit: 'repair', stim_coffee: 'coffee', rad_away: 'bottle',
   filter_mask: 'mask', rad_suit: 'suit', clean_water: 'bottle', canned_food: 'can',
 };
-const EXT = ['webp', 'png', 'jpg'];
+const KNOWN_ITEM_SKETCHES = new Set<string>([]);
+const KNOWN_GEAR_SKETCHES = new Set<string>([]);
 
 export function CraftOutputIcon({ itemId, gearId, label }: CraftOutputIconProps) {
-  const paths = [...(itemId ? EXT.map(ext => `/assets/sketches/items/${itemId}.${ext}`) : []), ...(gearId ? EXT.map(ext => `/assets/sketches/gear/${gearId}.${ext}`) : [])];
+  const paths = [
+    ...(itemId && KNOWN_ITEM_SKETCHES.has(itemId) ? [`/assets/sketches/items/${itemId}.webp`] : []),
+    ...(gearId && KNOWN_GEAR_SKETCHES.has(gearId) ? [`/assets/sketches/gear/${gearId}.webp`] : []),
+  ];
   const pathKey = paths.join('|');
   const [index, setIndex] = useState(0);
   useEffect(() => { setIndex(0); }, [pathKey]);
-  if (index < paths.length) return <div className="craft-output-icon"><img src={paths[index]} alt={label} loading="lazy" onError={() => setIndex(i => i + 1)} /></div>;
+  if (index < paths.length) return <div className="craft-output-icon"><img src={paths[index]} alt={label} loading="lazy" decoding="async" onError={() => setIndex(i => i + 1)} /></div>;
   const kind = ICON_KIND[itemId] || 'supply';
   return <div className={`craft-output-icon craft-icon-${kind}`} role="img" aria-label={`Minh họa ${label}`}>
     <svg viewBox="0 0 60 60" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

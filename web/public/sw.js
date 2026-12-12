@@ -1,4 +1,5 @@
 const SHELL_CACHE = 't09-shell-v1';
+const SKETCH_CACHE = 't09-sketches-v1';
 
 self.addEventListener('install', event => {
   event.waitUntil(self.skipWaiting());
@@ -8,7 +9,7 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches
       .keys()
-      .then(keys => Promise.all(keys.filter(k => k !== SHELL_CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== SHELL_CACHE && k !== SKETCH_CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -27,6 +28,25 @@ self.addEventListener('fetch', event => {
     url.pathname === '/health' ||
     url.pathname === '/sw.js'
   ) {
+    return;
+  }
+
+  // Cache-first for static WebP sketch assets
+  if (url.pathname.startsWith('/assets/sketches/')) {
+    event.respondWith(
+      caches.open(SKETCH_CACHE).then(cache =>
+        cache.match(req).then(
+          cached =>
+            cached ||
+            fetch(req).then(res => {
+              if (res && res.ok && res.type === 'basic') {
+                cache.put(req, res.clone()).catch(() => {});
+              }
+              return res;
+            })
+        )
+      )
+    );
     return;
   }
 

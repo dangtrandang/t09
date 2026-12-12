@@ -19,7 +19,6 @@ import {
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
 import { CraftOutputIcon } from './CraftOutputIcon';
-import { PwaPushPanel } from './PwaPushPanel';
 import { computeSuggestedResupply } from '../lib/resupply';
 import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
 import { cleanJourneyLogs } from '../lib/journey';
@@ -55,6 +54,7 @@ export function ActivityDossier({
   const res = data.station.resources;
   const scavengers: any[] = data.roster.scavengers ?? [];
   const livingScavengers = scavengers.filter(s => s.status !== 'DEAD' && s.status !== 'DISCHARGED' && Number(s.hp) > 0);
+  const recoveringScavengers = livingScavengers.filter(s => Boolean(s.passive_recovery?.active));
   const deceasedScavengers = scavengers.filter(s => s.status !== 'DISCHARGED' && (s.status === 'DEAD' || Number(s.hp) <= 0));
   const idleScavengers = livingScavengers.filter(s => s.status === 'IDLE');
   const zones: any[] = data.zones ?? [];
@@ -273,19 +273,18 @@ export function ActivityDossier({
           </dl>
           <p className="meta-line">
             Tính cách: <strong>{(s.traits ?? []).map((t: string) => TRAIT_LABELS[t] || t).join(', ')}</strong>
+            {trait && TRAIT_AUTONOMY_HINT[trait] && <span className="muted"> · {TRAIT_AUTONOMY_HINT[trait]}</span>}
           </p>
+          {s.passive_recovery?.active && (
+            <p className="passive-recovery-note">
+              <strong>Đang hồi phục tự nhiên tại Trạm</strong> · +{s.passive_recovery.rates.stamina_per_hour} Thể lực/h (tối đa {s.passive_recovery.stamina_cap}), +{s.passive_recovery.rates.hp_per_hour} Máu/h, +{s.passive_recovery.rates.morale_per_hour} Tinh thần/h
+              {s.passive_recovery.rates.rad_per_hour > 0 ? ', -1 Xạ/2h' : ' (tạm dừng giải xạ do Tê liệt Nước)'}. Dùng vật tư hoặc Nghỉ ngơi để hồi tức thì.
+            </p>
+          )}
           {(() => { const last=(data.priority_queue?.return_reports??[]).find((r:any)=>r.scavenger_id===s.id || r.scavenger_name===s.name); return last ? <div className="mission-box"><div className="mission-box-title">Chuyến đi gần nhất</div><strong>{last.zone_name}</strong><ul className="journey-log">{cleanJourneyLogs(last.journey_logs||[]).slice(-3).map((log:any,i:number)=><li key={i}>{log.text}</li>)}</ul><div>{last.loot_empty?'Không thu được vật phẩm nào':(last.loot||[]).map((x:any)=>`${itemName(x.item_id)} ×${x.qty}`).join(', ')}</div></div> : null; })()}
-          <p className="autonomy-note">
-            Hết hạn chờ chỉ thị (12 giờ / 24 giờ): {TRAIT_AUTONOMY_HINT[trait] || 'Tự chọn phương án an toàn nhất.'}
-          </p>
 
           <div className="sub-block">
-            <div className="sub-label">Trang bị đang mang</div>
-            {isAway && (
-              <p className="field-lock-note">
-                Nhân sự đang ngoài hiện trường — chỉ thao tác được khi về Trạm.
-              </p>
-            )}
+            <div className="sub-label">Trang bị đang mang {isAway && <span className="muted">· Ngoài hiện trường</span>}</div>
             {equippedList.length === 0 ? (
               <p className="muted">Chưa mang trang bị nào.</p>
             ) : (
@@ -460,9 +459,7 @@ export function ActivityDossier({
               <div className="resupply-head">
                 <div>
                   <h3>Tiếp tế khẩn cho Trạm 09</h3>
-                  <p className="muted">
-                    Xả vật tư từ kho vào bể tài nguyên Trạm — không bị khóa khi Tê liệt; đạt từ <strong>20</strong> trở lên sẽ tự gỡ Tê liệt và bật lại công trình.
-                  </p>
+                  <p className="muted">Nạp vật tư kho vào Trạm · Tự gỡ Tê liệt từ mốc <strong>20</strong>.</p>
                 </div>
                 <div className="resupply-head-actions">
                   {anyStasis && <span className="stamp stamp-danger">CẦN TIẾP TẾ GỠ TÊ LIỆT</span>}
@@ -568,11 +565,17 @@ export function ActivityDossier({
               title="Bàn chỉ huy Trạm 09"
               subtitle="Không gian hầm sinh tồn trung tâm"
             />
-            <PwaPushPanel />
+            {recoveringScavengers.length > 0 && (
+              <div className="passive-recovery-strip" role="status">
+                <strong>Đang hồi phục tự nhiên tại Trạm:</strong>{' '}
+                <span>{recoveringScavengers.map(s => s.name).join(', ')}</span>
+                <span className="muted"> · +6 Thể lực/h · +{(res.water_stasis && res.food_stasis) ? 1 : 2} Máu/h · +2 Tinh thần/h{res.water_stasis ? '' : ' · -1 Xạ/2h'}</span>
+              </div>
+            )}
             {!anyLowResource && resupplySection}
             <div className="section-toolbar">
               <h2>Công trình Trạm 09</h2>
-              <div className="inline-actions">
+              <div className="fortify-control">
                 <button
                   type="button"
                   className="btn"
@@ -581,18 +584,11 @@ export function ActivityDossier({
                     onAction('fortify', '/api/actions/station/building', { action: 'fortify' }, 'Đã gia cố phòng thủ Trạm 09.')
                   }
                 >
-                  Gia cố phòng thủ · Scrap {fortifyScrap}/{fortifyConfig.cost.items.scrap_metal} · Điện {res.power}/{fortifyConfig.cost.power}{fortifyReason && <small className="action-lock-reason">{fortifyReason}</small>}
+                  {busyKey === 'fortify' ? 'Đang gia cố...' : `Gia cố phòng thủ (+${fortifyConfig.cost.defense_gain})`}
                 </button>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={busyKey === 'heartbeat'}
-                  onClick={() =>
-                    onAction('heartbeat', '/api/actions/heartbeat', {}, 'Đã cập nhật nhịp sinh tồn của Trạm 09.')
-                  }
-                >
-                  Chạy nhịp sinh tồn
-                </button>
+                <small className={`fortify-meta ${fortifyReason ? 'action-lock-reason' : ''}`}>
+                  {fortifyReason || `Phế liệu ${fortifyScrap}/${fortifyConfig.cost.items.scrap_metal} · Điện ${res.power}/${fortifyConfig.cost.power}`}
+                </small>
               </div>
             </div>
 
@@ -637,7 +633,7 @@ export function ActivityDossier({
                       <p className="meta-line">
                         Tình trạng: <strong>{CONDITION_LABELS[b.condition] || b.condition}</strong>
                       </p>
-                      {!isMax && <div className="upgrade-preview"><strong>Hiệu quả cấp {b.next_level}:</strong><span>{effectText}</span><strong>Chi phí nâng cấp lên cấp {b.next_level}:</strong><span>{upgradeItems.map(x=><span key={x.id} className={x.have<x.qty?'cost-shortage':''}>{itemName(x.id)} ×{x.qty} (có {x.have})</span>)}{upgradePower>0&&<span className={Number(res.power)<upgradePower?'cost-shortage':''}>Điện ×{upgradePower} (có {res.power})</span>}</span><strong>Thời gian thi công:</strong><span>{Number(b.upgrade_duration_minutes)>=60?`${Number(b.upgrade_duration_minutes)/60} giờ`:`${b.upgrade_duration_minutes} phút`}</span></div>}
+                      {!isMax && <div className="upgrade-preview"><strong>Cấp {b.next_level}:</strong><span>{effectText} · {Number(b.upgrade_duration_minutes)>=60?`${Number(b.upgrade_duration_minutes)/60} giờ`:`${b.upgrade_duration_minutes} phút`}</span><strong>Chi phí:</strong><span>{upgradeItems.map(x=><span key={x.id} className={x.have<x.qty?'cost-shortage':''}>{itemName(x.id)} ×{x.qty} ({x.have})</span>)}{upgradePower>0&&<span className={Number(res.power)<upgradePower?'cost-shortage':''}>Điện ×{upgradePower} ({res.power})</span>}</span></div>}
                       {activeUpgrade?.target_id===b.building_id&&<div className="station-job-banner"><strong>ĐANG THI CÔNG NÂNG CẤP · CẤP {activeUpgrade.target_level}</strong><span>Còn {formatCountdown(Number(activeUpgrade.finishes_at_utc_ms),nowMs)}{formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale)?` · ${formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale)} ở ${timeScale}x`:''}</span><progress max="100" value={Math.min(100,Math.max(0,((nowMs-Number(activeUpgrade.started_at_utc_ms))/(Number(activeUpgrade.finishes_at_utc_ms)-Number(activeUpgrade.started_at_utc_ms)))*100))}/></div>}
                       {isMax && <p className="muted">Công trình đã đạt cấp tối đa 4/4.</p>}
                       <div className="inline-actions">
@@ -770,7 +766,7 @@ export function ActivityDossier({
                         <strong>{RECIPE_LABELS[recipeId] || itemName(recipe.output_item)}</strong>
                         <small className="recipe-meta">
                           {ingText}
-                          {Number(recipe.power_cost) > 0 ? ` · Điện ×${recipe.power_cost}` : ' · 0 Điện'} · Thời gian chế tạo: {recipe.craft_duration_minutes} phút{lockedByTier ? ` · Cần Bàn Chế Tạo cấp ${recipe.workbench_tier}` : ''}{lockedByActiveCraft?` · Xưởng đang chế tạo ${RECIPE_LABELS[activeCraft.target_id]||itemName(activeCraft.meta?.output_item||activeCraft.target_id)} — còn ${craftRemaining}${craftReal?` (${craftReal} ở ${timeScale}x)`:''}`:''}
+                          {Number(recipe.power_cost) > 0 ? ` · Điện ×${recipe.power_cost}` : ''} · {recipe.craft_duration_minutes} phút{lockedByTier ? ` · Cần Bàn cấp ${recipe.workbench_tier}` : ''}{lockedByActiveCraft?` · Xưởng đang bận (${craftRemaining})`:''}
                         </small>
                       </div>
                                                               <button
@@ -914,7 +910,7 @@ export function ActivityDossier({
                       <div><dt>Chiến lợi phẩm</dt><dd>{lootList || 'Chưa ghi nhận'}</dd></div>
                     </dl>
                     {beacon && (
-                      <div className="beacon-alert"><strong>✕ Di vật của {beacon.scavenger_name}</strong><div>{(beacon.gear??[]).map((g:any)=>localizeGearName(g.name)).join(', ')||'Không còn trang bị thu hồi được'}</div><small>Cơ chế thu hồi: Cử nhân sự tới khu vực này và hoàn tất chuyến thám hiểm trở về Trạm an toàn để tự động thu hồi toàn bộ trang bị rơi về kho.</small></div>
+                      <div className="beacon-alert"><strong>✕ Di vật của {beacon.scavenger_name}</strong><div>{(beacon.gear??[]).map((g:any)=>localizeGearName(g.name)).join(', ')||'Không còn trang bị'}</div><small>Hoàn tất chuyến đi tới đây để tự động thu hồi di vật.</small></div>
                     )}
                                                             <button
                       type="button"
@@ -937,7 +933,7 @@ export function ActivityDossier({
                 <div className="dossier-sheet dispatch-panel" role="dialog" aria-modal="true" aria-label="Lập Lệnh Thám Hiểm">
                 <button type="button" className="btn" onClick={()=>setDispatchOpen(false)}>Đóng ×</button>
                 <h3>Lập Lệnh Thám Hiểm · {selectedZone.name}</h3>
-                                <p className="meta-line">{TIER_LABELS[selectedZone.tier] || `Cấp ${selectedZone.tier}`}</p>{zoneUnlockReasons(selectedZone).length>0&&<div className="zone-unlock-warning"><span className="stamp stamp-danger">CHƯA MỞ KHÓA</span><strong> Điều kiện mở khóa:</strong> {zoneUnlockReasons(selectedZone).join(' ')}</div>}{Boolean(res.food_stasis)&&selectedZone.tier>=3&&<div className="zone-unlock-warning"><strong>KHÓA DO TÊ LIỆT LƯƠNG THỰC:</strong> cần hồi phục Lương thực lên từ 20.</div>}{(()=>{const b=beacons.find((x:any)=>x.zone_id===selectedZone.id);return b?<div className="beacon-alert"><strong>Di vật của {b.scavenger_name}</strong><div>{(b.gear??[]).map((g:any)=>localizeGearName(g.name)).join(', ')||'Không còn trang bị thu hồi được'}</div><small>Cơ chế thu hồi: Cử nhân sự tới khu vực này và hoàn tất chuyến thám hiểm trở về Trạm an toàn để tự động thu hồi toàn bộ trang bị rơi về kho.</small></div>:null;})()}
+                                <p className="meta-line">{TIER_LABELS[selectedZone.tier] || `Cấp ${selectedZone.tier}`}</p>{(()=>{const b=beacons.find((x:any)=>x.zone_id===selectedZone.id);return b?<div className="beacon-alert"><strong>Di vật của {b.scavenger_name}</strong><div>{(b.gear??[]).map((g:any)=>localizeGearName(g.name)).join(', ')||'Không còn trang bị'}</div><small>Hoàn tất chuyến đi tới đây để tự động thu hồi di vật.</small></div>:null;})()}
                 {idleScavengers.length === 0 ? (
                   <p className="muted">Hiện không có nhân sự rảnh tại trạm.</p>
                 ) : (
@@ -958,17 +954,13 @@ export function ActivityDossier({
                       ))}
                     </select>
 
-                    <div className="dispatch-roster-cards">{scavengers.filter(s=>s.status!=='DISCHARGED').map(s=>{const deceased=s.status==='DEAD'||Number(s.hp)<=0;const away=s.status!=='IDLE';const expedition=activeExpByScav.get(s.id);const remaining=expedition?Math.max(0,Math.ceil((Number(expedition.started_at_utc_ms)+Number(expedition.total_duration_ms)-nowMs)/60000)):0;const deathZone=(data.fallen??[]).find((f:any)=>f.id===s.id)?.zone_name;const stateLabel=deceased?`Đã hy sinh${deathZone?` · ${deathZone}`:''}`:away?`Đang ngoài thực địa · còn ${remaining} phút`:'Sẵn sàng';return <button type="button" key={s.id} disabled={away||deceased} className={`dispatch-person ${dispatchScavId===s.id?'is-picked':''} ${away?'is-away':''} ${deceased?'is-deceased':''}`} onClick={()=>setDispatchScavId(s.id)}><SketchFrame category="scavengers" id={s.id} title={s.name} compact/><span><strong>{s.name}</strong><small>{bgCat[s.background_id]?.name||'Nhân sự'} · {stateLabel}</small><small>Máu {s.hp} · Thể lực {s.stamina} · Tinh thần {s.morale}</small><small>{(s.traits??[]).map((t:string)=>TRAIT_LABELS[t]||t).join(', ')} · {s.gear?.map((g:any)=>g.name).join(', ')||'Chưa có trang bị'}</small></span></button>})}</div>
+                    <div className="dispatch-roster-cards">{scavengers.filter(s=>s.status!=='DISCHARGED').map(s=>{const deceased=s.status==='DEAD'||Number(s.hp)<=0;const away=s.status!=='IDLE';const expedition=activeExpByScav.get(s.id);const remaining=expedition?Math.max(0,Math.ceil((Number(expedition.started_at_utc_ms)+Number(expedition.total_duration_ms)-nowMs)/60000)):0;const deathZone=(data.fallen??[]).find((f:any)=>f.id===s.id)?.zone_name;const stateLabel=deceased?`Đã hy sinh${deathZone?` · ${deathZone}`:''}`:away?`Đang ngoài thực địa · còn ${remaining} phút`:'Sẵn sàng';return <button type="button" key={s.id} disabled={away||deceased} className={`dispatch-person ${dispatchScavId===s.id?'is-picked':''} ${away?'is-away':''} ${deceased?'is-deceased':''}`} onClick={()=>setDispatchScavId(s.id)}><SketchFrame category="scavengers" id={s.id} fallbackId={s.background_id} title={s.name} compact/><span><strong>{s.name}</strong><small>{bgCat[s.background_id]?.name||'Nhân sự'} · {stateLabel}</small><small>Máu {s.hp} · Thể lực {s.stamina} · Tinh thần {s.morale}</small><small>{(s.traits??[]).map((t:string)=>TRAIT_LABELS[t]||t).join(', ')} · {s.gear?.map((g:any)=>g.name).join(', ')||'Chưa có trang bị'}</small></span></button>})}</div>
                     {dispatchScav && (
                       <div className="dispatch-summary">
                         <p>
-                          <strong>{dispatchScav.name}</strong> — {bgCat[dispatchScav.background_id]?.name || 'Nhân sự'} | Máu:{' '}
-                          <strong>{dispatchScav.hp}/100</strong> | Tính cách:{' '}
+                          <strong>{dispatchScav.name}</strong> — {bgCat[dispatchScav.background_id]?.name || 'Nhân sự'} · Máu{' '}
+                          <strong>{dispatchScav.hp}/100</strong> · Tính cách:{' '}
                           <strong>{(dispatchScav.traits ?? []).map((t: string) => TRAIT_LABELS[t] || t).join(', ')}</strong>
-                        </p>
-                        <p className="autonomy-note">
-                          Hết hạn chờ 12 giờ sẽ ưu tiên:{' '}
-                          {TRAIT_AUTONOMY_HINT[dispatchScav.traits?.[0]] || 'Tự quyết theo tình hình thực tế'}
                         </p>
                       </div>
                     )}
@@ -977,24 +969,13 @@ export function ActivityDossier({
                     {riskPreview && (
                       <div className="risk-box">
                         <div>
-                          Ước lượng rủi ro thực tế (đã tính thời tiết &amp; trang bị):{' '}
-                          <strong>{riskPreview.threatEstimate} / 100</strong>
-                        </div>
-                        <div>
-                          Thời gian chuyến đi: <strong>{riskPreview.durationMin} phút</strong> · Trần thể lực:{' '}
-                          <strong>{riskPreview.staminaCap}</strong>
+                          Ước lượng rủi ro: <strong>{riskPreview.threatEstimate}/100</strong> · Thời gian:{' '}
+                          <strong>{riskPreview.durationMin} phút</strong> · Trần thể lực: <strong>{riskPreview.staminaCap}</strong>
                         </div>
                         <div>
                           Đối sách khắc chế:{' '}
                           <strong>{riskPreview.countermeasureAvailable ? 'Có sẵn vật tư' : 'Chưa có sẵn'}</strong>
                         </div>
-                      </div>
-                    )}
-
-                    {Boolean(res.food_stasis) && selectedZone.tier >= 3 && (
-                      <div className="lock-banner">
-                        <span className="stamp stamp-danger">KHÓA DO TÊ LIỆT LƯƠNG THỰC</span>
-                        <span>Cần hồi phục Lương thực lên từ 20 trở lên để cử đi khu vực cấp 3–4.</span>
                       </div>
                     )}
 
@@ -1068,16 +1049,6 @@ export function ActivityDossier({
                   </article>
                 );
               })}
-            </div>
-
-            <h2>Kho vật tư</h2>
-            <div className="inventory-grid">
-              {(data.inventory ?? []).map((i: any) => (
-                <div className="inventory-chip" key={i.item_id}>
-                  <span>{itemCat[i.item_id]?.name || i.item_id}</span>
-                  <strong>{i.quantity}</strong>
-                </div>
-              ))}
             </div>
 
             <h2>Hồ sơ giải mật (Blind Vault &amp; Băng ghi âm)</h2>

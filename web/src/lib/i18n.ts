@@ -20,10 +20,17 @@ export const TACTIC_LABELS: Record<string, string> = {
 };
 
 export const TACTIC_TRADEOFF: Record<string, string> = {
-  FIGHT: 'Lợi nhuận cao nhất · Tốn máu, hao trang bị và tăng áp lực đe dọa',
-  COUNTERMEASURE: 'An toàn hơn, giảm đe dọa · Tiêu hao vật tư/điện khắc chế',
-  RETREAT: 'Bảo toàn lực lượng · Mất phần thưởng và giảm áp lực nhẹ',
-  NEGOTIATE: 'Tránh đổ máu, tăng tin cậy · Chỉ dùng được với Phiến Quân, tốn vật tư',
+  FIGHT: 'Đánh trực diện · Tốn máu, hao trang bị, tăng đe dọa',
+  COUNTERMEASURE: 'Giảm rủi ro · Tốn vật tư/điện khắc chế',
+  RETREAT: 'Ưu tiên rút an toàn · Chấp nhận bỏ dở mục tiêu',
+  NEGOTIATE: 'Thương lượng với Phiến Quân · Tránh đổ máu',
+};
+
+export const PROBLEM_LABELS: Record<string, string> = {
+  ENCOUNTER: 'Chạm trán hiện trường',
+  FIELD_EVENT: 'Sự cố hiện trường',
+  BLIND_VAULT: 'Phát hiện Kho Bí Mật',
+  STRATEGIC: 'Sự cố chiến lược',
 };
 
 export const FEEDBACK_LABELS: Record<string, { label: string; effect: string }> = {
