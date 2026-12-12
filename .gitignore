@@ -17,6 +17,7 @@ coverage/
 
 # Runtime data / database
 /data/
+imgdemo/
 *.db
 *.db-shm
 *.db-wal
