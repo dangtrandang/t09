@@ -124,6 +124,67 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   WORLD_RESET: 'Đặt lại thế giới',
 };
 
+export const GEAR_NAME_LABELS: Record<string, string> = {
+  'Field Knife': 'Dao dã chiến',
+  'Waxed Coat': 'Áo khoác sáp',
+  'Hand Radio': 'Bộ đàm cầm tay',
+};
+
+export const GEAR_SLOT_LABELS: Record<string, string> = {
+  WEAPON: 'Vũ khí',
+  ARMOR: 'Giáp / Áo',
+  UTILITY: 'Tiện ích',
+  weapon: 'Vũ khí',
+  armor: 'Giáp / Áo',
+  accessory: 'Phụ kiện',
+};
+
+export const GEAR_RARITY_LABELS: Record<string, string> = {
+  COMMON: 'Phổ thông',
+  UNCOMMON: 'Ít gặp',
+  RARE: 'Hiếm',
+  EPIC: 'Sử thi',
+  common: 'Phổ thông',
+  uncommon: 'Ít gặp',
+  rare: 'Hiếm',
+  epic: 'Sử thi',
+};
+
+export const RECIPE_LABELS: Record<string, string> = {
+  craft_herbal_medkit: 'Chế bộ sơ cứu thảo dược',
+  craft_repair_kit: 'Chế bộ đồ nghề sửa trang bị',
+  craft_stim_coffee: 'Pha cà phê đặc dã chiến',
+  craft_bio_medkit: 'Chế bộ sơ cứu sinh học (×2)',
+  craft_rad_away_bio: 'Chế thuốc giải xạ sinh học',
+  craft_filter_mask: 'Chế mặt nạ lọc khí độc',
+  craft_rad_suit: 'Chế đồ bảo hộ chống xạ',
+};
+
+export const ITEM_FALLBACK_LABELS: Record<string, string> = {
+  clean_water: 'Nước sạch đóng chai',
+  canned_food: 'Đồ hộp dự trữ',
+  herbal_medkit: 'Bộ sơ cứu thảo dược',
+  rad_away: 'Thuốc giải xạ',
+  stim_coffee: 'Cà phê đặc dã chiến',
+  scrap_metal: 'Phế liệu kim loại',
+  cloth: 'Vải bạt & Băng gạc',
+  electronic_parts: 'Linh kiện điện tử',
+  battery_cell: 'Cell pin lưu trữ',
+  alloy_plate: 'Thép hợp kim',
+  energy_core: 'Lõi năng lượng',
+  filter_mask: 'Mặt nạ lọc khí độc',
+  rad_suit: 'Đồ bảo hộ chống xạ',
+  repair_kit: 'Bộ đồ nghề sửa trang bị',
+  map_fragment: 'Mảnh bản đồ khu vực',
+  story_tape: 'Băng ghi âm Ngày Tắt Lưới',
+  mutant_tissue: 'Mô sinh học biến dị',
+  mutant_herb: 'Thảo dược đột biến',
+};
+
+export function localizeGearName(name: string): string {
+  return GEAR_NAME_LABELS[name] || name;
+}
+
 export function formatDayClock(utcMs: number): string {
   const date = new Date(utcMs);
   const dd = String(date.getDate()).padStart(2, '0');

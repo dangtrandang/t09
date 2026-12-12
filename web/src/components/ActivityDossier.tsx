@@ -4,11 +4,15 @@ import {
   ATTITUDE_LABELS,
   BUILDING_STATUS_LABELS,
   CONDITION_LABELS,
+  GEAR_SLOT_LABELS,
+  ITEM_FALLBACK_LABELS,
   LEADERSHIP_LABELS,
+  RECIPE_LABELS,
   STATUS_LABELS,
   TIER_LABELS,
   TRAIT_AUTONOMY_HINT,
   TRAIT_LABELS,
+  localizeGearName,
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
 
@@ -59,6 +63,33 @@ export function ActivityDossier({
   const [zoneView, setZoneView] = useState<'list' | 'map'>('list');
   const [riskPreview, setRiskPreview] = useState<any | null>(null);
   const [riskError, setRiskError] = useState<string>('');
+  const [equipGearId, setEquipGearId] = useState<string>('');
+  const [healItemId, setHealItemId] = useState<string>('herbal_medkit');
+  const [recruitName, setRecruitName] = useState<string>('');
+  const [recruitBg, setRecruitBg] = useState<string>('electrician');
+  const [tapeText, setTapeText] = useState<string>('');
+
+  const allGear: any[] = data.gear ?? [];
+  const inventoryMap = useMemo(
+    () => new Map<string, number>((data.inventory ?? []).map((i: any) => [i.item_id, Number(i.quantity)])),
+    [data.inventory]
+  );
+  const itemName = (id: string) => itemCat[id]?.name || ITEM_FALLBACK_LABELS[id] || id;
+  const workbenchLevel = Number(
+    (data.station.buildings ?? []).find((b: any) => b.building_id === 'workbench')?.level ?? 1
+  );
+  const healItems = Object.entries(itemCat as Record<string, any>).filter(
+    ([id, def]) => def?.effects && (inventoryMap.get(id) ?? 0) > 0 && id !== 'repair_kit'
+  );
+  const availableGear = allGear.filter(g => !g.is_equipped_by && Number(g.durability) > 0);
+  const storyTapeCount = inventoryMap.get('story_tape') ?? 0;
+  const mapFragmentCount = inventoryMap.get('map_fragment') ?? 0;
+
+  useEffect(() => {
+    if (!availableGear.some(g => g.id === equipGearId)) {
+      setEquipGearId(availableGear[0]?.id ?? '');
+    }
+  }, [availableGear, equipGearId]);
 
   useEffect(() => {
     if (!scavengers.some(s => s.id === selectedScavId)) {
@@ -103,10 +134,18 @@ export function ActivityDossier({
   const renderScavengerDetail = (s: any) => {
     const trait = s.traits?.[0];
     const bgName = bgCat[s.background_id]?.name || 'Nhân sự Trạm 09';
-    const gearText =
-      (s.gear ?? []).length > 0
-        ? s.gear.map((g: any) => `${g.name} (${g.durability}/${g.max_durability})`).join(', ')
-        : 'Chưa mang trang bị';
+    const equippedList: any[] = s.gear ?? [];
+    const hpVal = Number(s.hp ?? 0);
+    const staminaVal = Number(s.stamina ?? 0);
+    const moraleVal = Number(s.morale ?? 0);
+    const radVal = Number(s.radiation ?? 0);
+
+    const statRows = [
+      { key: 'hp', label: 'Máu', value: hpVal, text: `${hpVal} / 100`, pct: Math.min(100, hpVal), warn: hpVal < 40, cls: 'stat-hp' },
+      { key: 'stamina', label: 'Thể lực', value: staminaVal, text: `${staminaVal} / 100`, pct: Math.min(100, staminaVal), warn: staminaVal < 35, cls: 'stat-stamina' },
+      { key: 'morale', label: 'Tinh thần', value: moraleVal, text: `${moraleVal} / 100`, pct: Math.min(100, moraleVal), warn: false, cls: 'stat-morale' },
+      { key: 'radiation', label: 'Nhiễm xạ', value: radVal, text: `${radVal}`, pct: Math.min(100, radVal), warn: radVal >= 40, cls: 'stat-rad' },
+    ];
 
     return (
       <div className="detail-panel">
@@ -126,10 +165,17 @@ export function ActivityDossier({
           </div>
           <p className="detail-sub">{bgName}</p>
           <dl className="stat-grid">
-            <div><dt>Máu</dt><dd>{s.hp} / 100</dd></div>
-            <div><dt>Thể lực</dt><dd>{s.stamina} / 100</dd></div>
-            <div><dt>Tinh thần</dt><dd>{s.morale} / 100</dd></div>
-            <div><dt>Nhiễm xạ</dt><dd>{s.radiation}</dd></div>
+            {statRows.map(st => (
+              <div key={st.key} className={`stat-row ${st.cls} ${st.warn ? 'is-alert' : ''}`}>
+                <div className="stat-row-head">
+                  <dt>{st.label}</dt>
+                  <dd>{st.text}</dd>
+                </div>
+                <div className="stat-bar" aria-hidden="true">
+                  <span className="stat-bar-fill" style={{ width: `${st.pct}%` }} />
+                </div>
+              </div>
+            ))}
           </dl>
           <p className="meta-line">
             Tính cách: <strong>{(s.traits ?? []).map((t: string) => TRAIT_LABELS[t] || t).join(', ')}</strong>
@@ -137,7 +183,120 @@ export function ActivityDossier({
           <p className="autonomy-note">
             Hết hạn chờ chỉ thị (12 giờ / 24 giờ): {TRAIT_AUTONOMY_HINT[trait] || 'Tự chọn phương án an toàn nhất.'}
           </p>
-          <p className="meta-line">Trang bị: {gearText}</p>
+
+          <div className="sub-block">
+            <div className="sub-label">Trang bị đang mang</div>
+            {equippedList.length === 0 ? (
+              <p className="muted">Chưa mang trang bị nào.</p>
+            ) : (
+              <div className="gear-list">
+                {equippedList.map(g => (
+                  <div className="gear-row" key={g.id}>
+                    <span>
+                      <strong>{localizeGearName(g.name)}</strong> · {GEAR_SLOT_LABELS[g.slot] || g.slot} ({g.durability}/{g.max_durability})
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={busyKey === `unequip-${g.id}`}
+                      onClick={() =>
+                        onAction(
+                          `unequip-${g.id}`,
+                          '/api/actions/station/equip',
+                          { scavengerId: s.id, gearId: g.id, unequip: true },
+                          `Đã tháo ${localizeGearName(g.name)} khỏi ${s.name}.`
+                        )
+                      }
+                    >
+                      Tháo
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {availableGear.length > 0 && (
+              <div className="inline-control">
+                <select
+                  className="field-select compact-select"
+                  value={equipGearId}
+                  onChange={e => setEquipGearId(e.target.value)}
+                >
+                  {availableGear.map(g => (
+                    <option key={g.id} value={g.id}>
+                      {localizeGearName(g.name)} ({GEAR_SLOT_LABELS[g.slot] || g.slot})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={!equipGearId || busyKey === 'equip'}
+                  onClick={() =>
+                    onAction(
+                      'equip',
+                      '/api/actions/station/equip',
+                      { scavengerId: s.id, gearId: equipGearId },
+                      `Đã gắn trang bị cho ${s.name}.`
+                    )
+                  }
+                >
+                  Gắn trang bị
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="sub-block">
+            <div className="sub-label">Điều trị &amp; Nghỉ ngơi</div>
+            <div className="inline-control">
+              {healItems.length > 0 && (
+                <>
+                  <select
+                    className="field-select compact-select"
+                    value={healItemId}
+                    onChange={e => setHealItemId(e.target.value)}
+                  >
+                    {healItems.map(([id, def]) => (
+                      <option key={id} value={id}>
+                        {def.name} (còn {inventoryMap.get(id)})
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={busyKey === 'heal'}
+                    onClick={() =>
+                      onAction(
+                        'heal',
+                        '/api/actions/station/heal',
+                        { scavengerId: s.id, itemId: healItemId },
+                        `Đã điều trị cho ${s.name} bằng ${itemName(healItemId)}.`
+                      )
+                    }
+                  >
+                    Dùng vật tư
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={Boolean(res.water_stasis) || busyKey === 'rest'}
+                onClick={() =>
+                  onAction(
+                    'rest',
+                    '/api/actions/station/rest',
+                    { scavengerId: s.id },
+                    `${s.name} đã nghỉ ngơi (+30 thể lực, tốn 2 Nước & 2 Lương thực).`
+                  )
+                }
+              >
+                {res.water_stasis ? 'Khóa (Tê liệt Nước)' : 'Nghỉ ngơi (-2 Nước/-2 Lương thực)'}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -266,6 +425,75 @@ export function ActivityDossier({
                 );
               })}
             </div>
+
+            <div className="dossier-sheet">
+              <h3>Xưởng chế tạo (Bàn Chế Tạo cấp {workbenchLevel})</h3>
+              <div className="recipe-list">
+                {Object.entries((data.catalogs?.recipes ?? {}) as Record<string, any>).map(([recipeId, recipe]) => {
+                  const lockedByPower = Boolean(res.power_stasis) && Number(recipe.power_cost) > 0;
+                  const lockedByTier = workbenchLevel < Number(recipe.workbench_tier);
+                  const ingText = Object.entries(recipe.ingredients ?? {})
+                    .map(([id, qty]) => `${itemName(id)} ×${qty} (có ${inventoryMap.get(id) ?? 0})`)
+                    .join(' · ');
+                  const enough = Object.entries(recipe.ingredients ?? {}).every(
+                    ([id, qty]) => (inventoryMap.get(id) ?? 0) >= Number(qty)
+                  );
+                  return (
+                    <div className="recipe-row" key={recipeId}>
+                      <div>
+                        <strong>{RECIPE_LABELS[recipeId] || itemName(recipe.output_item)}</strong>
+                        <small className="recipe-meta">
+                          {ingText}
+                          {Number(recipe.power_cost) > 0 ? ` · Điện ×${recipe.power_cost}` : ' · 0 Điện'}
+                          {lockedByTier ? ` · Cần Bàn Chế Tạo cấp ${recipe.workbench_tier}` : ''}
+                        </small>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={lockedByPower || lockedByTier || !enough || busyKey === `craft-${recipeId}`}
+                        onClick={() =>
+                          onAction(
+                            `craft-${recipeId}`,
+                            '/api/actions/station/craft',
+                            { recipeId },
+                            `Đã chế tạo thành công ${itemName(recipe.output_item)} ×${recipe.output_qty}.`
+                          )
+                        }
+                      >
+                        {lockedByPower ? 'Khóa (Tê liệt Điện)' : lockedByTier ? `Cần cấp ${recipe.workbench_tier}` : 'Chế tạo'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="ledger-section">
+              <h3>Kho vật tư &amp; Trang bị tại trạm</h3>
+              <div className="inventory-grid">
+                {(data.inventory ?? []).map((i: any) => (
+                  <div className="inventory-chip" key={i.item_id}>
+                    <span>{itemName(i.item_id)}</span>
+                    <strong>{i.quantity}</strong>
+                  </div>
+                ))}
+              </div>
+              {allGear.length > 0 && (
+                <div className="gear-list">
+                  {allGear.map(g => (
+                    <div className="gear-row" key={g.id}>
+                      <span>
+                        <strong>{localizeGearName(g.name)}</strong> · {GEAR_SLOT_LABELS[g.slot] || g.slot} ({g.durability}/{g.max_durability})
+                      </span>
+                      <span className="muted">
+                        {g.is_equipped_by ? `Đang mang: ${scavById.get(g.is_equipped_by)?.name || 'Nhân sự'}` : 'Đang cất trong kho'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -300,6 +528,42 @@ export function ActivityDossier({
                 })}
               </div>
               {selectedScav && renderScavengerDetail(selectedScav)}
+            </div>
+
+            <div className="dossier-sheet recruit-box">
+              <h3>Chiêu mộ nhân sự mới</h3>
+              <div className="recruit-row">
+                <input
+                  type="text"
+                  className="field-input"
+                  placeholder="Nhập tên nhân sự mới..."
+                  value={recruitName}
+                  onChange={e => setRecruitName(e.target.value)}
+                />
+                <select className="field-select" value={recruitBg} onChange={e => setRecruitBg(e.target.value)}>
+                  {Object.entries(bgCat as Record<string, any>).map(([id, def]) => (
+                    <option key={id} value={id}>
+                      {def.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={!recruitName.trim() || busyKey === 'recruit'}
+                  onClick={async () => {
+                    await onAction(
+                      'recruit',
+                      '/api/actions/station/recruit',
+                      { name: recruitName.trim(), backgroundId: recruitBg },
+                      `Đã chiêu mộ ${recruitName.trim()} vào Trạm 09.`
+                    );
+                    setRecruitName('');
+                  }}
+                >
+                  Chiêu mộ
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -549,19 +813,100 @@ export function ActivityDossier({
               ))}
             </div>
 
-            <h2>Kho bí mật &amp; Băng ghi âm</h2>
-            <div className="ledger-section">
-              {(data.blind_vault ?? []).length === 0 && (data.story_tapes ?? []).length === 0 ? (
-                <p className="muted">Chưa ghi nhận kho bí mật hoặc băng ghi âm nào được giải mã.</p>
-              ) : (
-                <>
-                  {(data.blind_vault ?? []).map((v: any) => (
-                    <p key={v.id}>Kho bí mật ({v.status === 'CLAIMED' ? 'Đã mở' : 'Đã phát hiện'})</p>
-                  ))}
+            <h2>Hồ sơ giải mật (Blind Vault &amp; Băng ghi âm)</h2>
+            <div className="dossier-sheet">
+              <p className="meta-line">
+                Mảnh bản đồ trong kho: <strong>{mapFragmentCount}</strong> · Băng ghi âm chưa giải mã: <strong>{storyTapeCount}</strong>
+              </p>
+
+              {(data.blind_vault ?? []).length > 0 && (
+                <div className="sub-block">
+                  <div className="sub-label">Kho bí mật đã phát hiện</div>
+                  {(data.blind_vault ?? []).map((v: any) => {
+                    let payload: any = null;
+                    try { payload = JSON.parse(v.payload_json || '{}'); } catch {}
+                    return (
+                      <div className="vault-item" key={v.id}>
+                        <p className="meta-line">
+                          <strong>{v.kind === 'vault_lore_fragment' ? 'Hộp đen nhật ký' : v.kind === 'vault_radio_signal' ? 'Tín hiệu cứu hộ' : 'Tủ sắt niêm phong'}</strong>{' '}
+                          <span className={`stamp ${v.status === 'CLAIMED' ? 'stamp-ok' : 'stamp-steel'}`}>
+                            {v.status === 'CLAIMED' ? 'ĐÃ MỞ' : 'CHỜ GIẢI MÃ'}
+                          </span>
+                        </p>
+                        {payload?.pages && <p className="card-desc">{payload.pages.join(' ')}</p>}
+                        {v.status === 'DISCOVERED' && payload?.choices && (
+                          <div className="inline-actions">
+                            {payload.choices.map((c: any) => (
+                              <button
+                                key={c.id}
+                                type="button"
+                                className="btn btn-sm"
+                                disabled={busyKey === `vault-${v.id}-${c.id}`}
+                                onClick={() =>
+                                  onAction(
+                                    `vault-${v.id}-${c.id}`,
+                                    '/api/actions/vault/decode',
+                                    { entryId: v.id, choiceId: c.id },
+                                    `Đã xử lý kho bí mật: ${c.label}.`
+                                  )
+                                }
+                              >
+                                {c.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {storyTapeCount > 0 && (
+                <div className="sub-block">
+                  <div className="sub-label">Giải mã Băng ghi âm</div>
+                  <div className="recruit-row">
+                    <input
+                      type="text"
+                      className="field-input"
+                      placeholder="Ghi chú nội dung băng giải mã..."
+                      value={tapeText}
+                      onChange={e => setTapeText(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={busyKey === 'decode-tape'}
+                      onClick={async () => {
+                        await onAction(
+                          'decode-tape',
+                          '/api/actions/vault/decode',
+                          {
+                            tapeId: `tape-${Date.now().toString(36)}`,
+                            loreText: tapeText.trim() || 'Bản ghi âm thực địa được giải mã tại Trạm Radio.',
+                          },
+                          'Đã giải mã băng ghi âm vào hồ sơ mật.'
+                        );
+                        setTapeText('');
+                      }}
+                    >
+                      Giải mã băng
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {(data.story_tapes ?? []).length > 0 && (
+                <div className="sub-block">
+                  <div className="sub-label">Nhật ký đã giải mã</div>
                   {(data.story_tapes ?? []).map((t: any) => (
-                    <p key={t.tape_id}>Băng ghi âm: {t.lore_text}</p>
+                    <p className="meta-line" key={t.tape_id}>• {t.lore_text}</p>
                   ))}
-                </>
+                </div>
+              )}
+
+              {(data.blind_vault ?? []).length === 0 && (data.story_tapes ?? []).length === 0 && storyTapeCount === 0 && (
+                <p className="muted">Chưa phát hiện kho bí mật hoặc băng ghi âm nào. Hãy cử nhân sự thám hiểm các khu vực cấp cao hơn.</p>
               )}
             </div>
           </div>

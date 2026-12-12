@@ -9,11 +9,24 @@ interface TopCommandBarProps {
 }
 
 const RESOURCE_DEFS = [
-  { key: 'water', label: 'Nước', stasisKey: 'water_stasis', maxKey: 'water_max', defaultMax: 100, hasStasis: true },
-  { key: 'power', label: 'Điện', stasisKey: 'power_stasis', maxKey: 'power_max', defaultMax: 100, hasStasis: true },
-  { key: 'food', label: 'Lương thực', stasisKey: 'food_stasis', maxKey: 'food_max', defaultMax: 100, hasStasis: true },
-  { key: 'defense', label: 'Phòng thủ', stasisKey: '', maxKey: 'defense_max', defaultMax: 100, hasStasis: false },
+  { key: 'water', label: 'Nước', colorClass: 'tone-water', stasisKey: 'water_stasis', maxKey: 'water_max', defaultMax: 100, hasStasis: true },
+  { key: 'power', label: 'Điện', colorClass: 'tone-power', stasisKey: 'power_stasis', maxKey: 'power_max', defaultMax: 100, hasStasis: true },
+  { key: 'food', label: 'Lương thực', colorClass: 'tone-food', stasisKey: 'food_stasis', maxKey: 'food_max', defaultMax: 100, hasStasis: true },
+  { key: 'defense', label: 'Phòng thủ', colorClass: 'tone-defense', stasisKey: '', maxKey: 'defense_max', defaultMax: 100, hasStasis: false },
 ];
+
+function ResourceIcon({ kind }: { kind: string }) {
+  if (kind === 'water') {
+    return <svg className="res-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2C8 2 3.5 7.2 3.5 10.2a4.5 4.5 0 0 0 9 0C12.5 7.2 8 2 8 2Z" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>;
+  }
+  if (kind === 'power') {
+    return <svg className="res-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 1.8 3.8 9h4l-1.3 5.2L12.2 7h-4l1.3-5.2Z" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" /></svg>;
+  }
+  if (kind === 'food') {
+    return <svg className="res-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 12.5c2.2-1 4.8-3.8 6.8-8.5M9.5 4.5C7 4.2 5 6.1 4.6 8.5c2.4.2 4.7-1.6 4.9-4Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /></svg>;
+  }
+  return <svg className="res-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 3 4v4c0 3 2.1 5.2 5 6 2.9-.8 5-3 5-6V4L8 2Z" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" /></svg>;
+}
 
 export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome }: TopCommandBarProps) {
   const res = data.station.resources;
@@ -67,9 +80,12 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome }
           const statusClass = isStasis ? 'is-danger' : isWarning ? 'is-warn' : 'is-ok';
 
           return (
-            <div key={def.key} className={`res-card ${statusClass}`}>
+            <div key={def.key} className={`res-card ${def.colorClass} ${statusClass}`}>
               <div className="res-head">
-                <span className="res-label">{def.label}</span>
+                <span className="res-label-wrap">
+                  <ResourceIcon kind={def.key} />
+                  <span className="res-label">{def.label}</span>
+                </span>
                 <span className={`res-state ${statusClass}`}>{statusText}</span>
               </div>
               <div className="res-value" aria-label={`${def.label}: ${value} trên ${max}`}>

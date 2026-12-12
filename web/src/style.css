@@ -1027,15 +1027,6 @@ pre {
   margin: 12px 0;
 }
 
-.stat-grid div {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  padding: 5px 0;
-  border-bottom: 1px dotted var(--rule-strong);
-}
-
 .stat-grid dt {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -1318,4 +1309,168 @@ pre {
     color: var(--ink);
     box-shadow: inset 0 3px 0 var(--amber);
   }
+}
+
+/* ===========================
+   M4: Distinct Resource Ink Colors & Stat Bars
+   =========================== */
+.res-label-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.res-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.res-card.tone-water .res-icon,
+.res-card.tone-water .res-label { color: #2B4C5E; }
+.res-card.tone-water .res-fill.is-ok { background: #2B4C5E; }
+
+.res-card.tone-power .res-icon,
+.res-card.tone-power .res-label { color: #B4651D; }
+.res-card.tone-power .res-fill.is-ok { background: #B4651D; }
+
+.res-card.tone-food .res-icon,
+.res-card.tone-food .res-label { color: #2D5A3D; }
+.res-card.tone-food .res-fill.is-ok { background: #2D5A3D; }
+
+.res-card.tone-defense .res-icon,
+.res-card.tone-defense .res-label { color: #6E3B2B; }
+.res-card.tone-defense .res-fill.is-ok { background: #6E3B2B; }
+
+.res-card.is-danger .res-icon,
+.res-card.is-danger .res-label { color: var(--red); }
+
+/* Scavenger 4 colored thin stat bars */
+.stat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 0 6px;
+  border-bottom: 1px dotted var(--rule-strong);
+}
+
+.stat-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.stat-bar {
+  height: 5px;
+  width: 100%;
+  background: rgba(74, 67, 58, 0.14);
+}
+
+.stat-bar-fill {
+  display: block;
+  height: 100%;
+}
+
+.stat-hp .stat-bar-fill { background: #9E2A2B; }
+.stat-stamina .stat-bar-fill { background: #B4651D; }
+.stat-morale .stat-bar-fill { background: #2B4C5E; }
+.stat-rad .stat-bar-fill { background: #7A6818; }
+.stat-rad.is-alert .stat-bar-fill { background: #9E2A2B; }
+
+.stat-row.is-alert dt,
+.stat-row.is-alert dd {
+  color: var(--red);
+  font-weight: 700;
+}
+
+/* Override generic .stat-grid div flex for stat-row */
+.stat-grid > .stat-row {
+  display: flex;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 4px;
+}
+
+/* M4: Craft, Equip, Heal, Rest, Recruit, Vault */
+.offer-fold {
+  margin-top: 8px;
+}
+
+.offer-fold summary {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--steel);
+  padding: 6px 2px;
+  margin-bottom: 6px;
+}
+
+.sub-block {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+
+.sub-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+
+.gear-list,
+.recipe-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+}
+
+.gear-row,
+.recipe-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px dotted var(--rule-strong);
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+
+.recipe-meta {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.inline-control,
+.recruit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.recruit-row .field-input,
+.recruit-row .field-select {
+  flex: 1 1 180px;
+}
+
+.btn-sm {
+  min-height: 36px;
+  padding: 5px 10px;
+  font-size: 11px;
+}
+
+.vault-item {
+  padding: 8px 0;
+  border-bottom: 1px dotted var(--rule-strong);
 }

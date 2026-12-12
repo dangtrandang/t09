@@ -43,4 +43,38 @@ describe('M3 HTTP API integration',()=>{
    if(prevToken===undefined)delete process.env.ADMIN_TOKEN;else process.env.ADMIN_TOKEN=prevToken;
   }
  });
+ it('keeps max 1 active offer per NPC, accepts valid offer after bootstrap and time-advance, and returns Vietnamese errors',async()=>{
+  let now=1_800_000_000_000;const db=new GameDatabase(':memory:');const app=buildServer({db,clock:()=>now,logger:false});apps.push(app);
+  const s=(await app.inject({method:'GET',url:'/api/state'})).json();
+  const offers=s.priority_queue.external_npc_offers as any[];
+  expect(offers.length).toBeLessThanOrEqual(4);
+  expect(new Set(offers.map(o=>o.npc_id)).size).toBe(offers.length);
+  // Seed enough scrap so the chosen offer succeeds immediately after bootstrap
+  db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','scrap_metal',10) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=10").run();
+  db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','canned_food',10) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=10").run();
+  db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','mutant_herb',10) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=10").run();
+  db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','mutant_tissue',10) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=10").run();
+  db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','electronic_parts',10) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=10").run();
+  db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','battery_cell',10) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=10").run();
+  db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','alloy_plate',10) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=10").run();
+  db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','clean_water',10) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=10").run();
+  db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','cloth',10) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=10").run();
+  // Even after advancing simulated time +1h, trade must use simulated clock and succeed
+  await app.inject({method:'POST',url:'/api/admin/time-advance',payload:{hours:1}});
+  const s2=(await app.inject({method:'GET',url:'/api/state'})).json();
+  const pick=s2.priority_queue.external_npc_offers[0];
+  const trade=await app.inject({method:'POST',url:`/api/actions/npc/${pick.npc_id}/offer`,payload:{offerId:pick.offer_id}});
+  expect(trade.statusCode).toBe(200);
+  // Missing material returns crisp Vietnamese error
+  const craftFail=await app.inject({method:'POST',url:'/api/actions/station/craft',payload:{recipeId:'craft_rad_suit'}});
+  expect(craftFail.statusCode).toBe(400);
+  expect(craftFail.json().message).toMatch(/Bàn Chế Tạo|Không đủ/);
+  // Test craft, rest, recruit endpoints
+  const craft=await app.inject({method:'POST',url:'/api/actions/station/craft',payload:{recipeId:'craft_herbal_medkit'}});
+  expect(craft.statusCode).toBe(200);
+  const rest=await app.inject({method:'POST',url:'/api/actions/station/rest',payload:{scavengerId:'scav-cautious'}});
+  expect(rest.statusCode).toBe(200);
+  const recruit=await app.inject({method:'POST',url:'/api/actions/station/recruit',payload:{name:'Minh Tâm',backgroundId:'electrician'}});
+  expect(recruit.statusCode).toBe(200);
+ });
 });

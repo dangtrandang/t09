@@ -263,7 +263,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
       {npcOffers.length > 0 && (
         <section className="priority-group">
           <div className="group-title">5. Đề nghị từ NPC bên ngoài ({npcOffers.length})</div>
-          {npcOffers.map(o => {
+          {npcOffers.slice(0, 2).map(o => {
             const npcDef = npcs[o.npc_id];
             const offerDef = npcDef?.offers?.find((x: any) => x.id === o.offer_id);
             const remaining = formatRemainingHours(o.expires_at_utc_ms, nowMs);
@@ -294,6 +294,42 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
               </article>
             );
           })}
+          {npcOffers.length > 2 && (
+            <details className="offer-fold">
+              <summary>Xem thêm {npcOffers.length - 2} đề nghị khác</summary>
+              {npcOffers.slice(2).map(o => {
+                const npcDef = npcs[o.npc_id];
+                const offerDef = npcDef?.offers?.find((x: any) => x.id === o.offer_id);
+                const remaining = formatRemainingHours(o.expires_at_utc_ms, nowMs);
+                const reqKey = `offer-${o.id}`;
+                return (
+                  <article className="note-slip offer-card" key={o.id}>
+                    <div className="card-head">
+                      <h3>{npcDef?.name || 'Khách ngoài trạm'}</h3>
+                      <span className="stamp stamp-steel">GIAO DỊCH</span>
+                    </div>
+                    <p className="card-desc">{offerDef?.label || 'Đề nghị trao đổi vật tư'}</p>
+                    <p className="meta-line">Thời hạn: <strong>{remaining}</strong></p>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={busyKey === reqKey}
+                      onClick={() =>
+                        onAction(
+                          reqKey,
+                          `/api/actions/npc/${o.npc_id}/offer`,
+                          { offerId: o.offer_id },
+                          `Đã chấp nhận đề nghị từ ${npcDef?.name || 'NPC bên ngoài'}.`
+                        )
+                      }
+                    >
+                      {busyKey === reqKey ? 'Đang xác nhận...' : 'Chấp nhận trao đổi'}
+                    </button>
+                  </article>
+                );
+              })}
+            </details>
+          )}
         </section>
       )}
     </aside>

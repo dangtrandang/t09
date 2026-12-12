@@ -9,7 +9,7 @@ import { applyHeartbeat } from '../engine/heartbeat.js';
 import { dispatchExpedition, advanceExpedition, resolveEncounter, claimExpedition, previewExpedition } from '../engine/expedition.js';
 import { runAutonomyForExpired, reviewDebrief } from '../engine/autonomy.js';
 import { resolveCrisis, addThreatPressure, escalateDueCrises } from '../engine/crisis.js';
-import { buildOrUpgrade, repairBuilding, fortifyBase, craftItem, equipGear, unequipGear, healScavenger, recruitScavenger } from '../engine/station.js';
+import { buildOrUpgrade, repairBuilding, fortifyBase, craftItem, equipGear, unequipGear, healScavenger, restScavenger, recruitScavenger } from '../engine/station.js';
 import { advanceExternalWorld, dailyWorldTick, tradeWithNpc, claimBlindVault, decodeStoryTape, getDeterministicWeather } from '../engine/world.js';
 import { EventLedger } from '../engine/ledger.js';
 import { loadAndValidateAllConfigs } from '../config/loader.js';
@@ -24,7 +24,7 @@ export function bootstrapWorld(db:GameDatabase,now=Date.now(),id='station-09'){
  db.createWorld(id,seedId(),now);
  const people:any[][]=[['scav-cautious','Mai An','field_medic',['CAUTIOUS']],['scav-pragmatic','Trọng','mechanic',['PRAGMATIC']],['scav-reckless','Hải Đăng','night_guard',['RECKLESS']],['scav-loyal','Bình','courier',['LOYAL']]];
  for(const [sid,name,bg,traits] of people) db.db.prepare("INSERT INTO scavengers(id,world_id,name,background_id,traits_json,status,hp,stamina,radiation,morale,created_at_utc_ms,updated_at_utc_ms) VALUES(?,?,?,? ,?,'IDLE',100,100,0,75,?,?)").run(sid,id,name,bg,JSON.stringify(traits),now,now);
- const gear=[['gear-knife','WEAPON','Field Knife','COMMON',100,'{"combat_power":8}'],['gear-coat','ARMOR','Waxed Coat','COMMON',100,'{"evasion":5}'],['gear-radio','UTILITY','Hand Radio','COMMON',100,'{"signal_range":1}']];
+ const gear=[['gear-knife','WEAPON','Dao dã chiến','COMMON',100,'{"combat_power":8}'],['gear-coat','ARMOR','Áo khoác sáp','COMMON',100,'{"evasion":5}'],['gear-radio','UTILITY','Bộ đàm cầm tay','COMMON',100,'{"signal_range":1}']];
  for(const [gid,slot,name,rarity,dur,affix] of gear) db.db.prepare('INSERT OR IGNORE INTO gear_items(id,world_id,slot,name,rarity,durability,max_durability,affixes_json) VALUES(?,?,?,?,?,?,?,?)').run(gid,id,slot,name,rarity,dur,dur,affix);
  db.db.prepare('UPDATE gear_items SET is_equipped_by=? WHERE id=?').run('scav-pragmatic','gear-knife'); db.db.prepare('UPDATE gear_items SET is_equipped_by=? WHERE id=?').run('scav-cautious','gear-coat');
  dailyWorldTick(db,id,now);
@@ -39,20 +39,40 @@ export function getWorldState(db:GameDatabase,worldId:string,now=Date.now()){
  const crises=one("SELECT * FROM crises WHERE world_id=? AND status='CRISIS_PENDING'").map((c:any)=>{const opts:any=json(c.stage_options_json,{});return {...c,stage_options:opts,options:opts[c.stage]?.options??[]}});
  const waiting_orders=expeditions.filter((e:any)=>e.phase==='WAITING_ORDER').map((e:any)=>({...e,pending_event:json(e.pending_event_json,{}),risk:previewExpedition(db,worldId,e.scavenger_id,e.zone_id)}));
  const pending_debriefs=one("SELECT * FROM debrief_reports WHERE world_id=? AND status='PENDING_REVIEW'").map((d:any)=>({...d,report:json(d.report_json,{}),decision_factors:json(d.decision_factors_json,[])}));
- const weather=getDeterministicWeather(db,worldId,now) as any;
+ const simNow=row.last_advanced_at_utc_ms||now;
+ const weather=getDeterministicWeather(db,worldId,simNow) as any;
  const latest=db.db.prepare("SELECT outcome_json FROM event_ledger WHERE world_id=? AND outcome_json LIKE '%telegraph_esp32%' ORDER BY seq DESC LIMIT 1").get(worldId) as any;
  const ledger=one('SELECT * FROM event_ledger WHERE world_id=?');
  const leadership=Object.fromEntries(LEADERSHIP.map(t=>[t,ledger.reduce((n:number,e:any)=>n+json(e.leadership_tags_json,[]).filter((x:string)=>x===t).length,0)]));
  const cfg=loadAndValidateAllConfigs() as any;
  const zones=Object.entries(cfg.zones.zones).map(([id,z]:any)=>({id,...z}));
  const catalogs={buildings:cfg.buildings.buildings,items:cfg.items.items,backgrounds:cfg.backgrounds.backgrounds,npcs:cfg.external_npcs_p2.npcs,threats:cfg.threats_p2.systems,weather:cfg.weather_p2.weather_codes,recipes:cfg.recipes.recipes};
- return {world:{id:row.id,seed:row.world_seed,simulatedClockUtcMs:row.last_advanced_at_utc_ms||now,realClockUtcMs:Date.now()},station:{resources,buildings,weather,telegraph_esp32:(json(latest?.outcome_json,{} as any) as any).telegraph_esp32??null},priority_queue:{crises,waiting_orders,pending_debriefs,external_npc_offers:one("SELECT * FROM npc_offers WHERE world_id=? AND status='ACTIVE'")},roster:{scavengers},zones,expeditions,corpse_beacons:one('SELECT * FROM corpse_beacons WHERE world_id=? AND active=1'),external_npcs:one('SELECT * FROM external_npcs WHERE world_id=?'),inventory:one('SELECT * FROM inventory_items WHERE world_id=?'),blind_vault:one('SELECT * FROM blind_vault_entries WHERE world_id=?'),story_tapes:one('SELECT * FROM decoded_tapes WHERE world_id=?'),leadership_profile:leadership,catalogs};
+ return {world:{id:row.id,seed:row.world_seed,simulatedClockUtcMs:simNow,realClockUtcMs:Date.now()},station:{resources,buildings,weather,telegraph_esp32:(json(latest?.outcome_json,{} as any) as any).telegraph_esp32??null},priority_queue:{crises,waiting_orders,pending_debriefs,external_npc_offers:one("SELECT * FROM npc_offers WHERE world_id=? AND status='ACTIVE'").filter((o:any)=>o.expires_at_utc_ms>simNow)},roster:{scavengers},gear:one('SELECT * FROM gear_items WHERE world_id=?'),zones,expeditions,corpse_beacons:one('SELECT * FROM corpse_beacons WHERE world_id=? AND active=1'),external_npcs:one('SELECT * FROM external_npcs WHERE world_id=?'),inventory:one('SELECT * FROM inventory_items WHERE world_id=?'),blind_vault:one('SELECT * FROM blind_vault_entries WHERE world_id=?'),story_tapes:one('SELECT * FROM decoded_tapes WHERE world_id=?'),leadership_profile:leadership,catalogs};
 }
 export interface AppOptions {db?:GameDatabase; databasePath?:string; worldId?:string; clock?:()=>number; staticDir?:string; logger?:boolean}
 export function buildServer(options:AppOptions={}):FastifyInstance {
  const configs=loadAndValidateAllConfigs(); const db=options.db??new GameDatabase(options.databasePath??process.env.DB_PATH??path.resolve('data/t09.sqlite'));const clock=options.clock??Date.now;const worldId=bootstrapWorld(db,clock(),options.worldId??'station-09');const app=Fastify({logger:options.logger??false});
  (app as any).gameDb=db;(app as any).worldId=worldId;
- app.register(sensible);app.setErrorHandler((err:any,req,reply)=>{const msg=err.message??'Yêu cầu không hợp lệ.';const code=err.validation?400:/unknown|not found|không tìm thấy/i.test(msg)?404:/busy|limit|duplicate|expired|hết hạn|đang chờ|not available|khóa/i.test(msg)?409:400;reply.code(code).send({error:msg,message:`Không thể thực hiện: ${msg}`});});
+ const simClock=()=>Number((db.db.prepare('SELECT last_advanced_at_utc_ms FROM worlds WHERE id=?').get(worldId) as any)?.last_advanced_at_utc_ms)||clock();
+ const viError=(raw:string)=>{
+  const items=(configs as any).items.items as Record<string,{name:string}>;
+  const insufItem=raw.match(/^Insufficient item (\w+)$/i)||raw.match(/^Insufficient (\w+)$/i);
+  if(insufItem){const key=insufItem[1];if(key==='water')return 'Không đủ Nước.';if(key==='food')return 'Không đủ Lương thực.';if(key==='power')return 'Không đủ Điện.';if(key==='defense')return 'Không đủ Phòng thủ.';return `Không đủ vật tư: ${items[key]?.name||key}.`;}
+  if(/NPC offer expired|Timed NPC offer is unavailable/i.test(raw))return 'Đề nghị trao đổi từ NPC đã hết hạn hoặc không còn khả dụng.';
+  if(/NPC trade limit reached/i.test(raw))return 'Hôm nay đã giao dịch với NPC này rồi. Hãy chờ sang ngày mới.';
+  if(/Power stasis locks/i.test(raw))return 'Đang bị khóa do Tê liệt Điện. Cần hồi phục Điện lên từ 20 trở lên.';
+  if(/Water stasis locks/i.test(raw))return 'Đang bị khóa do Tê liệt Nước. Cần hồi phục Nước lên từ 20 trở lên.';
+  if(/Insufficient water or food to rest/i.test(raw))return 'Cần tối thiểu 12 Nước và 12 Lương thực để cho nhân sự nghỉ ngơi.';
+  if(/Workbench tier too low/i.test(raw))return 'Cấp Bàn Chế Tạo chưa đủ để chế tạo công thức này.';
+  if(/No Story Tape available/i.test(raw))return 'Không có Băng ghi âm nào trong kho để giải mã.';
+  if(/Scavenger must be IDLE/i.test(raw))return 'Nhân sự này hiện không rảnh tại trạm.';
+  if(/Insufficient stamina/i.test(raw))return 'Thể lực nhân sự không đủ cho chuyến đi này.';
+  if(/Gear unavailable or broken/i.test(raw))return 'Trang bị không còn dùng được hoặc đã hỏng.';
+  if(/Vault entry unavailable/i.test(raw))return 'Kho bí mật này không còn khả dụng.';
+  if(/not available in crisis stage/i.test(raw))return 'Phương án này không khả dụng ở giai đoạn khủng hoảng hiện tại.';
+  return raw;
+ };
+ app.register(sensible);app.setErrorHandler((err:any,req,reply)=>{const raw=err.message??'Yêu cầu không hợp lệ.';const msg=viError(raw);const code=err.validation?400:/unknown|not found|không tìm thấy/i.test(raw)?404:/busy|limit|duplicate|expired|hết hạn|đang chờ|not available|unavailable|khóa/i.test(raw)?409:400;reply.code(code).send({error:msg,message:msg});});
  app.get('/health',async()=>({status:'ok',configsLoaded:Object.keys(configs).length,worldId}));
  app.get('/api/state',async(req)=>{const q=z.object({worldId:z.string().optional()}).parse((req as any).query);return getWorldState(db,q.worldId??worldId,clock())});
  app.get('/api/risk',async(req)=>{const q=z.object({scavengerId:zstr,zoneId:zstr}).parse((req as any).query);const weather=getDeterministicWeather(db,worldId,clock()) as any;return previewExpedition(db,worldId,q.scavengerId,q.zoneId,weather.weather_code)});
@@ -64,10 +84,11 @@ export function buildServer(options:AppOptions={}):FastifyInstance {
  app.post('/api/actions/station/building',async(req)=>{const b=z.object({action:z.enum(['build','upgrade','repair','fortify']),buildingId:z.string().optional()}).parse(req.body);if(b.action==='fortify')return fortifyBase(db,worldId,clock());if(!b.buildingId)throw new Error('Thiếu mã công trình.');if(b.action==='repair')return repairBuilding(db,worldId,b.buildingId,clock());return buildOrUpgrade(db,worldId,b.buildingId,clock())});
  app.post('/api/actions/station/craft',async(req)=>{const b=z.object({recipeId:zstr}).parse(req.body);return craftItem(db,worldId,b.recipeId,clock())});
  app.post('/api/actions/station/equip',async(req)=>{const b=z.object({scavengerId:zstr,gearId:zstr,unequip:z.boolean().optional()}).parse(req.body);return b.unequip?unequipGear(db,worldId,b.scavengerId,b.gearId,clock()):equipGear(db,worldId,b.scavengerId,b.gearId,clock())});
- app.post('/api/actions/station/heal',async(req)=>{const b=z.object({scavengerId:zstr,itemId:zstr}).parse(req.body);return healScavenger(db,worldId,b.scavengerId,b.itemId,clock())});
- app.post('/api/actions/station/recruit',async(req)=>{const b=z.object({name:zstr,backgroundId:zstr}).parse(req.body);return recruitScavenger(db,worldId,b.name,b.backgroundId,clock())});
- app.post('/api/actions/npc/:id/offer',async(req)=>{const p=z.object({id:zstr}).parse((req as any).params);const b=z.object({offerId:zstr}).parse(req.body);return tradeWithNpc(db,worldId,p.id,b.offerId,clock())});
- app.post('/api/actions/vault/decode',async(req)=>{const b=z.object({entryId:z.string().optional(),choiceId:z.string().optional(),tapeId:z.string().optional(),loreText:z.string().optional()}).parse(req.body);if(b.entryId&&b.choiceId)return claimBlindVault(db,worldId,b.entryId,b.choiceId,clock());if(b.tapeId&&b.loreText)return decodeStoryTape(db,worldId,b.tapeId,b.loreText,clock());throw new Error('Cần chọn Vault hoặc Story Tape hợp lệ.')});
+ app.post('/api/actions/station/heal',async(req)=>{const b=z.object({scavengerId:zstr,itemId:zstr}).parse(req.body);return healScavenger(db,worldId,b.scavengerId,b.itemId,simClock())});
+ app.post('/api/actions/station/rest',async(req)=>{const b=z.object({scavengerId:zstr}).parse(req.body);return restScavenger(db,worldId,b.scavengerId,simClock())});
+ app.post('/api/actions/station/recruit',async(req)=>{const b=z.object({name:zstr,backgroundId:zstr}).parse(req.body);return recruitScavenger(db,worldId,b.name,b.backgroundId,simClock())});
+ app.post('/api/actions/npc/:id/offer',async(req)=>{const p=z.object({id:zstr}).parse((req as any).params);const b=z.object({offerId:zstr}).parse(req.body);return tradeWithNpc(db,worldId,p.id,b.offerId,simClock())});
+ app.post('/api/actions/vault/decode',async(req)=>{const b=z.object({entryId:z.string().optional(),choiceId:z.string().optional(),tapeId:z.string().optional(),loreText:z.string().optional()}).parse(req.body);if(b.entryId&&b.choiceId)return claimBlindVault(db,worldId,b.entryId,b.choiceId,simClock());if(b.tapeId&&b.loreText)return decodeStoryTape(db,worldId,b.tapeId,b.loreText,simClock());throw new Error('Cần chọn Kho bí mật hoặc Băng ghi âm hợp lệ.')});
  const admin=async(req:any,reply:any)=>{const token=process.env.ADMIN_TOKEN;if(process.env.NODE_ENV==='production'&&!token)return reply.code(401).send({message:'Thiếu ADMIN_TOKEN: khu vực quản trị đã khóa.'});if(token&&req.headers['x-admin-token']!==token)return reply.code(401).send({message:'Mã quản trị không hợp lệ.'});};
  app.addHook('preHandler',async(req,reply)=>{if(req.url.startsWith('/api/admin/'))await admin(req,reply)});
  app.post('/api/admin/time-advance',async(req)=>{const b=z.object({hours:z.union([z.literal(1),z.literal(6),z.literal(12),z.literal(24),z.literal(36)])}).parse(req.body);const previous=Number((db.db.prepare('SELECT last_advanced_at_utc_ms FROM worlds WHERE id=?').get(worldId) as any).last_advanced_at_utc_ms);const now=previous+b.hours*3600000;db.db.prepare('UPDATE worlds SET last_advanced_at_utc_ms=? WHERE id=?').run(now,worldId);advanceExternalWorld(db,worldId,now);const h=applyHeartbeat(db,worldId,now);for(const e of db.db.prepare("SELECT * FROM expeditions WHERE world_id=? AND phase NOT IN ('WAITING_ORDER','ARRIVED_WAIT_CLAIM','FAILED_DEAD','COMPLETED')").all(worldId) as any[]){const encounterAt=Math.max(previous,Number(e.started_at_utc_ms)+Number(e.total_duration_ms)*0.3);advanceExpedition(db,e.id,Math.min(now,encounterAt));}const timeoutRows=db.db.prepare("SELECT id,waiting_type,waiting_deadline_utc_ms FROM expeditions WHERE world_id=? AND phase='WAITING_ORDER' AND paused_at_utc_ms>? AND paused_at_utc_ms<=?").all(worldId,previous,now) as any[];for(const e of timeoutRows){const hours=e.waiting_type==='STRATEGIC'?24:12;const dispatchDeadline=previous+hours*3600000;if(dispatchDeadline<=now)db.db.prepare('UPDATE expeditions SET waiting_deadline_utc_ms=? WHERE id=?').run(Math.min(Number(e.waiting_deadline_utc_ms),dispatchDeadline),e.id);}const autonomy=runAutonomyForExpired(db,now);for(const e of db.db.prepare("SELECT * FROM expeditions WHERE world_id=? AND phase NOT IN ('WAITING_ORDER','ARRIVED_WAIT_CLAIM','FAILED_DEAD','COMPLETED')").all(worldId) as any[])advanceExpedition(db,e.id,now);return {nowUtcMs:now,heartbeat:h,autonomy,escalated:escalateDueCrises(db,worldId,now)};});
@@ -89,7 +110,7 @@ export function resetWorld(db:GameDatabase,worldId:string,now=Date.now()){
   for(const [item,qty] of Object.entries({clean_water:2,canned_food:2,herbal_medkit:1,scrap_metal:6,cloth:4,repair_kit:1})) db.db.prepare('INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,?,?)').run(worldId,item,qty);
   const people:any[][]=[['scav-cautious','Mai An','field_medic',['CAUTIOUS']],['scav-pragmatic','Trọng','mechanic',['PRAGMATIC']],['scav-reckless','Hải Đăng','night_guard',['RECKLESS']],['scav-loyal','Bình','courier',['LOYAL']]];
   for(const [sid,name,bg,traits] of people) db.db.prepare("INSERT INTO scavengers(id,world_id,name,background_id,traits_json,status,hp,stamina,radiation,morale,created_at_utc_ms,updated_at_utc_ms) VALUES(?,?,?,?,?,'IDLE',100,100,0,75,?,?)").run(sid,worldId,name,bg,JSON.stringify(traits),now,now);
-  const gear:any[][]=[['gear-knife','WEAPON','Field Knife','COMMON',100,'{"combat_power":8}'],['gear-coat','ARMOR','Waxed Coat','COMMON',100,'{"evasion":5}'],['gear-radio','UTILITY','Hand Radio','COMMON',100,'{"signal_range":1}']];
+  const gear:any[][]=[['gear-knife','WEAPON','Dao dã chiến','COMMON',100,'{"combat_power":8}'],['gear-coat','ARMOR','Áo khoác sáp','COMMON',100,'{"evasion":5}'],['gear-radio','UTILITY','Bộ đàm cầm tay','COMMON',100,'{"signal_range":1}']];
   for(const [gid,slot,name,rarity,dur,affix] of gear) db.db.prepare('INSERT INTO gear_items(id,world_id,slot,name,rarity,durability,max_durability,affixes_json) VALUES(?,?,?,?,?,?,?,?)').run(gid,worldId,slot,name,rarity,dur,dur,affix);
   db.db.prepare('UPDATE gear_items SET is_equipped_by=? WHERE id=?').run('scav-pragmatic','gear-knife');db.db.prepare('UPDATE gear_items SET is_equipped_by=? WHERE id=?').run('scav-cautious','gear-coat');
  });dailyWorldTick(db,worldId,now);new EventLedger(db).append({worldId,eventType:'WORLD_RESET',actorType:'COMMANDER',occurredAtUtcMs:now,seed,summaryShort:'World reset with new deterministic seed',facts:{},outcome:{},consequences:{}});return worldId;
