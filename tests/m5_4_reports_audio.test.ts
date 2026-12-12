@@ -39,5 +39,9 @@ describe('M5.4 expedition reports and audio assets', () => {
     expect(ack.json().acknowledged).toBe(true);
     const after = await app.inject({ method: 'GET', url: '/api/state' });
     expect(after.json().priority_queue.return_reports.find((r: any) => r.id === report.id).acknowledged).toBe(true);
+    const reset = await app.inject({ method: 'POST', url: '/api/admin/reset', payload: { confirm: 'RESET' } });
+    expect(reset.statusCode).toBe(200);
+    const resetState = await app.inject({ method: 'GET', url: '/api/state' });
+    expect(resetState.json().priority_queue.return_reports).toHaveLength(0);
   });
 });

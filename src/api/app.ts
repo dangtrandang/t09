@@ -110,7 +110,7 @@ app.get('/assets/audio/:filename',async(req,reply)=>{const {filename}=z.object({
 }
 export function resetWorld(db:GameDatabase,worldId:string,now=Date.now()){
  const seed=seedId();db.transaction(()=>{
-  for(const table of ['debrief_reports','npc_offers','expeditions','corpse_beacons','gear_items','scavenger_candidates','blind_vault_entries','decoded_tapes','daily_weather','external_npcs','inventory_items','buildings','scavengers','threat_cooldowns','foreshadowing_clues','crises','threat_states']) db.db.prepare(`DELETE FROM ${table} WHERE world_id=?`).run(worldId);
+  for(const table of ['return_reports','debrief_reports','npc_offers','blind_vault_entries','expeditions','corpse_beacons','gear_items','scavenger_candidates','decoded_tapes','daily_weather','external_npcs','inventory_items','buildings','scavengers','threat_cooldowns','foreshadowing_clues','crises','threat_states','narration_cache','command_idempotency']) db.db.prepare(`DELETE FROM ${table} WHERE world_id=?`).run(worldId);
   db.db.prepare('UPDATE base_resources SET water=50,food=50,power=55,defense=25,water_stasis=0,power_stasis=0,food_stasis=0,is_hibernating=0 WHERE world_id=?').run(worldId);
   db.db.prepare('UPDATE worlds SET world_seed=?,last_advanced_at_utc_ms=?,last_heartbeat_day_key=NULL,state_rev=state_rev+1 WHERE id=?').run(seed,now,worldId);
   for(const building of ['radio_station','water_purifier','hydroponic_garden','workbench','solar_grid']) db.db.prepare('INSERT INTO buildings(world_id,building_id,level) VALUES(?,?,1)').run(worldId,building);
