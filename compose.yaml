@@ -12,6 +12,7 @@ services:
       PORT: ${PORT:-3010}
       DB_PATH: ${DB_PATH:-/app/data/realchill.db}
       ADMIN_TOKEN: "${ADMIN_TOKEN:-meocon0301}"
+      COMMANDER_PASSWORD: "${COMMANDER_PASSWORD:-}"
       PUBLIC_URL: ${PUBLIC_URL:-https://t09.hongngochuyenhoc.com}
       TZ: ${TZ:-Asia/Ho_Chi_Minh}
     volumes:

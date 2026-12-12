@@ -28,7 +28,9 @@ export async function apiRequest<T = any>(
   }
 
   if (!res.ok) {
-    throw new Error(data?.message || data?.error || `Lỗi máy chủ (mã ${res.status}).`);
+    const error = new Error(data?.message || data?.error || `Lỗi máy chủ (mã ${res.status}).`);
+    (error as any).status = res.status;
+    throw error;
   }
   return data as T;
 }

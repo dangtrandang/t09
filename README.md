@@ -25,10 +25,11 @@
 
 ### Chạy bằng Docker Compose
 
-Yêu cầu Docker Engine và Docker Compose. Trong production, đặt `ADMIN_TOKEN` thành chuỗi bí mật mạnh, duy nhất; không giữ giá trị mẫu trong `compose.yaml`.
+Yêu cầu Docker Engine và Docker Compose. Trong production, đặt `ADMIN_TOKEN` thành chuỗi bí mật mạnh, duy nhất; không giữ giá trị mẫu trong `compose.yaml`. Để bảo vệ giao diện Bàn chỉ huy và các route gameplay API bằng mật khẩu, cấu hình thêm `COMMANDER_PASSWORD` (hoặc biến tương thích `OWNER_PASSWORD`). Không commit secret thật vào Git.
 
 ```powershell
 $env:ADMIN_TOKEN = "thay-bang-chuoi-bi-mat-dai-va-ngau-nhien"
+$env:COMMANDER_PASSWORD = "mat-khau-chi-huy-tuy-chon"
 docker compose pull
 docker compose up -d
 ```
@@ -82,6 +83,7 @@ Game dùng seed xác định cho các kết quả mô phỏng. Với cùng seed,
 
 - **Nước, Lương thực, Điện:** bị tiêu hao theo nhịp ngày; công trình và thời tiết ảnh hưởng sản lượng.
 - **Phòng thủ:** chỉ thay đổi bởi hành động/sự kiện, không tự giảm theo tiêu hao hằng ngày.
+- **Thời gian thi công & hàng đợi chế tạo:** nâng cấp công trình và chế tạo tại Xưởng chạy theo đồng hồ mô phỏng (`station_jobs`), mỗi loại xử lý tối đa 1 công việc tại một thời điểm. Chi phí/nguyên liệu được trừ ngay khi khởi chạy và kết quả (tăng cấp công trình hoặc cộng thành phẩm vào kho) được hoàn tất khi chạm mốc thời gian.
 - **Sàn sinh tồn:** Heartbeat giữ Nước/Lương thực/Điện không tụt dưới 10 chỉ bởi tiêu hao nền.
 - **Stasis/Tê liệt:** từng tài nguyên có trạng thái khóa riêng. Tài nguyên chạm 10 có thể kích hoạt khóa tương ứng; cần hồi lên ngưỡng 20 để gỡ. Tê liệt Nước khóa hành động hồi phục tiêu thụ nước; Điện ảnh hưởng hoạt động cần điện/nâng cấp; Lương thực giới hạn thể lực và khóa một số chuyến Tier cao.
 - Công trình hư hại hoặc nhiễm bẩn giảm hiệu suất cho tới khi được sửa; nâng cấp cấp công trình tối đa là 4.
@@ -96,13 +98,13 @@ Game dùng seed xác định cho các kết quả mô phỏng. Với cùng seed,
 | Bàn Chế Tạo (`workbench`) | Mở cấp công thức và giảm một số chi phí ở cấp cao. |
 | Lưới Pin & Phòng Thủ (`solar_grid`) | Tạo Điện và mở rộng giới hạn Phòng thủ. |
 
-Chi phí nâng cấp, hiệu suất, hiệu ứng thời tiết, công thức và vật phẩm đặt trong `config/*.yaml`; giao diện Admin có thể xem nội dung cấu hình máy chủ đang nạp. Tab **Trạm 09** hiển thị hiệu quả cấp kế tiếp, chi phí nâng cấp/sửa chữa/gia cố, lượng đang có, phần thiếu và lý do khóa thao tác (ví dụ thiếu tài nguyên hoặc Tê liệt Điện).
+Chi phí nâng cấp, thời lượng thi công/chế tạo, hiệu suất, hiệu ứng thời tiết, công thức và vật phẩm đặt trong `config/*.yaml`; giao diện Admin có thể xem nội dung cấu hình máy chủ đang nạp. Tab **Trạm 09** hiển thị hiệu quả cấp kế tiếp, chi phí nâng cấp/sửa chữa/gia cố, lượng đang có, phần thiếu, thời gian thi công (kèm đồng hồ đếm ngược khi đang nâng cấp) và lý do khóa thao tác (ví dụ đang nâng cấp công trình khác, thiếu tài nguyên hoặc Tê liệt Điện).
 
 ## Đội Scavenger và thám hiểm
 
 ### Nhân sự
 
-Mỗi người có HP, Thể lực, Nhiễm xạ, Tinh thần, nghề và Trait. Nghề cung cấp lợi thế/trade-off khác nhau; Trait định hướng cách nhân vật tự quyết khi Commander không kịp phản hồi. Chỉ nhân sự còn sống (status khác `DEAD` và HP lớn hơn 0) được tính vào giới hạn đội hình; cap hiện tại là **6 người còn sống**. Chiêu mộ cần trả đúng tài nguyên/vật tư ghi trên hồ sơ ứng viên. Hồ sơ được tạo thành pool **4–6 ứng viên**, làm mới theo đồng hồ mô phỏng mỗi 12 giờ; thời gian còn lại hiển thị trên giao diện. Người đã hy sinh được lưu ở tab **Di sản · Đã hy sinh**, không còn tính vào cap và không xuất hiện trong đội hình hoạt động.
+Mỗi người có HP, Thể lực, Nhiễm xạ, Tinh thần, nghề và Trait. Nghề cung cấp lợi thế/trade-off khác nhau; Trait định hướng cách nhân vật tự quyết khi Commander không kịp phản hồi. Chỉ nhân sự còn sống (status khác `DEAD` và `DISCHARGED`, HP lớn hơn 0) được tính vào giới hạn đội hình; cap hiện tại là **6 người còn sống**. Chiêu mộ cần trả đúng tài nguyên/vật tư ghi trên hồ sơ ứng viên. Hồ sơ được tạo thành pool **4–6 ứng viên**, làm mới theo đồng hồ mô phỏng mỗi 12 giờ; thời gian còn lại hiển thị trên giao diện. Người đã hy sinh được lưu ở tab **Di sản · Đã hy sinh**, không còn tính vào cap và không xuất hiện trong đội hình hoạt động. Nhân sự đang rảnh (`IDLE`) tại Trạm có thể được **giải ngũ (cho rời trạm)**: hệ thống bắt buộc giữ lại tối thiểu 1 người sống, tự động tháo toàn bộ trang bị trả về kho trong SQLite transaction, chuyển trạng thái sang `DISCHARGED` (không tính vào cap 6 và không đưa vào mục Đã hy sinh) và ghi Event Ledger với tag `PRAGMATIC`.
 
 Trang bị gồm các slot vũ khí, giáp và phụ kiện. Độ bền về 0 làm trang bị tạm mất hiệu lực, không xóa vật phẩm; có thể sửa bằng vật tư/công thức phù hợp. Điều trị và nghỉ ngơi tiêu thụ vật tư theo hành động.
 
@@ -138,10 +140,10 @@ Nhân sự có thể hy sinh ngoài thực địa khi HP cạn. Trạm, kho, b�
 
 Giao diện chính chia thành:
 
-- **Trạm 09:** tổng quan căn cứ, tài nguyên, công trình, thời tiết và trạng thái vận hành.
-- **Đội ngũ:** ba sub-tab **Đội hình hiện tại**, **Chiêu mộ** (pool ứng viên, chi phí và đồng hồ làm mới 12 giờ) và **Di sản · Đã hy sinh**; hồ sơ còn có chỉ số/trang bị/điều trị.
-- **Khu vực:** lưới khu vực, loot/rủi ro/điều kiện và modal lập lệnh thám hiểm.
-- **Chế tạo:** công thức, nguyên liệu và thao tác chế tạo.
+- **Trạm 09:** tổng quan căn cứ, tài nguyên, công trình (kèm tiến độ/đếm ngược nâng cấp), thời tiết và trạng thái vận hành.
+- **Đội ngũ:** ba sub-tab **Đội hình hiện tại** (chỉ số, trang bị, điều trị, nghỉ ngơi và giải ngũ), **Chiêu mộ** (pool ứng viên, chi phí và đồng hồ làm mới 12 giờ) và **Di sản · Đã hy sinh**.
+- **Khu vực:** lưới khu vực, loot/rủi ro/điều kiện mở khóa và modal lập lệnh thám hiểm.
+- **Chế tạo:** công thức, nguyên liệu, thời gian chế tạo và tiến độ món đang chế tạo tại Xưởng.
 - **Thế giới & Sổ cái:** NPC, hoạt động và lịch sử lãnh đạo tùy dữ liệu.
 - **Khay Việc Cần Ký:** lệnh sự cố, Crisis, báo cáo và đề nghị cần người chơi phản hồi.
 - **Quản trị & Mô phỏng (`/admin`):** điều khiển tốc độ, tua giờ, chạy Heartbeat, tạo kịch bản thử, xem Ledger/cấu hình và đặt lại thế giới.
@@ -152,7 +154,9 @@ Giao diện có thanh điều hướng mobile và được kiểm tra responsive
 
 Đồng hồ game được lưu theo UTC milliseconds; UI trình bày theo giờ địa phương. Admin có các mức `1x`, `2x`, `5x`, `20x`, `100x` và các nút tua `+1h`, `+6h`, `+12h`, `+24h`, `+36h`. Đây là công cụ kiểm thử/mô phỏng, nên cần dùng cẩn trọng trên thế giới đang chơi thật.
 
-Trang quản trị tại `/admin` yêu cầu token khi máy chủ được cấu hình `ADMIN_TOKEN`. Token được lưu trong `localStorage` của trình duyệt hiện tại. Nếu chạy production mà thiếu biến này, các route quản trị bị khóa; nếu sử dụng, hãy thay giá trị mặc định trong Compose bằng secret riêng, không chia sẻ qua ảnh chụp/log và không commit secret vào Git.
+Trang quản trị tại `/admin` yêu cầu token khi máy chủ được cấu hình `ADMIN_TOKEN`. Token quản trị được lưu trong `localStorage` của trình duyệt hiện tại. Nếu chạy production mà thiếu biến này, các route quản trị bị khóa; nếu sử dụng, hãy thay giá trị mặc định trong Compose bằng secret riêng, không chia sẻ qua ảnh chụp/log và không commit secret vào Git.
+
+**Xác thực chỉ huy (`COMMANDER_PASSWORD`):** Khi đặt biến môi trường `COMMANDER_PASSWORD` (hoặc fallback `OWNER_PASSWORD`), toàn bộ giao diện Bàn chỉ huy và các endpoint `/api/state`, `/api/risk`, `/api/actions/*`, `/api/audio/*` được khóa sau màn hình **TRẠM 09 — XÁC THỰC CHỈ HUY**. Phiên đăng nhập dùng HMAC-SHA256 trong cookie `t09_commander` (`HttpOnly`, `SameSite=Strict`, thời hạn 12 giờ, tự bật `Secure` trên HTTPS/`x-forwarded-proto: https`) và hỗ trợ header `x-commander-token`. Thanh đầu trang hiển thị nút **Khóa Trạm** để đăng xuất khi bật mật khẩu; khi bỏ trống biến này, web mở trực tiếp cho môi trường phát triển/kiểm thử.
 
 Các thao tác **Đặt lại thế giới** xóa tiến trình hiện tại và tạo seed mới; thao tác không thể hoàn tác. Sao lưu database trước khi dùng.
 
@@ -180,7 +184,7 @@ Các lệnh thường dùng:
 | `npm run simulate:balance` | Chạy mô phỏng audit cân bằng. |
 | `npm start` | Chạy server đã build. |
 
-Trước khi gửi thay đổi, nên chạy lần lượt `validate:config`, `typecheck`, `test`, `build`, và `git diff --check`. Test bao phủ migration, state/engine, timeline, API, âm thanh và hồi quy giao diện/nghiệp vụ; bộ kiểm tra hiện có 52 test. Migration `007_m7_recruit_pool.sql` bổ sung trạng thái chu kỳ và ứng viên chiêu mộ. Không sửa migration đã chạy trên môi trường production; thay đổi schema cần migration mới, tăng version và kiểm tra nâng cấp dữ liệu cũ.
+Trước khi gửi thay đổi, nên chạy lần lượt `validate:config`, `typecheck`, `test`, `build`, và `git diff --check`. Test bao phủ migration, state/engine, timeline, API, âm thanh, tuyển dụng và hàng đợi thi công/chế tạo; lần chạy gần nhất ghi nhận **55 test trên 16 file**. Migrations hiện tại đi từ `001_init.sql` đến `008_m8_timers.sql` (trong đó `007_m7_recruit_pool.sql` thêm bể ứng viên 12 giờ và `008_m8_timers.sql` thêm bảng `station_jobs`; trạng thái giải ngũ `DISCHARGED` dùng cột `scavengers.status` sẵn có). Không sửa migration đã chạy trên môi trường production; thay đổi schema cần migration mới, tăng version và kiểm tra nâng cấp dữ liệu cũ.
 
 ## Docker, Dockge và GHCR
 
@@ -209,14 +213,15 @@ Các route hiện hành nằm trong `src/api/app.ts` (không nhầm với API ve
 
 | Route | Mục đích |
 | --- | --- |
-| `GET /health` | Health check. |
+| `GET /health` | Health check (công khai). |
+| `GET /api/auth/status`, `POST /api/auth/login`, `POST /api/auth/logout` | Kiểm tra trạng thái khóa, đăng nhập bằng `COMMANDER_PASSWORD` và đăng xuất (công khai). |
 | `GET /api/state` | Đồng bộ timeline rồi trả trạng thái thế giới, trạm, đội, chuyến đi, queue, loot và catalogs. |
 | `GET /api/risk?scavengerId=…&zoneId=…` | Tính preview rủi ro chuyến đi. |
 | `GET /api/audio/tracks` | Danh sách file playlist. |
 | `POST /api/actions/dispatch` | Cử nhân sự đi thám hiểm. |
 | `POST /api/actions/order` | Trả lời sự kiện hiện trường. |
 | `POST /api/actions/heartbeat` | Chạy nhịp sinh tồn thủ công. |
-| `POST /api/actions/station/*` | Công trình, chế tạo, trang bị, hồi phục và chiêu mộ. |
+| `POST /api/actions/station/*` | Công trình (`building`), chế tạo (`craft`), trang bị (`equip`), hồi phục (`heal`, `rest`), chiêu mộ (`recruit`) và giải ngũ (`discharge`). |
 | `POST /api/actions/crisis/:id/resolve` | Chọn phương án giải quyết Crisis. |
 | `/api/admin/*` | Điều khiển thời gian, tài nguyên thử nghiệm, ledger, cấu hình và reset; cần token nếu cấu hình. |
 

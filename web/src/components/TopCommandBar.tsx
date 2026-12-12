@@ -7,6 +7,8 @@ interface TopCommandBarProps {
   isAdmin: boolean;
   onNavigateAdmin: () => void;
   onNavigateHome: () => void;
+  authEnabled?: boolean;
+  onLockStation?: () => void;
 }
 
 const RESOURCE_DEFS = [
@@ -29,7 +31,7 @@ function ResourceIcon({ kind }: { kind: string }) {
   return <svg className="res-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 3 4v4c0 3 2.1 5.2 5 6 2.9-.8 5-3 5-6V4L8 2Z" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" /></svg>;
 }
 
-export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome }: TopCommandBarProps) {
+export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, authEnabled=false, onLockStation }: TopCommandBarProps) {
   const res = data.station.resources;
   const weather = data.station.weather;
   const weatherCatalog = data.catalogs?.weather?.[weather?.weather_code];
@@ -57,6 +59,7 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome }
 
         <div className="bar-actions">
           <AmbientMusicToggle />
+          {authEnabled && !isAdmin && <button type="button" className="btn btn-lock-station" onClick={onLockStation}>Khóa Trạm</button>}
           {isAdmin ? (
             <button type="button" className="btn btn-primary" onClick={onNavigateHome}>
               ← Về Bàn chỉ huy

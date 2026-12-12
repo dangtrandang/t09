@@ -11,6 +11,8 @@ type MobileView = 'desk' | DossierTab;
 
 function App() {
   const [data, setData] = useState<any | null>(null);
+  const [commanderAuth,setCommanderAuth]=useState<{loaded:boolean;required:boolean;authenticated:boolean}>({loaded:false,required:false,authenticated:false});
+  const [lockPassword,setLockPassword]=useState('');const [lockError,setLockError]=useState('');
   const [loadError, setLoadError] = useState('');
   const [isAdmin, setIsAdmin] = useState(window.location.pathname === '/admin');
   const [desktopTab, setDesktopTab] = useState<DossierTab>('station');
@@ -35,17 +37,23 @@ function App() {
       setData({ ...next, world: { ...next.world, syncedAtMs: Date.now() } });
       setLoadError('');
     } catch (err: any) {
-      if (seq === requestSeqRef.current) setLoadError(err.message);
+      if (seq === requestSeqRef.current) { setLoadError(err.message); if(err.status===401){setCommanderAuth(current=>({...current,required:true,authenticated:false}));setData(null);} }
     }
   }, []);
 
   useEffect(() => {
-    void refresh();
+    let alive=true;
+    apiRequest('/api/auth/status').then((status:any)=>{if(!alive)return;setCommanderAuth({loaded:true,required:Boolean(status.required),authenticated:Boolean(status.authenticated)});if(!status.required||status.authenticated)void refresh(true);}).catch((err:any)=>{if(!alive)return;setCommanderAuth({loaded:true,required:false,authenticated:true});setLoadError(err.message);void refresh(true);});
+    return()=>{alive=false;};
+  }, [refresh]);
+
+  useEffect(() => {
+    if(!commanderAuth.loaded||!commanderAuth.authenticated)return;
     const timer = window.setInterval(() => {
       if (!isSubmittingRef.current) void refresh();
     }, Number(data?.world?.time_scale || 1) > 1 ? 1800 : 15000);
     return () => window.clearInterval(timer);
-  }, [refresh, data?.world?.time_scale]);
+  }, [refresh, data?.world?.time_scale, commanderAuth.loaded, commanderAuth.authenticated]);
 
   useEffect(() => {
     let lastSync = 0;
@@ -108,6 +116,16 @@ function App() {
     else localStorage.removeItem('t09-admin-token');
   };
 
+  const loginCommander = async (event:React.FormEvent) => {event.preventDefault();setLockError('');try{const result:any=await apiRequest('/api/auth/login',{method:'POST',body:{password:lockPassword}});setCommanderAuth({loaded:true,required:Boolean(result.required),authenticated:Boolean(result.authenticated)});setLockPassword('');await refresh(true);}catch(err:any){setLockError(err.message||'Không thể mở khóa hồ sơ.');}};
+  const lockStation = async () => {try{await apiRequest('/api/auth/logout',{method:'POST',body:{}});}finally{setCommanderAuth(current=>({...current,loaded:true,required:true,authenticated:false}));setData(null);setDesktopTab('station');setMobileView('desk');}};
+
+  if(!commanderAuth.loaded){
+    return <main className="dossier loading-screen"><h1>TRẠM 09 — XÁC THỰC CHỈ HUY</h1><p>Đang kiểm tra trạng thái niêm phong hồ sơ...</p></main>;
+  }
+  if(commanderAuth.required&&!commanderAuth.authenticated){
+    return <main className="dossier commander-lock-screen"><section className="commander-lock-card"><div className="lock-seal" aria-hidden="true">09</div><span className="brand-code">HỒ SƠ NIÊM PHONG · QUYỀN CHỈ HUY</span><h1>TRẠM 09 — XÁC THỰC CHỈ HUY</h1><p>Nhập mật khẩu chỉ huy để mở Bàn chỉ huy và truy cập hồ sơ vận hành.</p><form onSubmit={loginCommander}><label htmlFor="commander-password">Mật khẩu chỉ huy</label><input id="commander-password" type="password" autoComplete="current-password" value={lockPassword} onChange={e=>setLockPassword(e.target.value)} required autoFocus/><button className="btn btn-primary" type="submit">Mở khóa Bàn chỉ huy</button>{lockError&&<p className="auth-error" role="alert">{lockError}</p>}</form><small>Phiên đăng nhập được bảo vệ bằng cookie HttpOnly.</small></section></main>;
+  }
+
   if (!data) {
     return (
       <main className="dossier loading-screen">
@@ -139,6 +157,8 @@ function App() {
         isAdmin={isAdmin}
         onNavigateAdmin={() => navigate('/admin')}
         onNavigateHome={() => navigate('/')}
+        authEnabled={commanderAuth.required}
+        onLockStation={lockStation}
       />
 
       {feedback && (
