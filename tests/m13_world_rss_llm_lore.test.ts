@@ -349,6 +349,169 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
     expect(cleared.json().has_llm_api_key).toBe(false);
   });
 
+  it('M13.7: supports Google Gemini default URL, OpenAI-Compatible model discovery, response_format fallback & Atom RSS test', async () => {
+    const db = new GameDatabase(':memory:');
+    const app = buildServer({ db, clock: () => START, logger: false });
+    apps.push(app);
+
+    const originalFetch = globalThis.fetch;
+    const seenCalls: Array<{ url: string; headers: Record<string, string>; body?: string }> = [];
+    let compatAttempt = 0;
+
+    globalThis.fetch = (async (input: any, init?: any) => {
+      const url = String(input);
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      seenCalls.push({ url, headers, body: typeof init?.body === 'string' ? init.body : undefined });
+
+      if (url === 'https://generativelanguage.googleapis.com/v1beta/models') {
+        expect(headers['x-goog-api-key']).toBe('AIza-test-gemini-key');
+        return new Response(
+          JSON.stringify({
+            models: [
+              { name: 'models/gemini-2.5-flash', displayName: 'Gemini 2.5 Flash', supportedGenerationMethods: ['generateContent'] },
+              { name: 'models/text-embedding-004', displayName: 'Embedding', supportedGenerationMethods: ['embedContent'] },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+
+      if (url === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent') {
+        expect(headers['x-goog-api-key']).toBe('AIza-test-gemini-key');
+        return new Response(
+          JSON.stringify({ candidates: [{ content: { parts: [{ text: 'OK Gemini' }] } }] }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+
+      if (url === 'http://100.93.36.132:20128/v1/models') {
+        expect(headers.authorization).toBe('Bearer sk-router-key');
+        return new Response(
+          JSON.stringify({
+            data: [
+              { id: 'google/gemini-2.5-flash', owned_by: '9router' },
+              { id: 'anthropic/claude-3.5-sonnet', owned_by: '9router' },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+
+      if (url === 'http://100.93.36.132:20128/v1/chat/completions') {
+        compatAttempt += 1;
+        const payload = JSON.parse(String(init?.body ?? '{}'));
+        if (payload.response_format) {
+          return new Response(JSON.stringify({ error: { message: 'response_format unsupported' } }), { status: 400 });
+        }
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: '```json\n{"esp_bulletin":"Mưa axit phủ kín cảng.","web_bulletin":"Cảm biến ghi nhận mưa axit mạnh ngoài vành đai cảng."}\n```',
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+
+      if (url === 'https://example.vn/atom.xml') {
+        return new Response(
+          `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom">
+            <entry><title>Bão số 3 áp sát vùng biển phía Đông</title><summary>Gió giật cấp 11.</summary><link href="https://example.vn/bao-3"/></entry>
+          </feed>`,
+          { status: 200, headers: { 'content-type': 'application/atom+xml' } }
+        );
+      }
+
+      return new Response('not found', { status: 404 });
+    }) as typeof fetch;
+
+    try {
+      // 1) Google Gemini default URL & model discovery
+      const gemModels = await app.inject({
+        method: 'POST',
+        url: '/api/admin/llm/models',
+        payload: { llm_provider: 'gemini', llm_api_key: 'AIza-test-gemini-key', llm_base_url: '' },
+      });
+      expect(gemModels.statusCode).toBe(200);
+      expect(gemModels.json()).toMatchObject({
+        ok: true,
+        provider: 'gemini',
+        base_url_used: 'https://generativelanguage.googleapis.com/v1beta',
+      });
+      expect(gemModels.json().models.map((m: any) => m.id)).toEqual(['gemini-2.5-flash']);
+
+      const gemTest = await app.inject({
+        method: 'POST',
+        url: '/api/admin/llm/test',
+        payload: { llm_provider: 'gemini', llm_api_key: 'AIza-test-gemini-key', llm_model: 'models/gemini-2.5-flash' },
+      });
+      expect(gemTest.statusCode).toBe(200);
+      expect(gemTest.json()).toMatchObject({ ok: true, model_used: 'gemini-2.5-flash', reply_preview: 'OK Gemini' });
+
+      // 2) OpenAI-Compatible (e.g. 9Router) URL normalization + model discovery + save
+      const saveCompat = await app.inject({
+        method: 'POST',
+        url: '/api/admin/ingest-settings',
+        payload: {
+          llm_provider: 'openai_compatible',
+          llm_base_url: 'http://100.93.36.132:20128/v1/chat/completions',
+          llm_api_key: 'sk-router-key',
+          llm_model: 'google/gemini-2.5-flash',
+          llm_enabled: true,
+        },
+      });
+      expect(saveCompat.statusCode).toBe(200);
+      expect(saveCompat.json().llm_provider).toBe('openai_compatible');
+      expect(saveCompat.json().llm_base_url).toBe('http://100.93.36.132:20128/v1');
+
+      const compatModels = await app.inject({
+        method: 'POST',
+        url: '/api/admin/llm/models',
+        payload: {},
+      });
+      expect(compatModels.statusCode).toBe(200);
+      expect(compatModels.json().ok).toBe(true);
+      expect(compatModels.json().models.map((m: any) => m.id)).toEqual([
+        'anthropic/claude-3.5-sonnet',
+        'google/gemini-2.5-flash',
+      ]);
+
+      // 3) response_format=json_object 400 fallback inside callLlmJsonDetailed (via weatherIngest)
+      const wRes = await ingestRealWeather(db, 'station-09', START + 1000, {
+        force: true,
+        fetchFn: async (url, init) => {
+          if (String(url).includes('open-meteo.com')) {
+            return makeMockResponse({ current: { temperature_2m: 25, rain: 4.5, weather_code: 63, wind_speed_10m: 15 } }) as any;
+          }
+          return globalThis.fetch(url, init);
+        },
+      });
+      expect(compatAttempt).toBe(2);
+      expect(wRes.source).toBe('OPEN_METEO_LLM');
+      expect(wRes.esp_bulletin).toContain('Mưa axit');
+
+      // 4) Atom feed parsing + /api/admin/rss/test
+      const rssRes = await app.inject({
+        method: 'POST',
+        url: '/api/admin/rss/test',
+        payload: { rss_feeds: ['https://example.vn/atom.xml'] },
+      });
+      expect(rssRes.statusCode).toBe(200);
+      expect(rssRes.json().ok).toBe(true);
+      expect(rssRes.json().feeds[0]).toMatchObject({
+        ok: true,
+        item_count: 1,
+        sample_titles: ['Bão số 3 áp sát vùng biển phía Đông'],
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('M13.5: applies Blind Vault hp_delta, radiation_delta, gear_bonus_rarity, resumes WAITING_ORDER & keeps SEALED private', async () => {
     const db = new GameDatabase(':memory:');
     const app = buildServer({ db, clock: () => START, logger: false });

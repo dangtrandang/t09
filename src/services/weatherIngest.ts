@@ -5,8 +5,9 @@ import { z } from 'zod';
 import type { GameDatabase } from '../db/connection.js';
 import { EventLedger } from '../engine/ledger.js';
 import { getDeterministicWeather } from '../engine/world.js';
-import { callLlmJson, type FetchLike, type LlmConfig } from './llmClient.js';
+import { callLlmJsonDetailed, type FetchLike, type LlmConfig } from './llmClient.js';
 import { llmConfigFromSettings, readIngestSettings } from './ingestSettings.js';
+import { RSS_FETCH_HEADERS } from './newsRssIngest.js';
 
 const weatherConfig = YAML.parse(fs.readFileSync(path.resolve(process.cwd(), 'config/weather_p2.yaml'), 'utf8')) as any;
 
@@ -111,7 +112,7 @@ export async function ingestRealWeather(
   if (!weatherCode && typeof fetchFn === 'function') {
     for (const feedUrl of ingestSettings.rss_feeds.slice(0, 2)) {
       try {
-        const res = await fetchFn(feedUrl, { signal: AbortSignal.timeout(6_000) });
+        const res = await fetchFn(feedUrl, { headers: RSS_FETCH_HEADERS, signal: AbortSignal.timeout(6_000) });
         if (!res.ok) continue;
         const xml = (await res.text()).slice(0, 128_000);
         const matched = matchWeatherKeywordRule(xml);
@@ -135,17 +136,20 @@ export async function ingestRealWeather(
   let espBulletin = def.esp_bulletin;
   let webBulletin = groundedSummary ? `${groundedSummary} ${def.web_bulletin}` : def.web_bulletin;
 
+  let llmError: string | null = null;
   if (llmEnabled) {
-    const llmOut = await callLlmJson(
+    const llmRes = await callLlmJsonDetailed(
       'Bạn là phát thanh viên sóng ngắn của hầm sinh tồn Trạm 09 (hậu tận thế thực tế, ngắn gọn, không bịa vật phẩm). Chỉ trả JSON đúng schema: {"esp_bulletin":"<=220 ký tự","web_bulletin":"<=480 ký tự"}.',
       `Chuyển thể dữ liệu thời tiết thật sau sang giọng radio Trạm 09:\nMã thời tiết: ${weatherCode} (${def.name})\nDữ liệu đo thật: ${groundedSummary || def.web_bulletin}`,
       WeatherBulletinLlmSchema,
       { config: opts?.llmConfig ?? llmConfigFromSettings(ingestSettings), fetchFn }
     );
-    if (llmOut) {
-      espBulletin = llmOut.esp_bulletin;
-      webBulletin = llmOut.web_bulletin;
+    if (llmRes.data) {
+      espBulletin = llmRes.data.esp_bulletin;
+      webBulletin = llmRes.data.web_bulletin;
       source = source === 'OPEN_METEO' ? 'OPEN_METEO_LLM' : 'RSS_LLM';
+    } else {
+      llmError = llmRes.error;
     }
   }
 
@@ -166,5 +170,6 @@ export async function ingestRealWeather(
     });
   });
 
-  return db.db.prepare('SELECT * FROM daily_weather WHERE world_id=? AND day_key=?').get(worldId, key);
+  const saved = db.db.prepare('SELECT * FROM daily_weather WHERE world_id=? AND day_key=?').get(worldId, key) as any;
+  return { ...saved, diagnostics: { llm_error: llmError } };
 }

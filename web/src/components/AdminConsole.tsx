@@ -16,6 +16,26 @@ const THREAT_OPTIONS = [
   { id: 'mutant_flora', label: 'Thực Vật Biến Dị (hạn mềm 24 giờ)' },
 ];
 
+type LlmProvider = 'gemini' | 'openai' | 'openai_compatible';
+
+const DEFAULT_BASE_URLS: Record<LlmProvider, string> = {
+  gemini: 'https://generativelanguage.googleapis.com/v1beta',
+  openai: 'https://api.openai.com/v1',
+  openai_compatible: '',
+};
+
+const DEFAULT_MODELS: Record<LlmProvider, string> = {
+  gemini: 'gemini-2.5-flash',
+  openai: 'gpt-4o-mini',
+  openai_compatible: '',
+};
+
+const VN_RSS_PRESETS = [
+  { label: '+ VnExpress', url: 'https://vnexpress.net/rss/tin-moi-nhat.rss' },
+  { label: '+ Tuổi Trẻ', url: 'https://tuoitre.vn/rss/tin-moi-nhat.rss' },
+  { label: '+ Thanh Niên', url: 'https://thanhnien.vn/rss/home.rss' },
+];
+
 export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback }: AdminConsoleProps) {
   const [ledger, setLedger] = useState<any | null>(null);
   const [configs, setConfigs] = useState<Record<string, string> | null>(null);
@@ -25,14 +45,18 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
   const [weatherLocation, setWeatherLocation] = useState<string>(String(data.world?.weather_location || 'Thành phố Cảng (VN)'));
   const [weatherLat, setWeatherLat] = useState<string>(String(data.world?.weather_lat ?? 21.0285));
   const [weatherLon, setWeatherLon] = useState<string>(String(data.world?.weather_lon ?? 105.8542));
-  const [rssFeedsText, setRssFeedsText] = useState<string>((data.world?.rss_feeds ?? []).join(', '));
-  const [llmProvider, setLlmProvider] = useState<'gemini'|'openai'>('openai');
+  const [rssFeedsText, setRssFeedsText] = useState<string>((data.world?.rss_feeds ?? []).join('\n'));
+  const [llmProvider, setLlmProvider] = useState<LlmProvider>('gemini');
   const [llmApiKey, setLlmApiKey] = useState('');
-  const [llmBaseUrl, setLlmBaseUrl] = useState('');
-  const [llmModel, setLlmModel] = useState('gpt-4o-mini');
+  const [llmBaseUrl, setLlmBaseUrl] = useState(DEFAULT_BASE_URLS.gemini);
+  const [llmModel, setLlmModel] = useState(DEFAULT_MODELS.gemini);
+  const [fetchedModels, setFetchedModels] = useState<Array<{ id: string; label: string; owned_by?: string }>>([]);
+  const [modelsStatus, setModelsStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [hasSavedLlmKey, setHasSavedLlmKey] = useState(false);
   const [maskedLlmKey, setMaskedLlmKey] = useState('');
   const [llmTestResult, setLlmTestResult] = useState<any>(null);
+  const [rssTestResult, setRssTestResult] = useState<any>(null);
+  const [refreshResult, setRefreshResult] = useState<any>(null);
   const [ingestLoaded, setIngestLoaded] = useState(false);
   const [threat, setThreat] = useState('roaming_raiders');
   const [confirmReset, setConfirmReset] = useState(false);
@@ -67,9 +91,167 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
     }
   };
 
-  React.useEffect(() => { let active=true; apiRequest('/api/admin/ingest-settings',{token}).then((s:any)=>{if(!active)return;setRssEnabled(Boolean(s.rss_enabled));setLlmEnabled(Boolean(s.llm_enabled));setWeatherLocation(s.weather_location||'Thành phố Cảng (VN)');setWeatherLat(String(s.weather_lat??21.0285));setWeatherLon(String(s.weather_lon??105.8542));setRssFeedsText((s.rss_feeds??[]).join('\n'));setLlmProvider(s.llm_provider||'openai');setLlmBaseUrl(s.llm_base_url||'');setLlmModel(s.llm_model||(s.llm_provider==='gemini'?'gemini-2.5-flash':'gpt-4o-mini'));setHasSavedLlmKey(Boolean(s.has_llm_api_key));setMaskedLlmKey(s.llm_api_key_masked||'');setIngestLoaded(true);}).catch(()=>setIngestLoaded(true));return()=>{active=false}; },[token]);
-  const saveIngest = async (clearApiKey=false) => { const feeds=rssFeedsText.split(/[\n,]/).map(s=>s.trim()).filter(Boolean); await callAdmin('ingest-settings','/api/admin/ingest-settings',{rss_enabled:rssEnabled,llm_enabled:llmEnabled,weather_location:weatherLocation.trim(),weather_lat:Number(weatherLat),weather_lon:Number(weatherLon),rss_feeds:feeds,llm_provider:llmProvider,llm_base_url:llmBaseUrl.trim(),llm_model:llmModel.trim(),...(llmApiKey.trim()?{llm_api_key:llmApiKey.trim()}:{}),...(clearApiKey?{clear_api_key:true}:{})},clearApiKey?'Đã xóa API key và lưu cấu hình.':'Đã lưu cấu hình ingest trong SQLite.',(s:any)=>{setHasSavedLlmKey(Boolean(s.has_llm_api_key));setMaskedLlmKey(s.llm_api_key_masked||'');setLlmApiKey('');setIngestLoaded(true);}); };
-  const testLlm = async () => { setBusy('llm-test');setLlmTestResult(null);try{const result=await apiRequest('/api/admin/llm/test',{method:'POST',body:{llm_provider:llmProvider,llm_api_key:llmApiKey.trim()||undefined,llm_base_url:llmBaseUrl.trim(),llm_model:llmModel.trim()},token});setLlmTestResult(result);onFeedback(result.ok?'ok':'err',result.ok?`LLM kết nối thành công (${result.latency_ms} ms).`:String(result.error||'LLM test thất bại.'));}catch(err:any){setLlmTestResult({ok:false,error:err.message});onFeedback('err',err.message);}finally{setBusy(null);} };
+  const parseFeeds = () => Array.from(new Set(rssFeedsText.split(/[\n,]/).map(s => s.trim()).filter(Boolean)));
+
+  React.useEffect(() => {
+    let active = true;
+    apiRequest('/api/admin/ingest-settings', { token })
+      .then((s: any) => {
+        if (!active) return;
+        const p: LlmProvider =
+          s.llm_provider === 'gemini' || s.llm_provider === 'openai_compatible' ? s.llm_provider : 'openai';
+        setRssEnabled(Boolean(s.rss_enabled));
+        setLlmEnabled(Boolean(s.llm_enabled));
+        setWeatherLocation(s.weather_location || 'Thành phố Cảng (VN)');
+        setWeatherLat(String(s.weather_lat ?? 21.0285));
+        setWeatherLon(String(s.weather_lon ?? 105.8542));
+        setRssFeedsText((s.rss_feeds ?? []).join('\n'));
+        setLlmProvider(p);
+        setLlmBaseUrl(s.llm_base_url || DEFAULT_BASE_URLS[p]);
+        setLlmModel(s.llm_model ?? DEFAULT_MODELS[p]);
+        setHasSavedLlmKey(Boolean(s.has_llm_api_key));
+        setMaskedLlmKey(s.llm_api_key_masked || '');
+        setIngestLoaded(true);
+      })
+      .catch(() => setIngestLoaded(true));
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  const handleProviderChange = (nextProvider: LlmProvider) => {
+    setLlmProvider(nextProvider);
+    setFetchedModels([]);
+    setModelsStatus(null);
+    setLlmTestResult(null);
+    if (nextProvider === 'gemini') {
+      setLlmBaseUrl(DEFAULT_BASE_URLS.gemini);
+      if (!llmModel || llmModel === DEFAULT_MODELS.openai) setLlmModel(DEFAULT_MODELS.gemini);
+    } else if (nextProvider === 'openai') {
+      setLlmBaseUrl(DEFAULT_BASE_URLS.openai);
+      if (!llmModel || llmModel === DEFAULT_MODELS.gemini) setLlmModel(DEFAULT_MODELS.openai);
+    } else {
+      if (llmBaseUrl === DEFAULT_BASE_URLS.gemini || llmBaseUrl === DEFAULT_BASE_URLS.openai) setLlmBaseUrl('');
+      if (llmModel === DEFAULT_MODELS.gemini || llmModel === DEFAULT_MODELS.openai) setLlmModel('');
+    }
+  };
+
+  const addRssPreset = (url: string) => {
+    const current = parseFeeds();
+    if (!current.includes(url)) setRssFeedsText([...current, url].join('\n'));
+  };
+
+  const saveIngest = async (clearApiKey = false) => {
+    const feeds = parseFeeds();
+    await callAdmin(
+      'ingest-settings',
+      '/api/admin/ingest-settings',
+      {
+        rss_enabled: rssEnabled,
+        llm_enabled: llmEnabled,
+        weather_location: weatherLocation.trim(),
+        weather_lat: Number(weatherLat),
+        weather_lon: Number(weatherLon),
+        rss_feeds: feeds,
+        llm_provider: llmProvider,
+        llm_base_url: llmBaseUrl.trim(),
+        llm_model: llmModel.trim(),
+        ...(llmApiKey.trim() ? { llm_api_key: llmApiKey.trim() } : {}),
+        ...(clearApiKey ? { clear_api_key: true } : {}),
+      },
+      clearApiKey ? 'Đã xóa API key và lưu cấu hình.' : 'Đã lưu cấu hình RSS/LLM vào SQLite.',
+      (s: any) => {
+        setHasSavedLlmKey(Boolean(s.has_llm_api_key));
+        setMaskedLlmKey(s.llm_api_key_masked || '');
+        setLlmBaseUrl(s.llm_base_url || DEFAULT_BASE_URLS[llmProvider]);
+        setLlmApiKey('');
+        setIngestLoaded(true);
+      }
+    );
+  };
+
+  const fetchLlmModels = async () => {
+    setBusy('llm-models');
+    setModelsStatus(null);
+    try {
+      const result = await apiRequest('/api/admin/llm/models', {
+        method: 'POST',
+        body: {
+          llm_provider: llmProvider,
+          llm_api_key: llmApiKey.trim() || undefined,
+          llm_base_url: llmBaseUrl.trim(),
+        },
+        token,
+      });
+      if (result.ok && Array.isArray(result.models)) {
+        setFetchedModels(result.models);
+        setModelsStatus({
+          ok: true,
+          text: `Đã tải ${result.models.length} model từ ${result.base_url_used} (${result.latency_ms} ms).`,
+        });
+        if (result.models.length > 0 && !result.models.some((m: any) => m.id === llmModel)) {
+          setLlmModel(result.models[0].id);
+        }
+        onFeedback('ok', `Đã tải ${result.models.length} model khả dụng.`);
+      } else {
+        setFetchedModels([]);
+        setModelsStatus({ ok: false, text: String(result.error || 'Không tải được danh sách model.') });
+        onFeedback('err', String(result.error || 'Không tải được danh sách model.'));
+      }
+    } catch (err: any) {
+      setFetchedModels([]);
+      setModelsStatus({ ok: false, text: err.message });
+      onFeedback('err', err.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const testLlm = async () => {
+    setBusy('llm-test');
+    setLlmTestResult(null);
+    try {
+      const result = await apiRequest('/api/admin/llm/test', {
+        method: 'POST',
+        body: {
+          llm_provider: llmProvider,
+          llm_api_key: llmApiKey.trim() || undefined,
+          llm_base_url: llmBaseUrl.trim(),
+          llm_model: llmModel.trim(),
+        },
+        token,
+      });
+      setLlmTestResult(result);
+      onFeedback(
+        result.ok ? 'ok' : 'err',
+        result.ok ? `LLM kết nối thành công (${result.latency_ms} ms).` : String(result.error || 'LLM test thất bại.')
+      );
+    } catch (err: any) {
+      setLlmTestResult({ ok: false, error: err.message });
+      onFeedback('err', err.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const testRss = async () => {
+    setBusy('rss-test');
+    setRssTestResult(null);
+    try {
+      const result = await apiRequest('/api/admin/rss/test', {
+        method: 'POST',
+        body: { rss_feeds: parseFeeds() },
+        token,
+      });
+      setRssTestResult(result);
+      onFeedback(result.ok ? 'ok' : 'err', result.ok ? 'Kiểm tra RSS thành công.' : 'Không đọc được nguồn RSS hợp lệ.');
+    } catch (err: any) {
+      setRssTestResult({ ok: false, feeds: [{ url: '', ok: false, error: err.message }] });
+      onFeedback('err', err.message);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   return (
     <section className="admin-console" aria-label="Quản trị và mô phỏng">
@@ -267,7 +449,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
           </label>
           <label className="admin-check">
             <input type="checkbox" checked={llmEnabled} onChange={e => setLlmEnabled(e.target.checked)} />
-            <span>Bật LLM chuyển thể (theo <code>LLM_PROVIDER</code> / <code>LLM_API_KEY</code> trong <code>.env</code>)</span>
+            <span>Bật LLM chuyển thể (lưu trực tiếp trong SQLite, áp dụng ngay không cần restart)</span>
           </label>
         </div>
         <div className="admin-feed-grid">
@@ -282,47 +464,190 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
           </label>
           <label className="field-label">
             Vĩ độ (lat)
-            <input className="field-input" type="number" value={weatherLat} onChange={e => setWeatherLat(e.target.value)} />
+            <input className="field-input" type="number" step="0.0001" value={weatherLat} onChange={e => setWeatherLat(e.target.value)} />
           </label>
           <label className="field-label">
             Kinh độ (lon)
-            <input className="field-input" type="number" value={weatherLon} onChange={e => setWeatherLon(e.target.value)} />
+            <input className="field-input" type="number" step="0.0001" value={weatherLon} onChange={e => setWeatherLon(e.target.value)} />
           </label>
         </div>
-        <label className="field-label" htmlFor="admin-rss-feeds">
-          URL RSS Tin tức (phân tách bằng dấu phẩy)
-        </label>
+        <div className="admin-subrow">
+          <label className="field-label" htmlFor="admin-rss-feeds">
+            Danh sách URL RSS Tin tức (mỗi dòng 1 URL — hỗ trợ RSS 2.0 &amp; Atom)
+          </label>
+          <div className="inline-actions">
+            {VN_RSS_PRESETS.map(p => (
+              <button key={p.url} type="button" className="btn btn-sm" onClick={() => addRssPreset(p.url)}>
+                {p.label}
+              </button>
+            ))}
+            <button type="button" className="btn btn-sm" disabled={busy === 'rss-test'} onClick={() => void testRss()}>
+              {busy === 'rss-test' ? 'Đang kiểm tra RSS...' : 'Test nguồn RSS'}
+            </button>
+          </div>
+        </div>
         <textarea
           id="admin-rss-feeds"
           className="field-input"
-          rows={4}
+          rows={3}
           value={rssFeedsText}
           onChange={e => setRssFeedsText(e.target.value)}
           placeholder="Mỗi dòng một URL RSS, ví dụ https://vnexpress.net/rss/tin-moi-nhat.rss"
         />
-        <div className="admin-feed-grid">
-          <label className="field-label">Provider LLM
-            <select className="field-select" value={llmProvider} onChange={e=>{const p=e.target.value as 'gemini'|'openai';setLlmProvider(p);if(!llmModel||llmModel==='gpt-4o-mini'||llmModel==='gemini-2.5-flash')setLlmModel(p==='gemini'?'gemini-2.5-flash':'gpt-4o-mini')}}>
-              <option value="gemini">Google Gemini</option><option value="openai">OpenAI &amp; tương thích</option>
+        {rssTestResult?.feeds && (
+          <div className="admin-diag-box" role="status">
+            {rssTestResult.feeds.map((f: any, idx: number) => (
+              <p key={f.url || idx} className={`meta-line ${f.ok ? 'stamp-ok' : 'action-lock-reason'}`}>
+                {f.ok
+                  ? `✓ ${f.url} (${f.item_count} tin) · Ví dụ: "${f.sample_titles?.[0] ?? ''}"`
+                  : `✕ ${f.url || '(trống)'} · ${f.error}`}
+              </p>
+            ))}
+          </div>
+        )}
+
+        <div className="admin-feed-grid admin-llm-grid">
+          <label className="field-label">
+            Provider LLM
+            <select
+              className="field-select"
+              value={llmProvider}
+              onChange={e => handleProviderChange(e.target.value as LlmProvider)}
+            >
+              <option value="gemini">Google Gemini (chuẩn Google AI)</option>
+              <option value="openai">OpenAI (chính thức)</option>
+              <option value="openai_compatible">OpenAI-Compatible (9Router / OpenRouter / Ollama / Proxy)</option>
             </select>
           </label>
-          <label className="field-label">API Key
-            <input className="field-input" type="password" autoComplete="new-password" value={llmApiKey} onChange={e=>setLlmApiKey(e.target.value)} placeholder={hasSavedLlmKey?`Đã lưu key: ${maskedLlmKey} · nhập mới để thay`:'Nhập API key'} />
-            {hasSavedLlmKey&&<small className="muted">Đã lưu key: {maskedLlmKey}</small>}
+          <label className="field-label">
+            Base URL {llmProvider === 'openai_compatible' ? '(bắt buộc — chuẩn /v1)' : '(mặc định chuẩn của hãng)'}
+            <input
+              className="field-input"
+              type="url"
+              value={llmBaseUrl}
+              onChange={e => setLlmBaseUrl(e.target.value)}
+              placeholder={
+                llmProvider === 'gemini'
+                  ? DEFAULT_BASE_URLS.gemini
+                  : llmProvider === 'openai'
+                    ? DEFAULT_BASE_URLS.openai
+                    : 'http://127.0.0.1:20128/v1 hoặc https://openrouter.ai/api/v1'
+              }
+            />
+            {llmProvider !== 'openai_compatible' && llmBaseUrl !== DEFAULT_BASE_URLS[llmProvider] && (
+              <button
+                type="button"
+                className="btn-link"
+                onClick={() => setLlmBaseUrl(DEFAULT_BASE_URLS[llmProvider])}
+              >
+                Khôi phục URL chuẩn ({DEFAULT_BASE_URLS[llmProvider]})
+              </button>
+            )}
           </label>
-          <label className="field-label">Model
-            <input className="field-input" list="llm-model-suggestions" value={llmModel} onChange={e=>setLlmModel(e.target.value)} />
-            <datalist id="llm-model-suggestions"><option value="gemini-2.5-flash"/><option value="gpt-4o-mini"/></datalist>
-          </label>
-          <label className="field-label">Base URL (tùy chọn)
-            <input className="field-input" type="url" value={llmBaseUrl} onChange={e=>setLlmBaseUrl(e.target.value)} placeholder={llmProvider==='gemini'?'Mặc định Google Generative Language API':'Mặc định OpenAI API'} />
+          <label className="field-label">
+            API Key {llmProvider === 'openai_compatible' ? '(tùy chọn nếu server local không auth)' : ''}
+            <input
+              className="field-input"
+              type="password"
+              autoComplete="new-password"
+              value={llmApiKey}
+              onChange={e => setLlmApiKey(e.target.value)}
+              placeholder={
+                hasSavedLlmKey ? `Đã lưu key: ${maskedLlmKey} · nhập mới để thay` : 'Nhập API key'
+              }
+            />
+            {hasSavedLlmKey && <small className="muted">Đã lưu key: {maskedLlmKey}</small>}
           </label>
         </div>
-        {llmTestResult&&<p className={`meta-line ${llmTestResult.ok?'stamp-ok':'action-lock-reason'}`} role="status">{llmTestResult.ok?`Kết nối thành công · ${llmTestResult.latency_ms} ms · ${llmTestResult.reply_preview}`:`Test thất bại · ${llmTestResult.error}`} </p>}
+
+        <div className="admin-model-row">
+          <label className="field-label">
+            Model LLM (tải từ endpoint hoặc nhập ID trực tiếp)
+            <div className="admin-model-controls">
+              {fetchedModels.length > 0 && (
+                <select
+                  className="field-select"
+                  aria-label="Chọn model đã tải từ endpoint"
+                  value={fetchedModels.some(m => m.id === llmModel) ? llmModel : ''}
+                  onChange={e => {
+                    if (e.target.value) setLlmModel(e.target.value);
+                  }}
+                >
+                  <option value="">-- Chọn trong {fetchedModels.length} model đã tải --</option>
+                  {fetchedModels.map(m => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <input
+                className="field-input"
+                list="llm-model-suggestions"
+                value={llmModel}
+                onChange={e => setLlmModel(e.target.value)}
+                placeholder={
+                  llmProvider === 'gemini'
+                    ? 'gemini-2.5-flash'
+                    : llmProvider === 'openai'
+                      ? 'gpt-4o-mini'
+                      : 'Bấm "Tải danh sách Model" hoặc nhập model ID'
+                }
+              />
+              <button
+                type="button"
+                className="btn"
+                disabled={busy === 'llm-models'}
+                onClick={() => void fetchLlmModels()}
+              >
+                {busy === 'llm-models' ? 'Đang tải model...' : 'Tải danh sách Model'}
+              </button>
+            </div>
+            <datalist id="llm-model-suggestions">
+              {fetchedModels.map(m => (
+                <option key={m.id} value={m.id} />
+              ))}
+              <option value="gemini-2.5-flash" />
+              <option value="gemini-2.5-pro" />
+              <option value="gpt-4o-mini" />
+            </datalist>
+          </label>
+        </div>
+
+        {modelsStatus && (
+          <p className={`meta-line ${modelsStatus.ok ? 'stamp-ok' : 'action-lock-reason'}`} role="status">
+            {modelsStatus.text}
+          </p>
+        )}
+        {llmTestResult && (
+          <p className={`meta-line ${llmTestResult.ok ? 'stamp-ok' : 'action-lock-reason'}`} role="status">
+            {llmTestResult.ok
+              ? `✓ Kết nối thành công · ${llmTestResult.model_used || llmModel} @ ${llmTestResult.base_url_used || llmBaseUrl} · ${llmTestResult.latency_ms} ms · "${llmTestResult.reply_preview}"`
+              : `✕ Test thất bại · ${llmTestResult.error}`}
+          </p>
+        )}
         <div className="inline-actions">
-          <button type="button" className="btn btn-primary" disabled={!ingestLoaded||busy==='ingest-settings'} onClick={()=>void saveIngest(false)}>Lưu cấu hình</button>
-          {hasSavedLlmKey&&<button type="button" className="btn btn-danger" disabled={busy==='ingest-settings'} onClick={()=>void saveIngest(true)}>Xóa API Key</button>}
-          <button type="button" className="btn" disabled={busy==='llm-test'} onClick={()=>void testLlm()}>{busy==='llm-test'?'Đang kiểm tra...':'Test kết nối LLM'}</button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!ingestLoaded || busy === 'ingest-settings'}
+            onClick={() => void saveIngest(false)}
+          >
+            Lưu cấu hình
+          </button>
+          {hasSavedLlmKey && (
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={busy === 'ingest-settings'}
+              onClick={() => void saveIngest(true)}
+            >
+              Xóa API Key
+            </button>
+          )}
+          <button type="button" className="btn" disabled={busy === 'llm-test'} onClick={() => void testLlm()}>
+            {busy === 'llm-test' ? 'Đang kiểm tra...' : 'Test kết nối LLM'}
+          </button>
           <button
             type="button"
             className="btn btn-primary"
@@ -332,7 +657,8 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
                 'weather-refresh',
                 '/api/admin/weather/refresh',
                 { includeNews: true },
-                'Đã kéo thời tiết & tín hiệu RSS mới cho Trạm 09.'
+                'Đã kéo thời tiết & tín hiệu RSS mới cho Trạm 09.',
+                res => setRefreshResult(res)
               )
             }
           >
@@ -343,12 +669,44 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
             className="btn"
             disabled={busy === 'vault-stats'}
             onClick={() =>
-              callAdmin('vault-stats', '/api/admin/blind-vault/stats', undefined, 'Đã tải thống kê Blind Vault.', res => setVaultStats(res))
+              callAdmin('vault-stats', '/api/admin/blind-vault/stats', undefined, 'Đã tải thống kê Blind Vault.', res =>
+                setVaultStats(res)
+              )
             }
           >
             Thống kê Blind Vault
           </button>
         </div>
+        {refreshResult && (
+          <div className="admin-diag-box" role="status">
+            <p className="meta-line">
+              <strong>Thời tiết:</strong> {refreshResult.weather?.weather_code} · Nguồn:{' '}
+              <code>{refreshResult.weather?.source}</code>
+              {refreshResult.weather?.diagnostics?.llm_error && (
+                <span className="action-lock-reason"> · Lỗi LLM: {refreshResult.weather.diagnostics.llm_error}</span>
+              )}
+            </p>
+            {refreshResult.signal && (
+              <p className="meta-line">
+                <strong>Sóng tin tức:</strong> <code>{refreshResult.signal.source}</code> ·{' '}
+                {refreshResult.signal.radio_headline}
+                {refreshResult.signal.diagnostics?.rss_fetched_from && (
+                  <> (RSS: {refreshResult.signal.diagnostics.rss_fetched_from})</>
+                )}
+                {refreshResult.signal.diagnostics?.llm_error && (
+                  <span className="action-lock-reason"> · Lỗi LLM: {refreshResult.signal.diagnostics.llm_error}</span>
+                )}
+                {!refreshResult.signal.diagnostics?.rss_fetched_from &&
+                  refreshResult.signal.diagnostics?.rss_errors?.length > 0 && (
+                    <span className="action-lock-reason">
+                      {' '}
+                      · Lỗi RSS: {refreshResult.signal.diagnostics.rss_errors.join(' | ')}
+                    </span>
+                  )}
+              </p>
+            )}
+          </div>
+        )}
         {vaultStats && (
           <p className="meta-line">
             Blind Vault (chỉ đếm, không lộ nội dung niêm phong): Tổng <strong>{vaultStats.total}</strong> · Niêm phong{' '}

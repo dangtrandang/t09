@@ -3,7 +3,7 @@ import type { GameDatabase } from '../db/connection.js';
 import { DeterministicRng } from '../engine/rng.js';
 import { EventLedger } from '../engine/ledger.js';
 import { reduceThreatPressure } from '../engine/crisis.js';
-import { callLlmJson, type FetchLike, type LlmConfig } from './llmClient.js';
+import { callLlmJsonDetailed, type FetchLike, type LlmConfig } from './llmClient.js';
 import { llmConfigFromSettings, readIngestSettings } from './ingestSettings.js';
 
 export const DEFAULT_RSS_FEEDS = ['https://vnexpress.net/rss/tin-moi-nhat.rss'];
@@ -84,6 +84,11 @@ function decodeEntities(raw: string): string {
     .trim();
 }
 
+export const RSS_FETCH_HEADERS = {
+  accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8',
+  'user-agent': 'Mozilla/5.0 (compatible; T09-Station09/1.0)',
+};
+
 export function parseRssItems(xml: string, limit = 5): Array<{ title: string; description: string; link: string }> {
   const safeXml = xml.slice(0, 256 * 1024);
   const out: Array<{ title: string; description: string; link: string }> = [];
@@ -92,11 +97,70 @@ export function parseRssItems(xml: string, limit = 5): Array<{ title: string; de
   while ((match = itemRegex.exec(safeXml)) && out.length < limit) {
     const block = match[0];
     const title = decodeEntities((block.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? ''));
-    const description = decodeEntities((block.match(/<description\b[^>]*>([\s\S]*?)<\/description>/i)?.[1] ?? ''));
+    const description = decodeEntities(
+      block.match(/<description\b[^>]*>([\s\S]*?)<\/description>/i)?.[1] ??
+      block.match(/<content:encoded\b[^>]*>([\s\S]*?)<\/content:encoded>/i)?.[1] ??
+      ''
+    );
     const link = decodeEntities((block.match(/<link\b[^>]*>([\s\S]*?)<\/link>/i)?.[1] ?? ''));
     if (title.length >= 4) out.push({ title: title.slice(0, 180), description: description.slice(0, 320), link: link.slice(0, 260) });
   }
+  if (out.length === 0) {
+    const entryRegex = /<entry\b[\s\S]*?<\/entry>/gi;
+    while ((match = entryRegex.exec(safeXml)) && out.length < limit) {
+      const block = match[0];
+      const title = decodeEntities((block.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? ''));
+      const description = decodeEntities(
+        block.match(/<summary\b[^>]*>([\s\S]*?)<\/summary>/i)?.[1] ??
+        block.match(/<content\b[^>]*>([\s\S]*?)<\/content>/i)?.[1] ??
+        ''
+      );
+      const hrefLink = block.match(/<link\b[^>]*\bhref=["']([^"']+)["'][^>]*\/?>/i)?.[1] ?? '';
+      const textLink = block.match(/<link\b[^>]*>([\s\S]*?)<\/link>/i)?.[1] ?? '';
+      const link = decodeEntities(hrefLink || textLink);
+      if (title.length >= 4) out.push({ title: title.slice(0, 180), description: description.slice(0, 320), link: link.slice(0, 260) });
+    }
+  }
   return out;
+}
+
+export interface RssFeedTestResult {
+  url: string;
+  ok: boolean;
+  status: number | null;
+  item_count: number;
+  sample_titles: string[];
+  error: string | null;
+}
+
+export async function testRssFeeds(
+  feeds: string[],
+  fetchFn: FetchLike = globalThis.fetch as FetchLike
+): Promise<{ ok: boolean; feeds: RssFeedTestResult[] }> {
+  const cleanFeeds = Array.from(new Set(feeds.map(x => x.trim()).filter(Boolean))).slice(0, 10);
+  if (cleanFeeds.length === 0) {
+    return { ok: false, feeds: [{ url: '', ok: false, status: null, item_count: 0, sample_titles: [], error: 'Chưa nhập URL RSS nào.' }] };
+  }
+  const results: RssFeedTestResult[] = [];
+  for (const url of cleanFeeds) {
+    try {
+      const res = await fetchFn(url, { headers: RSS_FETCH_HEADERS, signal: AbortSignal.timeout(8_000) });
+      if (!res.ok) {
+        results.push({ url, ok: false, status: res.status, item_count: 0, sample_titles: [], error: `HTTP ${res.status}` });
+        continue;
+      }
+      const xml = await res.text();
+      const items = parseRssItems(xml, 5);
+      if (items.length === 0) {
+        results.push({ url, ok: false, status: res.status, item_count: 0, sample_titles: [], error: 'Không tìm thấy mục <item> hoặc <entry> hợp lệ.' });
+        continue;
+      }
+      results.push({ url, ok: true, status: res.status, item_count: items.length, sample_titles: items.slice(0, 3).map(x => x.title), error: null });
+    } catch (error: any) {
+      results.push({ url, ok: false, status: null, item_count: 0, sample_titles: [], error: String(error?.message || error).slice(0, 200) });
+    }
+  }
+  return { ok: results.some(r => r.ok), feeds: results };
 }
 
 function buildTemplateSignal(headline: { title: string; description: string; link: string } | null) {
@@ -139,38 +203,50 @@ export async function ingestNewsRssSignal(
   const feeds = ingestSettings.rss_feeds;
 
   let pickedHeadline: { title: string; description: string; link: string } | null = null;
+  let rssFetchedFrom: string | null = null;
+  const rssErrors: string[] = [];
   if (typeof fetchFn === 'function') {
-    for (const feedUrl of feeds.slice(0, 3)) {
+    for (const feedUrl of feeds.slice(0, 5)) {
       try {
-        const res = await fetchFn(feedUrl, { signal: AbortSignal.timeout(8_000) });
-        if (!res.ok) continue;
+        const res = await fetchFn(feedUrl, { headers: RSS_FETCH_HEADERS, signal: AbortSignal.timeout(8_000) });
+        if (!res.ok) {
+          rssErrors.push(`${feedUrl} -> HTTP ${res.status}`);
+          continue;
+        }
         const xml = await res.text();
         const items = parseRssItems(xml, 4);
         if (items.length > 0) {
           const rng = new DeterministicRng(String(world.world_seed));
           const key = new Date(nowUtcMs + 3_600_000).toISOString().slice(0, 10);
           pickedHeadline = rng.pick(items, 'rss-news-headline', key, Math.floor(nowUtcMs / 60_000));
+          rssFetchedFrom = feedUrl;
           break;
         }
-      } catch {
-        // continue to next feed or fallback
+        rssErrors.push(`${feedUrl} -> không có mục RSS/Atom hợp lệ`);
+      } catch (error: any) {
+        rssErrors.push(`${feedUrl} -> ${String(error?.message || error).slice(0, 120)}`);
       }
     }
   }
 
   let source: 'RSS_LLM' | 'RSS_TEMPLATE' | 'FALLBACK' = pickedHeadline ? 'RSS_TEMPLATE' : 'FALLBACK';
   let payload = buildTemplateSignal(pickedHeadline);
+  let llmError: string | null = null;
+  let llmAttempted = false;
 
   if (llmEnabled && pickedHeadline) {
-    const llmOut = await callLlmJson(
+    llmAttempted = true;
+    const llmRes = await callLlmJsonDetailed(
       'Bạn là biên tập viên bộ đàm của game sinh tồn hậu tận thế "Trạm 09" (bối cảnh Thành phố Cảng Việt Nam sau Ngày Tắt Lưới). Chuyển thể tin tức thực tế thành 1 bản tin sóng ngắn và 1 kỳ ngộ thế giới ngắn gọn, u ám thực tế, KHÔNG tự bịa số liệu tài nguyên/vật phẩm cụ thể. Chỉ trả JSON hợp lệ theo schema: {"radio_headline":"<=120","radio_body":"<=420","encounter_title":"<=100","encounter_body":"<=360","choices":[{"id":"snake_case","label":"<=42","flavor":"<=140","archetype":"SALVAGE|INVESTIGATE|FORTIFY|IGNORE"}]} (2-3 lựa chọn, archetype khác nhau).',
       `Tin tức ngoài đời thực:\nTiêu đề: ${pickedHeadline.title}\nTóm tắt: ${pickedHeadline.description}\nHãy chuyển thể khéo léo thành dư âm/kỳ ngộ hậu tận thế tại Trạm 09.`,
       NewsSignalLlmSchema,
       { config: opts?.llmConfig ?? llmConfigFromSettings(ingestSettings), fetchFn }
     );
-    if (llmOut) {
-      payload = llmOut as any;
+    if (llmRes.data) {
+      payload = llmRes.data as any;
       source = 'RSS_LLM';
+    } else {
+      llmError = llmRes.error;
     }
   }
 
@@ -211,7 +287,17 @@ export async function ingestNewsRssSignal(
   });
 
   const saved = db.db.prepare('SELECT * FROM world_news_signals WHERE id=?').get(id) as any;
-  return { ...saved, choices };
+  return {
+    ...saved,
+    choices,
+    diagnostics: {
+      rss_fetched_from: rssFetchedFrom,
+      rss_errors: rssErrors,
+      llm_attempted: llmAttempted,
+      llm_used: source === 'RSS_LLM',
+      llm_error: llmError,
+    },
+  };
 }
 
 export function resolveWorldNewsSignal(db: GameDatabase, worldId: string, signalId: string, choiceId: string, nowUtcMs: number) {

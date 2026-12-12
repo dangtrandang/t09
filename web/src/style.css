@@ -2755,7 +2755,62 @@ pre {
 
 .admin-feed-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 10px;
   margin-bottom: 10px;
+}
+
+.admin-llm-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin-top: 12px;
+}
+
+.admin-subrow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.admin-model-row {
+  margin-bottom: 10px;
+}
+
+.admin-model-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.admin-model-controls > .field-select,
+.admin-model-controls > .field-input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.admin-diag-box {
+  margin: 8px 0 10px;
+  padding: 8px 10px;
+  background: rgba(74, 67, 58, 0.06);
+  border: 1px solid var(--rule-strong);
+}
+
+.admin-diag-box .meta-line {
+  margin: 2px 0;
+  word-break: break-word;
+}
+
+.btn-link {
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--amber);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+  text-align: left;
 }

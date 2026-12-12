@@ -48,7 +48,7 @@ LLM_MODEL=
 COMMANDER_PASSWORD=
 ```
 
-`WEATHER_LAT`, `WEATHER_LON`, `WEATHER_LOCATION` là fallback vị trí thời tiết. Cấu hình chính được quản lý trong **Quản trị → RSS Thời tiết & LLM** (`/admin`): bật/tắt RSS và LLM, chọn preset/tọa độ, quản lý danh sách feed, provider/model/base URL, lưu hoặc xóa API key, và gọi **Test LLM** trực tiếp. Cấu hình lưu bền vững trong SQLite (`app_settings`) và áp dụng ngay; GET không trả raw key, chỉ trả trạng thái đã lưu và giá trị che. POST không ghi đè key đã lưu nếu ô key rỗng; chỉ thao tác xóa mới xóa key.
+`WEATHER_LAT`, `WEATHER_LON`, `WEATHER_LOCATION` là fallback vị trí thời tiết. Cấu hình chính được quản lý trong **Quản trị → Thế giới sống — RSS Thời tiết, Tin tức & LLM** (`/admin`): bật/tắt RSS và LLM, chọn preset/tọa độ, quản lý & **Test nguồn RSS** (RSS 2.0 & Atom), chọn rõ 3 chuẩn provider (**Google Gemini** mặc định `https://generativelanguage.googleapis.com/v1beta`, **OpenAI** mặc định `https://api.openai.com/v1`, và **OpenAI-Compatible** cho 9Router/OpenRouter/Ollama/proxy), bấm **Tải danh sách Model** từ endpoint (`/models`), lưu/xóa API key, và gọi **Test kết nối LLM** trực tiếp. Cấu hình lưu bền vững trong SQLite (`app_settings`) và áp dụng ngay; GET không trả raw key, chỉ trả trạng thái đã lưu và giá trị che. POST không ghi đè key đã lưu nếu ô key rỗng; chỉ thao tác xóa mới xóa key.
 
 ```powershell
 docker compose ps
@@ -223,7 +223,7 @@ Các lệnh thường dùng:
 | `npm run simulate:balance` | Chạy mô phỏng audit cân bằng. |
 | `npm start` | Chạy server đã build. |
 
-Trước khi đẩy thay đổi, quy trình chuẩn chạy `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`). Test bao phủ migration, state/engine, timeline, API, xác thực, M11/M12 và M13 (weather modifiers, ingest mock RSS/Open-Meteo/LLM + fallback, cấu hình ingest SQLite/API key, News Signals Facts-first, 8 Story Tapes, Blind Vault an toàn), cùng PWA/Web Push; hiện có **79 tests trên 22 file**. Migrations hiện tại từ `001_init.sql` đến `012_m13_world_rss_lore.sql`; migration tiếp theo bắt đầu `013_`. Không sửa migration đã chạy trên production.
+Trước khi đẩy thay đổi, quy trình chuẩn chạy `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`). Test bao phủ migration, state/engine, timeline, API, xác thực, M11/M12 và M13 (weather modifiers, ingest mock RSS/Atom/Open-Meteo/LLM + fallback, cấu hình ingest SQLite/API key, chuẩn Google Gemini / OpenAI / OpenAI-Compatible & fetch `/models`, News Signals Facts-first, 8 Story Tapes, Blind Vault an toàn), cùng PWA/Web Push; hiện có **80 tests trên 22 file**. Migrations hiện tại từ `001_init.sql` đến `012_m13_world_rss_lore.sql`; migration tiếp theo bắt đầu `013_`. Không sửa migration đã chạy trên production.
 
 ## Docker, Dockge và GHCR
 
@@ -263,7 +263,7 @@ Các route hiện hành nằm trong `src/api/app.ts` (không nhầm với API ve
 | `POST /api/actions/heartbeat` | Chạy nhịp sinh tồn thủ công. |
 | `POST /api/actions/station/*` | Công trình (`building`), tiếp tế khẩn 1 chạm/lẻ (`resupply`), sửa độ bền trang bị (`repair-gear`), chế tạo (`craft`), trang bị (`equip`), hồi phục (`heal`, `rest`), đột phá Người Thức Tỉnh (`awaken`), chiêu mộ (`recruit`) và giải ngũ (`discharge`). |
 | `POST /api/actions/crisis/:id/resolve` | Chọn phương án giải quyết Crisis. |
-| `/api/admin/ingest-settings` (GET/POST), `/api/admin/llm/test` (POST) | Đọc/lưu RSS + LLM bền vững trong SQLite và kiểm thử provider; GET không trả API key nguyên văn, key rỗng giữ key cũ, chỉ `clear_api_key: true` mới xóa. Bảo vệ bằng ADMIN_TOKEN (nếu cấu hình) và Commander auth. |
+| `/api/admin/ingest-settings` (GET/POST), `/api/admin/llm/models` (POST), `/api/admin/llm/test` (POST), `/api/admin/rss/test` (POST) | Đọc/lưu RSS + LLM bền vững trong SQLite, tải danh sách model từ Google Gemini / OpenAI / OpenAI-Compatible, kiểm thử kết nối LLM và nguồn RSS/Atom; GET không trả API key nguyên văn, key rỗng giữ key cũ, chỉ `clear_api_key: true` mới xóa. Bảo vệ bằng `ADMIN_TOKEN` (nếu cấu hình) và Commander auth. |
 | `/api/admin/*` | Điều khiển mô phỏng, cấu hình, thống kê Blind Vault; `/api/admin/world-feeds` tương thích cấu hình RSS/LLM/địa điểm cũ và `/api/admin/weather/refresh` làm mới tín hiệu. Cần token nếu máy chủ cấu hình `ADMIN_TOKEN`. |
 
 Schema body/validation là nguồn chính xác cho từng lệnh; xem `src/api/app.ts` và component tương ứng. API Admin không nên public trực tiếp ra Internet mà không có reverse proxy/TLS và secret mạnh.
