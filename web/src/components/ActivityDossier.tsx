@@ -17,7 +17,7 @@ import {
   localizeGearName,
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
-import { formatCountdown, useLiveSimNow } from '../hooks/useLiveSimNow';
+import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
 
 export type DossierTab = 'station' | 'roster' | 'zones' | 'world';
 
@@ -150,7 +150,9 @@ export function ActivityDossier({
     const etaDate = new Date(etaMs);
     const etaClock = `${String(etaDate.getHours()).padStart(2, '0')}:${String(etaDate.getMinutes()).padStart(2, '0')}`;
     const countdown = formatCountdown(targetMs, nowMs);
-    const remainingText = exp.phase === 'WAITING_ORDER' ? `Chờ chỉ thị · còn ${countdown}` : `Còn ${countdown}`;
+    const realRemaining = formatRealRemaining(targetMs - nowMs, timeScale);
+    const realSuffix = realRemaining ? ` (thực tế ${realRemaining.replace(' thực', '')} ở ${timeScale}x)` : '';
+    const remainingText = exp.phase === 'WAITING_ORDER' ? `Chờ chỉ thị · còn ${countdown}${realSuffix}` : `Còn ${countdown}${realSuffix}`;
     return {
       zoneName: z?.name || exp.zone_id,
       tier: z?.tier,
@@ -158,7 +160,7 @@ export function ActivityDossier({
       totalMin,
       remainingText,
       etaText: exp.phase === 'WAITING_ORDER' ? 'Tạm dừng chờ chỉ thị' : `${etaClock} · ${formatDayClock(etaMs).split(' · ')[0]}`,
-      shortRemaining: countdown,
+      shortRemaining: `${countdown}${realSuffix}`,
       speedLabel: timeScale > 1 ? `Đang chạy tốc độ ${timeScale}x` : 'Tốc độ thực 1x',
     };
   };
@@ -210,7 +212,7 @@ export function ActivityDossier({
                 <strong>Pha hiện tại:</strong> {mission.phaseLabel}
               </div>
               <div>
-                <strong>Thời gian:</strong> Tổng {mission.totalMin} phút · <strong>{mission.remainingText}</strong> · <span>{mission.speedLabel}</span>
+                <strong>Thời gian:</strong> Tổng {mission.totalMin} phút · <strong>{mission.remainingText}</strong>
               </div>
               <div>
                 <strong>Dự kiến về trạm:</strong> {mission.etaText}
@@ -584,7 +586,7 @@ export function ActivityDossier({
                             {mission ? `${mission.phaseLabel} · ${mission.shortRemaining}` : STATUS_LABELS[s.status] || s.status}
                           </span>
                         </span>
-                        <small>{mission ? `${bgName} · ${mission.zoneName} · ${mission.speedLabel}` : bgName}</small>
+                        <small>{mission ? `${bgName} · ${mission.zoneName}` : bgName}</small>
                       </span>
                     </button>
                   );

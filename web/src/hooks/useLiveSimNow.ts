@@ -23,6 +23,17 @@ export function useLiveSimNow(serverSimNowMs: number, timeScale: number, syncedA
   return liveNow;
 }
 
+export function realRemainingSeconds(simRemainingMs: number, timeScale: number): number {
+  return Math.max(0, Math.ceil(simRemainingMs / (1000 * Math.max(1, timeScale))));
+}
+
+export function formatRealRemaining(simRemainingMs: number, timeScale: number): string {
+  if (timeScale <= 1) return '';
+  const seconds = realRemainingSeconds(simRemainingMs, timeScale);
+  if (seconds < 60) return `~${seconds}s thực`;
+  return `~${String(Math.floor(seconds / 60)).padStart(2, '0')}p ${String(seconds % 60).padStart(2, '0')}s thực`;
+}
+
 export function formatCountdown(targetUtcMs: number, nowUtcMs: number): string {
   const seconds = Math.max(0, Math.ceil((targetUtcMs - nowUtcMs) / 1000));
   const hh = Math.floor(seconds / 3600);

@@ -14,6 +14,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/web/public/assets/audio ./dist/public/assets/audio
 COPY --from=build /app/src/db/migrations ./src/db/migrations
 COPY config ./config
 RUN mkdir -p /app/data

@@ -11,8 +11,7 @@
     "build:web": "vite build --config web/vite.config.ts",
     "dev:web": "vite --config web/vite.config.ts",
     "simulate:balance": "tsx src/sim/cli.ts",
-    "start": "node --experimental-sqlite dist/index.js",
-    "generate:ambient": "node tools/generate-ambient-wav.mjs"
+    "start": "node --experimental-sqlite dist/index.js"
   },
   "dependencies": {
     "@fastify/sensible": "^6.0.3",
