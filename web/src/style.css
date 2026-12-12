@@ -1486,7 +1486,31 @@ pre {
   border-bottom: 1px dotted var(--rule-strong);
 }
 
-/* M4.5: Active Mission Box & Field Lock */
+/* M5.1: wider single-column zone dossiers and readable spacing */
+.zones-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.zone-card { grid-template-columns: 152px minmax(0, 1fr); gap: 18px; padding: 18px; margin-bottom: 4px; overflow: visible; }
+.zone-card .sketch-frame { grid-column: 1; grid-row: 1 / span 6; width: 152px; min-height: 190px; aspect-ratio: 4 / 5; }
+.zone-card .card-head { grid-column: 2; display:flex; align-items:center; justify-content:space-between; gap:10px; min-width:0; flex-wrap:wrap; }
+.zone-card .card-head h3 { font-size:18px; line-height:1.35; margin:0; word-break:normal; overflow-wrap:normal; }
+.zone-card .zone-tier, .zone-card .zone-facts, .zone-card .beacon-alert, .zone-card > .btn { grid-column:2; }
+.zone-card .zone-tier { font-size:13px; margin:0; }
+.zone-card .zone-facts { font-size:14px; line-height:1.5; gap:8px; margin:2px 0 4px; }
+.zone-card .zone-facts div:last-child { display:block; text-align:left; }
+.zone-card .zone-facts div:last-child dd { text-align:left; }
+.zone-card > .btn { white-space:nowrap; justify-self:start; padding:10px 14px; font-size:14px; }
+.zone-card .beacon-alert { font-size:13px; margin:2px 0; }
+.order-card, .mission-box, .activity-dossier .folio-entry { margin-bottom:14px; }
+.order-card { padding:16px; gap:12px; }
+.mission-box { padding:13px 15px; margin:14px 0 16px; font-size:14px; line-height:1.55; }
+.order-card .btn, .order-card button { font-size:14px; font-weight:700; color:#fffaf0; background-color:#60402e; border:1px solid #3d2b20; padding:9px 11px; }
+.order-card .btn:hover, .order-card button:hover { background-color:#3f2b20; }
+@media (max-width:620px) {
+  .zone-card { grid-template-columns:112px minmax(0,1fr); gap:12px; padding:12px; }
+  .zone-card .sketch-frame { width:112px; min-height:150px; }
+  .zone-card .card-head h3 { font-size:17px; }
+  .zone-card > .btn { white-space:normal; }
+}
+
 .mission-box {
   margin: 10px 0 12px;
   padding: 10px 12px;
