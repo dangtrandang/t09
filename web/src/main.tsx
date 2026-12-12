@@ -1,15 +1,214 @@
-import React,{useEffect,useState} from 'react';import{createRoot}from'react-dom/client';import'./style.css';
-type Obj=Record<string,any>;const api=async(path:string,body?:Obj,token='')=>{const r=await fetch(path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-admin-token':token},body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok)throw new Error(j.message||j.error||`HTTP ${r.status}`);return j};
-function SketchFrame({category,id,title}:{category:string,id:string,title:string}){const[bad,setBad]=useState(false);return <div className="sketch"><svg viewBox="0 0 320 150" aria-label={title}><defs><pattern id="hatch" width="8" height="8" patternTransform="rotate(35)" patternUnits="userSpaceOnUse"><path d="M0 0V8" stroke="#5c5349" strokeWidth=".6" opacity=".35"/></pattern></defs><path d="M0 122 Q60 106 118 120T240 113T320 120V150H0Z" fill="url(#hatch)"/>{Array.from({length:7},(_,i)=><path key={i} d={`M${-10+i*20} ${30+i*4} Q100 ${i*17} 190 ${35+i*5} T340 ${20+i*18}`} fill="none" stroke="#5c5349" opacity=".45"/>)}<text x="12" y="24" fontFamily="monospace" fontSize="11" fill="#4a433a">{id.toUpperCase()} · FIELD SKETCH</text><text x="15" y="139" fontFamily="serif" fontSize="17" fill="#1e1b18">{title}</text></svg>{!bad&&<img onError={()=>setBad(true)} src={`/assets/sketches/${category}/${id}.webp`} alt=""/>}</div>}
-function App(){const[state,S]=useState<Obj|null>(null),[tab,T]=useState('Cần xử lý'),[error,E]=useState(''),[admin,A]=useState(location.pathname==='/admin'),[token,Token]=useState(localStorage.getItem('admin-token')||''),[listView,LV]=useState(false),[confirm,C]=useState(false);const refresh=()=>api('/api/state').then(S).catch(e=>E(e.message));useEffect(()=>{refresh();const t=setInterval(refresh,8000);return()=>clearInterval(t)},[]);async function act(url:string,b:Obj={}){try{E('');await api(url,b,token);await refresh()}catch(e:any){E(e.message)}}const data=state;if(!data)return <main className="dossier"><h1>Trạm 09</h1><p>{error||'Đang mở hồ sơ…'}</p></main>;const res=data.station.resources;const pending=data.priority_queue;const count=(pending.crises?.length||0)+(pending.waiting_orders?.length||0)+(pending.pending_debriefs?.length||0);const nav=['Cần xử lý','Trạm 09','Đội ngũ','Bản đồ','Hồ sơ'];const adminAction=(path:string,b:Obj={})=>act('/api/admin/'+path,b);
-const stamp=(s:string,c='red')=><span className={`stamp ${c}`}>{s}</span>;const resource=(label:string,value:number,flag:boolean)=> <div className="meter"><div><b>{label}</b><strong>{value}</strong>{flag&&stamp('STASIS')}</div><div className="track"><i style={{width:`${Math.min(100,value)}%`}}/><i className="mark redmark"/><i className="mark wakemark"/></div><small>10 · STASIS <span>20 · WAKE</span></small></div>;
-const slip=<section className="card telegraph"><small>PHIẾU ĐIỆN TÍN · TELEGRAPH SLIP</small><pre>{data.station.telegraph_esp32||'TRẠM 09 / LIÊN LẠC ỔN ĐỊNH\nCHỜ BÁO CÁO HIỆN TRƯỜNG'}</pre></section>;
-const handle=()=>{if(tab==='Cần xử lý')return <>{slip}<h2>Khủng hoảng</h2>{pending.crises.map((c:Obj)=><article className="card" key={c.id}><header>{c.threat_system} {stamp(`STAGE ${c.stage}`,c.stage===2?'red':'amber')}</header><p>Hạn mềm: {new Date(c.soft_deadline_utc_ms).toLocaleString('vi-VN')}</p>{c.stage===2&&<s>Phương án Stage 1 đã hết hạn</s>}<div className="actions">{c.options.map((o:Obj)=><button onClick={()=>act(`/api/actions/crisis/${c.id}/resolve`,{optionId:o.id})}>{o.id}</button>)}</div></article>)}<h2>Lệnh chờ chỉ thị</h2>{pending.waiting_orders.map((e:Obj)=><article className="card" key={e.id}><h3>{e.zone_id} · {e.waiting_type} <small>hạn {new Date(e.waiting_deadline_utc_ms).toLocaleTimeString('vi-VN')}</small></h3><p>Threat estimate: {e.risk?.threatEstimate} · Countermeasure: {e.risk?.countermeasureAvailable?'sẵn có':'thiếu vật tư'}</p><p>Trait: {data.roster.scavengers.find((s:Obj)=>s.id===e.scavenger_id)?.traits.join(', ')} · Quá hạn sẽ tự quyết theo Decision Matrix.</p><div className="actions">{['FIGHT','COUNTERMEASURE','RETREAT','NEGOTIATE'].map(a=><button onClick={()=>act('/api/actions/order',{expeditionId:e.id,action:a})}>{a}</button>)}</div></article>)}<h2>Tường trình chờ duyệt</h2>{pending.pending_debriefs.map((d:Obj)=><article className="card" key={d.id}><h3>Phiếu tường trình 5 phần</h3>{Object.entries(d.report).map(([k,v])=><p><b>{k}:</b> {typeof v==='object'?JSON.stringify(v):String(v)}</p>)}<div className="actions">{[['APPROVE','DUYỆT'],['REPRIMAND','KHIỂN TRÁCH'],['DISMISS','LƯU HỒ SƠ']].map(([v,l])=><button onClick={()=>act(`/api/actions/debrief/${d.id}/feedback`,{decision:v})}>{l}</button>)}</div></article>)}<h2>Đề nghị NPC</h2>{pending.external_npc_offers.map((o:Obj)=><div className="card">{o.npc_id}: {o.offer_id} · hết hạn {new Date(o.expires_at_utc_ms).toLocaleString('vi-VN')}</div>)}</>;
-if(tab==='Trạm 09')return <>{slip}<h2>Trạm 09 · Điều kiện sinh tồn</h2>{resource('Water',res.water,res.water_stasis)}{resource('Power',res.power,res.power_stasis)}{resource('Food',res.food,res.food_stasis)}{resource('Defense',res.defense,false)}<h2>Công trình</h2>{data.station.buildings.map((b:Obj)=><div className="card">{b.building_id} · cấp {b.level} · {b.condition}<button onClick={()=>act('/api/actions/station/building',{action:'upgrade',buildingId:b.building_id})}>Nâng cấp</button></div>)}<button onClick={()=>act('/api/actions/heartbeat',{})}>Chạy Heartbeat</button></>;
-if(tab==='Đội ngũ')return <><h2>Đội ngũ Trạm 09</h2>{data.roster.scavengers.map((s:Obj)=><article className="card roster"><SketchFrame category="scavengers" id={s.background_id} title={s.name}/><h3>{s.name} · {s.background_id}</h3><p>{s.traits.join(' / ')} · {s.status}</p><p>HP {s.hp} · Stamina {s.stamina} · Morale {s.morale}</p><small>Directive bias: {JSON.stringify(s.directive_bias)}</small></article>)}</>;
-if(tab==='Bản đồ')return <><h2>Bản đồ địa hình 8 Zone <button onClick={()=>LV(!listView)}>{listView?'Map View':'List View'}</button></h2><div className={listView?'zone-list':'zones'}>{data.zones.map((z:Obj,i:number)=><article className="card zone"><SketchFrame category="zones" id={z.id} title={z.name||z.id}/><b>Tier {z.tier}</b>{res.food_stasis&&z.tier>=3&&stamp('KHÓA','red')}<select id={`scav-${z.id}`}>{data.roster.scavengers.filter((s:Obj)=>s.status==='IDLE').map((s:Obj)=><option value={s.id}>{s.name}</option>)}</select><button disabled={res.food_stasis&&z.tier>=3} onClick={()=>{const el=document.getElementById(`scav-${z.id}`) as HTMLSelectElement;act('/api/actions/dispatch',{scavengerId:el.value,zoneId:z.id})}}>Dispatch</button></article>)}</div>{data.corpse_beacons.map((b:Obj)=><p className="red">✕ Corpse Beacon · {b.zone_id} · gear rơi</p>)}</>;
-return <><h2>Thế giới & Sổ cái</h2><p>Leadership Profile</p>{Object.entries(data.leadership_profile).map(([k,v])=><div className="meter">{k} <b>{String(v)}</b></div>)}<h3>External NPCs</h3>{data.external_npcs.map((n:Obj)=><div className="card">{n.npc_id} · {n.attitude} · tin cậy {n.trust_score} · {n.current_zone_id}</div>)}<h3>Kho vật tư</h3>{data.inventory.map((i:Obj)=><span className="item">{i.item_id}: {i.quantity}</span>)}<h3>Vault & Story tapes</h3>{data.blind_vault.map((v:Obj)=><div className="card">{v.kind} · {v.status}</div>)}<a href="/admin">Mở Admin Console →</a></>;
-};
-return <main className="dossier"><header className="masthead"><div><small>TRẠM 09 · FIELD COMMAND DOSSIER</small><h1>Nhật ký chỉ huy</h1></div><div className="clock">{new Date(data.world.simulatedClockUtcMs).toLocaleString('vi-VN')}<a href="/admin" className="admin-link">Admin ↗</a></div></header><div className="resource-strip">{['water','power','food','defense'].map((k:string)=><span>{k.toUpperCase()} <b>{res[k]}</b>{res[`${k}_stasis`]&&' ●'}</span>)}<span>{data.station.weather?.web_bulletin||data.station.weather?.weather_code}</span></div>{error&&<div className="error">{error}<button onClick={()=>E('')}>×</button></div>}{admin?<Admin token={token} setToken={(t:string)=>{Token(t);localStorage.setItem('admin-token',t)}} action={adminAction} state={data} refresh={refresh} confirm={confirm} setConfirm={C}/>:<div className={`layout ${tab==='Cần xử lý'?'queue-view':'content-view'}`}><aside className="priority">{handle()}</aside><section className="main-panel"><nav className="desktop-tabs">{nav.slice(1).map(n=><button className={tab===n?'selected':''} onClick={()=>T(n)}>{n}</button>)}</nav><div className="panel-content">{tab==='Cần xử lý'?<p className="muted">Chọn hồ sơ cần ký ở Khay Việc bên trái.</p>:handle()}</div></section></div>}<nav className="mobile-tabs">{nav.map(n=><button onClick={()=>T(n)}>{n==='Cần xử lý'&&count>0?`${n} · ${count}`:n}</button>)}</nav></main>}
-function Admin({token,setToken,action,state,refresh,confirm,setConfirm}:any){const[configs,C]=useState<Obj>({}),[ledger,L]=useState<Obj>({}),[err,E]=useState('');const go=async(path:string,b:Obj={})=>{try{E('');const r=await api('/api/admin/'+path,b,token);if(path==='configs')C(r);if(path==='ledger')L(r);await refresh()}catch(e:any){E(e.message)}};return <section className="admin"><h2>Console Quản lý & Kiểm thử</h2><p>{!token?'Chế độ local/dev: ADMIN_TOKEN chưa cấu hình; khu vực quản trị đang mở.':'Token quản trị đang bật.'}</p><label>ADMIN_TOKEN <input value={token} onChange={e=>setToken(e.target.value)}/></label><h3>Time Travel</h3>{[1,6,12,24,36].map(h=><button onClick={()=>go('time-advance',{hours:h})}>+{h}h</button>)}<button onClick={()=>go('time-advance',{hours:1})}>Heartbeat / +1h</button><h3>Playtest tools</h3><button onClick={()=>go('resources',{water:10})}>Water → 10</button><button onClick={()=>go('resources',{water:20,food:20,power:20})}>Resources → 20</button><button onClick={()=>go('spawn-crisis',{threat:'roaming_raiders'})}>Spawn Crisis</button><button onClick={()=>go('trigger-encounter',{})}>Trigger Encounter</button><h3>Event Ledger & Leadership</h3><button onClick={()=>go('ledger')}>Tải Ledger</button>{Object.entries(ledger.leadership_tags||{}).map(([k,v])=><div className="meter">{k} {String(v)}</div>)}{(ledger.events||[]).map((e:Obj)=><details className="card"><summary>{e.event_type} · {e.summary_short}</summary><pre>{JSON.stringify({facts:e.facts,outcome:e.outcome,seed:e.seed,tags:e.leadership_tags},null,2)}</pre></details>)}<h3>14 YAML configs</h3><button onClick={()=>go('configs')}>Mở cấu hình</button>{Object.entries(configs).map(([k,v])=><details><summary>{k}</summary><pre>{String(v)}</pre></details>)}<h3>Reset World / New Seed</h3>{!confirm?<button className="danger" onClick={()=>setConfirm(true)}>Bắt đầu reset…</button>:<><p>Xác nhận lần cuối: dữ liệu thế giới hiện tại sẽ bị xóa.</p><button className="danger" onClick={()=>go('reset',{confirm:'RESET'})}>RESET WORLD</button><button onClick={()=>setConfirm(false)}>Hủy</button></>}{err&&<p className="error">{err}</p>}</section>}
-createRoot(document.getElementById('root')!).render(<App/>);
+import React, { useCallback, useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { apiRequest } from './lib/api';
+import { TopCommandBar } from './components/TopCommandBar';
+import { PriorityDesk } from './components/PriorityDesk';
+import { ActivityDossier, type DossierTab } from './components/ActivityDossier';
+import { AdminConsole } from './components/AdminConsole';
+import './style.css';
+
+type MobileView = 'desk' | DossierTab;
+
+function App() {
+  const [data, setData] = useState<any | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [isAdmin, setIsAdmin] = useState(window.location.pathname === '/admin');
+  const [desktopTab, setDesktopTab] = useState<DossierTab>('station');
+  const [mobileView, setMobileView] = useState<MobileView>('desk');
+  const [token, setToken] = useState(() => localStorage.getItem('t09-admin-token') || '');
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
+
+  const showFeedback = useCallback((type: 'ok' | 'err', msg: string) => {
+    setFeedback({ type, msg });
+  }, []);
+
+  const refresh = useCallback(async () => {
+    try {
+      const next = await apiRequest('/api/state');
+      setData(next);
+      setLoadError('');
+    } catch (err: any) {
+      setLoadError(err.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => {
+      void refresh();
+    }, 8000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+
+  useEffect(() => {
+    const onPop = () => setIsAdmin(window.location.pathname === '/admin');
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  useEffect(() => {
+    if (!feedback || feedback.type === 'err') return;
+    const t = window.setTimeout(() => setFeedback(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [feedback]);
+
+  const navigate = (path: '/' | '/admin') => {
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setIsAdmin(path === '/admin');
+  };
+
+  const handleAction = async (
+    key: string,
+    url: string,
+    body: Record<string, any>,
+    successMsg: string
+  ) => {
+    setBusyKey(key);
+    setFeedback(null);
+    try {
+      await apiRequest(url, { method: 'POST', body, token });
+      await refresh();
+      showFeedback('ok', successMsg);
+    } catch (err: any) {
+      showFeedback('err', err.message);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleTokenChange = (next: string) => {
+    setToken(next);
+    if (next) localStorage.setItem('t09-admin-token', next);
+    else localStorage.removeItem('t09-admin-token');
+  };
+
+  if (!data) {
+    return (
+      <main className="dossier loading-screen">
+        <h1>TRẠM 09 — BÀN CHỈ HUY</h1>
+        <p>{loadError || 'Đang mở hồ sơ vận hành...'}</p>
+        {loadError && (
+          <button type="button" className="btn" onClick={() => void refresh()}>
+            Thử kết nối lại
+          </button>
+        )}
+      </main>
+    );
+  }
+
+  const pq = data.priority_queue;
+  const urgentCount =
+    (pq.crises?.length ?? 0) +
+    (pq.waiting_orders?.length ?? 0) +
+    (pq.pending_debriefs?.length ?? 0) +
+    (pq.external_npc_offers?.length ?? 0);
+
+  const currentTab: DossierTab = mobileView === 'desk' ? desktopTab : mobileView;
+
+  return (
+    <main className="dossier">
+      <TopCommandBar
+        data={data}
+        isAdmin={isAdmin}
+        onNavigateAdmin={() => navigate('/admin')}
+        onNavigateHome={() => navigate('/')}
+      />
+
+      {feedback && (
+        <div className={`toast-banner ${feedback.type === 'err' ? 'is-error' : 'is-ok'}`} role="status">
+          <span>{feedback.msg}</span>
+          <button type="button" className="toast-close" onClick={() => setFeedback(null)} aria-label="Đóng thông báo">
+            ×
+          </button>
+        </div>
+      )}
+
+      {loadError && (
+        <div className="toast-banner is-error" role="alert">
+          <span>Chưa đồng bộ được dữ liệu mới: {loadError}</span>
+        </div>
+      )}
+
+      {isAdmin ? (
+        <AdminConsole
+          data={data}
+          token={token}
+          onTokenChange={handleTokenChange}
+          onRefresh={refresh}
+          onFeedback={showFeedback}
+        />
+      ) : (
+        <div className={`workspace ${mobileView === 'desk' ? 'm-desk' : 'm-content'}`}>
+          <PriorityDesk data={data} busyKey={busyKey} onAction={handleAction} />
+          <ActivityDossier
+            data={data}
+            activeTab={currentTab}
+            onSelectTab={tab => {
+              setDesktopTab(tab);
+              setMobileView(tab);
+            }}
+            busyKey={busyKey}
+            onAction={handleAction}
+          />
+        </div>
+      )}
+
+      {!isAdmin && (
+        <nav className="mobile-bottom-nav" aria-label="Điều hướng di động">
+          <button
+            type="button"
+            className={mobileView === 'desk' ? 'is-active' : ''}
+            onClick={() => setMobileView('desk')}
+          >
+            Cần ký{urgentCount > 0 ? ` (${urgentCount})` : ''}
+          </button>
+          <button
+            type="button"
+            className={mobileView === 'station' ? 'is-active' : ''}
+            onClick={() => {
+              setDesktopTab('station');
+              setMobileView('station');
+            }}
+          >
+            Trạm 09
+          </button>
+          <button
+            type="button"
+            className={mobileView === 'roster' ? 'is-active' : ''}
+            onClick={() => {
+              setDesktopTab('roster');
+              setMobileView('roster');
+            }}
+          >
+            Đội ngũ
+          </button>
+          <button
+            type="button"
+            className={mobileView === 'zones' ? 'is-active' : ''}
+            onClick={() => {
+              setDesktopTab('zones');
+              setMobileView('zones');
+            }}
+          >
+            Khu vực
+          </button>
+          <button
+            type="button"
+            className={mobileView === 'world' ? 'is-active' : ''}
+            onClick={() => {
+              setDesktopTab('world');
+              setMobileView('world');
+            }}
+          >
+            Hồ sơ
+          </button>
+        </nav>
+      )}
+    </main>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(<App />);

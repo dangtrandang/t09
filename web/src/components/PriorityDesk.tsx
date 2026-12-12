@@ -1,0 +1,301 @@
+import React from 'react';
+import {
+  FEEDBACK_LABELS,
+  REPORT_FIELD_LABELS,
+  TACTIC_LABELS,
+  TACTIC_TRADEOFF,
+  TRAIT_AUTONOMY_HINT,
+  TRAIT_LABELS,
+  WAITING_TYPE_LABELS,
+  formatRemainingHours,
+} from '../lib/i18n';
+import { SketchFrame } from './SketchFrame';
+
+interface PriorityDeskProps {
+  data: any;
+  busyKey: string | null;
+  onAction: (key: string, url: string, body: Record<string, any>, successMsg: string) => Promise<void>;
+}
+
+export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
+  const pending = data.priority_queue;
+  const nowMs = data.world.simulatedClockUtcMs;
+  const threats = data.catalogs?.threats ?? {};
+  const npcs = data.catalogs?.npcs ?? {};
+  const scavMap = new Map<string, any>(data.roster.scavengers.map((s: any) => [s.id, s]));
+  const zoneMap = new Map<string, any>(data.zones.map((z: any) => [z.id, z]));
+
+  const crises: any[] = pending.crises ?? [];
+  const waitingOrders: any[] = pending.waiting_orders ?? [];
+  const pendingDebriefs: any[] = pending.pending_debriefs ?? [];
+  const npcOffers: any[] = pending.external_npc_offers ?? [];
+  const telegraph: string | null = data.station.telegraph_esp32 ?? null;
+
+  const hasUrgent =
+    crises.length > 0 || waitingOrders.length > 0 || pendingDebriefs.length > 0 || npcOffers.length > 0;
+
+  return (
+    <aside className="priority-desk" aria-label="Khay việc cần ký">
+      <div className="section-heading">
+        <h2>Khay Việc Cần Ký</h2>
+        <span className="count-badge">{crises.length + waitingOrders.length + pendingDebriefs.length + npcOffers.length}</span>
+      </div>
+
+      {/* 1. Phiếu Điện Tín mới nhất */}
+      <section className="card telegraph-card">
+        <div className="card-kicker">1. Điện tín mới nhất</div>
+        <pre className="telegraph-body">
+          {telegraph || 'TRẠM 09 · ĐƯỜNG TRUYỀN ỔN ĐỊNH\nChưa phát sinh điện tín khẩn từ hiện trường.'}
+        </pre>
+      </section>
+
+      {!hasUrgent && (
+        <div className="empty-desk">
+          <span className="stamp stamp-ok">ỔN ĐỊNH</span>
+          <p>Hiện chưa có sự vụ khẩn chờ ký — Trạm đang vận hành ổn định.</p>
+        </div>
+      )}
+
+      {/* 2. Khủng hoảng */}
+      {crises.length > 0 && (
+        <section className="priority-group">
+          <div className="group-title">2. Khủng hoảng ({crises.length})</div>
+          {crises.map(c => {
+            const def = threats[c.threat_system];
+            const threatName = def?.name || 'Mối đe dọa chưa rõ';
+            const stage1Opts: any[] = c.stage_options?.[1]?.options ?? [];
+            const isEscalated = Number(c.stage) === 2;
+            const remaining = formatRemainingHours(c.soft_deadline_utc_ms, nowMs);
+
+            return (
+              <article className={`card crisis-card ${isEscalated ? 'is-stage-2' : 'is-stage-1'}`} key={c.id}>
+                <div className="card-head">
+                  <h3>{def?.crisis_title || threatName}</h3>
+                  <span className={`stamp ${isEscalated ? 'stamp-danger' : 'stamp-warn'}`}>
+                    {isEscalated ? 'GIAI ĐOẠN 2' : 'GIAI ĐOẠN 1'}
+                  </span>
+                </div>
+                <SketchFrame
+                  category="threats"
+                  id={c.threat_system}
+                  title={threatName}
+                  subtitle={def?.crisis_description}
+                  compact
+                />
+                <p className="card-desc">{def?.crisis_description || threatName}</p>
+                <p className="meta-line">
+                  Hạn xử lý: <strong>{remaining}</strong>
+                </p>
+
+                {isEscalated && stage1Opts.length > 0 && (
+                  <div className="expired-box">
+                    <span className="stamp stamp-danger">HẾT HẠN (GIAI ĐOẠN 1)</span>
+                    <div className="expired-list">
+                      {stage1Opts.map(o => (
+                        <s key={o.id}>{TACTIC_LABELS[o.id] || o.id}</s>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="action-stack">
+                  {(c.options ?? []).map((o: any) => {
+                    const actionKey = o.action || o.id;
+                    const label = TACTIC_LABELS[actionKey] || actionKey;
+                    const costText = Object.entries(o.cost ?? {})
+                      .filter(([, v]) => Number(v) > 0)
+                      .map(([k, v]) => `${data.catalogs?.items?.[k]?.name || k}: ${v}`)
+                      .join(', ');
+                    const reqKey = `crisis-${c.id}-${o.id}`;
+                    return (
+                      <button
+                        key={o.id}
+                        type="button"
+                        className="btn btn-action"
+                        disabled={Boolean(o.locked) || busyKey === reqKey}
+                        onClick={() =>
+                          onAction(
+                            reqKey,
+                            `/api/actions/crisis/${c.id}/resolve`,
+                            { optionId: o.id },
+                            `Đã xử lý khủng hoảng "${def?.crisis_title || threatName}" bằng phương án ${label}.`
+                          )
+                        }
+                      >
+                        <span>{busyKey === reqKey ? 'Đang gửi lệnh...' : label}</span>
+                        <small>{costText || 'Không tiêu hao vật tư trực tiếp'}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {/* 3. Lệnh hiện trường chờ chỉ thị */}
+      {waitingOrders.length > 0 && (
+        <section className="priority-group">
+          <div className="group-title">3. Chờ chỉ thị hiện trường ({waitingOrders.length})</div>
+          {waitingOrders.map(e => {
+            const scav = scavMap.get(e.scavenger_id);
+            const zone = zoneMap.get(e.zone_id);
+            const trait = scav?.traits?.[0];
+            const remaining = formatRemainingHours(e.waiting_deadline_utc_ms, nowMs);
+            const waitingLabel = WAITING_TYPE_LABELS[e.waiting_type] || 'Chờ chỉ thị';
+
+            return (
+              <article className="card order-card" key={e.id}>
+                <div className="card-head">
+                  <h3>{zone?.name || 'Khu vực thực địa'}</h3>
+                  <span className="stamp stamp-warn">CHỜ CHỈ THỊ</span>
+                </div>
+                <p className="meta-line">
+                  Nhân sự: <strong>{scav?.name || 'Chưa rõ'}</strong> · {waitingLabel}
+                </p>
+                <p className="meta-line">
+                  Thời gian chờ còn lại: <strong>{remaining}</strong>
+                </p>
+                <div className="risk-box">
+                  <div>
+                    Ước lượng rủi ro: <strong>{e.risk?.threatEstimate ?? '—'}/100</strong>
+                  </div>
+                  <div>
+                    Đối sách khắc chế:{' '}
+                    <strong>{e.risk?.countermeasureAvailable ? 'Đã sẵn có vật tư' : 'Chưa đủ vật tư'}</strong>
+                  </div>
+                  <div>
+                    Tính cách: <strong>{TRAIT_LABELS[trait] || 'Thực dụng'}</strong> —{' '}
+                    <span>{TRAIT_AUTONOMY_HINT[trait] || 'Tự quyết theo tình hình thực tế'}</span>
+                  </div>
+                </div>
+                <p className="autonomy-note">
+                  Nếu hết thời gian chờ chỉ thị, nhân sự sẽ tự chọn phương án theo tính cách và gửi báo cáo năm phần về trạm.
+                </p>
+                <div className="action-stack">
+                  {(['FIGHT', 'COUNTERMEASURE', 'RETREAT', 'NEGOTIATE'] as const).map(act => {
+                    const reqKey = `order-${e.id}-${act}`;
+                    return (
+                      <button
+                        key={act}
+                        type="button"
+                        className="btn btn-action"
+                        disabled={busyKey === reqKey}
+                        onClick={() =>
+                          onAction(
+                            reqKey,
+                            '/api/actions/order',
+                            { expeditionId: e.id, action: act },
+                            `Đã ban lệnh "${TACTIC_LABELS[act]}" cho ${scav?.name || 'tổ thám hiểm'}.`
+                          )
+                        }
+                      >
+                        <span>{busyKey === reqKey ? 'Đang gửi lệnh...' : TACTIC_LABELS[act]}</span>
+                        <small>{TACTIC_TRADEOFF[act]}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {/* 4. Báo cáo năm phần chờ phê duyệt */}
+      {pendingDebriefs.length > 0 && (
+        <section className="priority-group">
+          <div className="group-title">4. Báo cáo năm phần chờ duyệt ({pendingDebriefs.length})</div>
+          {pendingDebriefs.map(d => (
+            <article className="card debrief-card" key={d.id}>
+              <div className="card-head">
+                <h3>Phiếu Tường Trình Tự Quyết</h3>
+                <span className="stamp stamp-steel">CHỜ ĐÓNG DẤU</span>
+              </div>
+              <dl className="report-list">
+                {Object.entries(d.report ?? {}).map(([k, v]) => (
+                  <div key={k} className="report-row">
+                    <dt>{REPORT_FIELD_LABELS[k] || k}</dt>
+                    <dd>
+                      {k === 'action_taken'
+                        ? TACTIC_LABELS[String(v)] || String(v)
+                        : k === 'waited_hours'
+                          ? `${v} giờ`
+                          : typeof v === 'object'
+                            ? JSON.stringify(v)
+                            : String(v)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="stamp-actions">
+                {(['APPROVE', 'REPRIMAND', 'DISMISS'] as const).map(decision => {
+                  const info = FEEDBACK_LABELS[decision];
+                  const reqKey = `debrief-${d.id}-${decision}`;
+                  return (
+                    <button
+                      key={decision}
+                      type="button"
+                      className={`btn btn-stamp stamp-btn-${decision.toLowerCase()}`}
+                      disabled={busyKey === reqKey}
+                      onClick={() =>
+                        onAction(
+                          reqKey,
+                          `/api/actions/debrief/${d.id}/feedback`,
+                          { decision },
+                          `Đã đóng dấu "${info.label}" lên báo cáo.`
+                        )
+                      }
+                    >
+                      <span>{info.label}</span>
+                      <small>{info.effect}</small>
+                    </button>
+                  );
+                })}
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
+
+      {/* 5. Đề nghị từ NPC bên ngoài */}
+      {npcOffers.length > 0 && (
+        <section className="priority-group">
+          <div className="group-title">5. Đề nghị từ NPC bên ngoài ({npcOffers.length})</div>
+          {npcOffers.map(o => {
+            const npcDef = npcs[o.npc_id];
+            const offerDef = npcDef?.offers?.find((x: any) => x.id === o.offer_id);
+            const remaining = formatRemainingHours(o.expires_at_utc_ms, nowMs);
+            const reqKey = `offer-${o.id}`;
+            return (
+              <article className="card offer-card" key={o.id}>
+                <div className="card-head">
+                  <h3>{npcDef?.name || 'Khách ngoài trạm'}</h3>
+                  <span className="stamp stamp-steel">GIAO DỊCH</span>
+                </div>
+                <p className="card-desc">{offerDef?.label || 'Đề nghị trao đổi vật tư'}</p>
+                <p className="meta-line">Thời hạn: <strong>{remaining}</strong></p>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busyKey === reqKey}
+                  onClick={() =>
+                    onAction(
+                      reqKey,
+                      `/api/actions/npc/${o.npc_id}/offer`,
+                      { offerId: o.offer_id },
+                      `Đã chấp nhận đề nghị từ ${npcDef?.name || 'NPC bên ngoài'}.`
+                    )
+                  }
+                >
+                  {busyKey === reqKey ? 'Đang xác nhận...' : 'Chấp nhận trao đổi'}
+                </button>
+              </article>
+            );
+          })}
+        </section>
+      )}
+    </aside>
+  );
+}

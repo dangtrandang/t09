@@ -27,4 +27,20 @@ describe('M3 HTTP API integration',()=>{
   const db=new GameDatabase(':memory:');const previous=process.env.ADMIN_TOKEN;process.env.ADMIN_TOKEN='test-secret';const app=buildServer({db,clock:()=>1_800_000_000_000,logger:false});apps.push(app);
   try{const bad=await app.inject({method:'POST',url:'/api/actions/order',payload:{expeditionId:'',action:'NOPE'}});expect(bad.statusCode).toBe(400);const denied=await app.inject({method:'GET',url:'/api/admin/configs'});expect(denied.statusCode).toBe(401);const ok=await app.inject({method:'GET',url:'/api/admin/configs',headers:{'x-admin-token':'test-secret'}});expect(ok.statusCode).toBe(200);}finally{if(previous===undefined)delete process.env.ADMIN_TOKEN;else process.env.ADMIN_TOKEN=previous}
  });
+ it('fails closed on /api/admin/* in production when ADMIN_TOKEN is missing and accepts mutant_flora',async()=>{
+  const db=new GameDatabase(':memory:');const prevEnv=process.env.NODE_ENV;const prevToken=process.env.ADMIN_TOKEN;
+  process.env.NODE_ENV='production';delete process.env.ADMIN_TOKEN;
+  const app=buildServer({db,clock:()=>1_800_000_000_000,logger:false});apps.push(app);
+  try{
+   const blocked=await app.inject({method:'GET',url:'/api/admin/configs'});expect(blocked.statusCode).toBe(401);
+   process.env.ADMIN_TOKEN='prod-secret';
+   const flora=await app.inject({method:'POST',url:'/api/admin/spawn-crisis',headers:{'x-admin-token':'prod-secret'},payload:{threat:'mutant_flora'}});
+   expect(flora.statusCode).toBe(200);expect(flora.json().crisisId).toBeTruthy();
+   const risk=await app.inject({method:'GET',url:'/api/risk?scavengerId=scav-cautious&zoneId=old_tenement'});
+   expect(risk.statusCode).toBe(200);expect(risk.json().zoneId).toBe('old_tenement');
+  }finally{
+   if(prevEnv===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=prevEnv;
+   if(prevToken===undefined)delete process.env.ADMIN_TOKEN;else process.env.ADMIN_TOKEN=prevToken;
+  }
+ });
 });
