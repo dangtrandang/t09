@@ -140,11 +140,11 @@ Nhân sự có thể hy sinh ngoài thực địa khi HP cạn. Trạm, kho, b�
 
 Giao diện chính chia thành:
 
-- **Trạm 09:** tổng quan căn cứ, tài nguyên, công trình (kèm tiến độ/đếm ngược nâng cấp), thời tiết và trạng thái vận hành.
-- **Đội ngũ:** ba sub-tab **Đội hình hiện tại** (chỉ số, trang bị, điều trị, nghỉ ngơi và giải ngũ), **Chiêu mộ** (pool ứng viên, chi phí và đồng hồ làm mới 12 giờ) và **Di sản · Đã hy sinh**.
+- **Trạm 09:** tổng quan căn cứ, tài nguyên, công trình (khung ảnh vuông `1:1`, kèm tiến độ/đếm ngược nâng cấp), thời tiết và trạng thái vận hành.
+- **Đội ngũ:** ba sub-tab **Đội hình hiện tại** (chỉ số, trang bị, điều trị, nghỉ ngơi và xác nhận giải ngũ), **Chiêu mộ** (pool ứng viên, chi phí và đồng hồ làm mới 12 giờ) và **Di sản · Đã hy sinh**.
 - **Khu vực:** lưới khu vực, loot/rủi ro/điều kiện mở khóa và modal lập lệnh thám hiểm.
-- **Chế tạo:** công thức, nguyên liệu, thời gian chế tạo và tiến độ món đang chế tạo tại Xưởng.
-- **Thế giới & Sổ cái:** NPC, hoạt động và lịch sử lãnh đạo tùy dữ liệu.
+- **Chế tạo:** danh sách công thức kèm biểu tượng thành phẩm `60×60px` (`CraftOutputIcon`, ưu tiên ảnh trong `assets/sketches/items/` và fallback SVG phác thảo nét mực), nguyên liệu, thời gian chế tạo và tiến độ món đang chế tạo tại Xưởng.
+- **Thế giới & Sổ cái:** NPC bên ngoài (khung chân dung vuông `1:1`, căn trên không cắt đầu), kho vật tư, Blind Vault/băng ghi âm và lịch sử lãnh đạo.
 - **Khay Việc Cần Ký:** lệnh sự cố, Crisis, báo cáo và đề nghị cần người chơi phản hồi.
 - **Quản trị & Mô phỏng (`/admin`):** điều khiển tốc độ, tua giờ, chạy Heartbeat, tạo kịch bản thử, xem Ledger/cấu hình và đặt lại thế giới.
 
@@ -162,7 +162,7 @@ Các thao tác **Đặt lại thế giới** xóa tiến trình hiện tại và
 
 ## Âm nhạc nền
 
-Các file âm thanh được đặt tại `web/public/assets/audio/`. Server liệt kê `.mp3`, `.ogg`, `.wav` qua `GET /api/audio/tracks` theo thứ tự tên file ổn định, cả ở development lẫn Docker. Playlist tự chuyển bài khi bài hiện tại kết thúc; nút trước/kế tiếp cho phép đổi bài thủ công. Thêm file có quyền sử dụng vào thư mục này rồi build/deploy lại để playlist nhận file mới. Trình duyệt cần tương tác người dùng để cho phép phát âm thanh; nếu danh sách trống hoặc codec không phát được, giao diện phải báo trạng thái thay vì giả vờ đang phát.
+Các file âm thanh được đặt tại `web/public/assets/audio/`. Server liệt kê `.mp3`, `.ogg`, `.wav` qua `GET /api/audio/tracks` theo thứ tự tên file ổn định, cả ở development lẫn Docker. Danh sách track được tải trước ngay khi mở ứng dụng và `audio.play()` được gọi đồng bộ trong thao tác người dùng để tương thích Mobile (Chrome Android / Safari iOS). Khi trình duyệt chặn autoplay ban đầu, bộ phát tự gắn cơ chế **Unlock-on-first-touch** (`pointerdown` / `keydown`) và ghi nhớ trạng thái bật/tắt, bài hát, âm lượng trong `localStorage`; nút trước/kế tiếp cho phép đổi bài thủ công, tự chuyển bài khi kết thúc, và giao diện luôn báo trạng thái/lỗi trung thực nếu không tải hoặc không phát được âm thanh.
 
 ## Phát triển và kiểm thử
 
@@ -184,7 +184,7 @@ Các lệnh thường dùng:
 | `npm run simulate:balance` | Chạy mô phỏng audit cân bằng. |
 | `npm start` | Chạy server đã build. |
 
-Trước khi gửi thay đổi, nên chạy lần lượt `validate:config`, `typecheck`, `test`, `build`, và `git diff --check`. Test bao phủ migration, state/engine, timeline, API, âm thanh, tuyển dụng và hàng đợi thi công/chế tạo; lần chạy gần nhất ghi nhận **55 test trên 16 file**. Migrations hiện tại đi từ `001_init.sql` đến `008_m8_timers.sql` (trong đó `007_m7_recruit_pool.sql` thêm bể ứng viên 12 giờ và `008_m8_timers.sql` thêm bảng `station_jobs`; trạng thái giải ngũ `DISCHARGED` dùng cột `scavengers.status` sẵn có). Không sửa migration đã chạy trên môi trường production; thay đổi schema cần migration mới, tăng version và kiểm tra nâng cấp dữ liệu cũ.
+Trước khi gửi thay đổi, nên chạy lần lượt `validate:config`, `typecheck`, `test`, `build`, và `git diff --check`. Test bao phủ migration, state/engine, timeline, API, xác thực `COMMANDER_PASSWORD`, giải ngũ Scavenger, âm thanh, tuyển dụng và hàng đợi thi công/chế tạo; lần chạy gần nhất ghi nhận **57 test trên 17 file**. Migrations hiện tại đi từ `001_init.sql` đến `008_m8_timers.sql` (trong đó `007_m7_recruit_pool.sql` thêm bể ứng viên 12 giờ và `008_m8_timers.sql` thêm bảng `station_jobs`; trạng thái giải ngũ `DISCHARGED` dùng cột `scavengers.status` sẵn có). Không sửa migration đã chạy trên môi trường production; thay đổi schema cần migration mới, tăng version và kiểm tra nâng cấp dữ liệu cũ.
 
 ## Docker, Dockge và GHCR
 
@@ -254,6 +254,7 @@ Schema body/validation là nguồn chính xác cho từng lệnh; xem `src/api/a
 - RSS/LLM không phải dependency bắt buộc của game loop và mặc định tắt; không kỳ vọng nội dung động từ nguồn ngoài nếu chưa cấu hình/tích hợp.
 - `time_scale` và tua giờ là công cụ mô phỏng mạnh. Timeline tuần tự xử lý các mốc nhân quả và đóng băng ETA Expedition trong `WAITING_ORDER`; vẫn nên sao lưu database trước khi thử nghiệm tua thời gian dài trên thế giới đang chơi thật. Báo lỗi kèm seed, phase, thời gian mô phỏng và log liên quan để có thể tái lập.
 - Local development dùng dữ liệu database tách biệt với volume production. Không copy database live vào test hoặc chạy reset trên nhầm instance.
+- **Bộ tranh minh họa (`web/public/assets/sketches/`):** Hiện đã phủ **28/30** UI slots theo chuẩn mực nước Sepia (`ASSET_STYLE_GUIDE.md`), gồm đủ `1/1` Station, `8/8` Khu vực, `4/4` Scavenger cố định, `4/4` External NPCs, `3/3` Hệ đe dọa, `5/5` Công trình và `3/5` nghề tuyển mới (`electrician`, `field_medic`, `courier`); chỉ còn thiếu 2 chân dung nghề fallback (`mechanic`, `night_guard`, hiện rơi về khung hồ sơ chờ minh họa).
 - `GAME_BUILD_SPEC.md` là tài liệu thiết kế/lịch sử rộng hơn; README này mô tả route, lệnh và cách deploy theo repository hiện tại.
 
 ## Giấy phép và nội dung
