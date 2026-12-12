@@ -9,7 +9,7 @@ import { applyHeartbeat } from '../engine/heartbeat.js';
 import { dispatchExpedition, advanceExpedition, resolveEncounter, claimExpedition, previewExpedition } from '../engine/expedition.js';
 import { runAutonomyForExpired, reviewDebrief } from '../engine/autonomy.js';
 import { resolveCrisis, addThreatPressure, escalateDueCrises } from '../engine/crisis.js';
-import { buildOrUpgrade, repairBuilding, fortifyBase, craftItem, completeStationJobs, equipGear, unequipGear, healScavenger, resupplyStation, repairGear, restScavenger, recruitScavenger, dischargeScavenger, ensureRecruitPool, getBuildingUpgradePreview, FORTIFY_COST, MAX_LIVING_SCAVENGERS } from '../engine/station.js';
+import { buildOrUpgrade, repairBuilding, fortifyBase, craftItem, completeStationJobs, equipGear, unequipGear, healScavenger, resupplyStation, resupplyStationBatch, repairGear, restScavenger, recruitScavenger, dischargeScavenger, ensureRecruitPool, getBuildingUpgradePreview, FORTIFY_COST, MAX_LIVING_SCAVENGERS } from '../engine/station.js';
 import { advanceExternalWorld, dailyWorldTick, tradeWithNpc, claimBlindVault, decodeStoryTape, getDeterministicWeather } from '../engine/world.js';
 import { EventLedger } from '../engine/ledger.js';
 import { loadAndValidateAllConfigs } from '../config/loader.js';
@@ -131,7 +131,7 @@ export function buildServer(options:AppOptions={}):FastifyInstance {
  app.post('/api/actions/station/craft',async(req)=>{const b=z.object({recipeId:zstr}).parse(req.body);return craftItem(db,worldId,b.recipeId,simClock())});
  app.post('/api/actions/station/equip',async(req)=>{const b=z.object({scavengerId:zstr,gearId:zstr,unequip:z.boolean().optional()}).parse(req.body);return b.unequip?unequipGear(db,worldId,b.scavengerId,b.gearId,simClock()):equipGear(db,worldId,b.scavengerId,b.gearId,simClock())});
  app.post('/api/actions/station/heal',async(req)=>{const b=z.object({scavengerId:zstr,itemId:zstr}).parse(req.body);return healScavenger(db,worldId,b.scavengerId,b.itemId,simClock())});
- app.post('/api/actions/station/resupply',async(req)=>{const b=z.object({itemId:zstr,quantity:z.number().int().min(1).max(20).default(1)}).parse(req.body);return resupplyStation(db,worldId,b.itemId,b.quantity,simClock())});
+ app.post('/api/actions/station/resupply',async(req)=>{const b=z.union([z.object({items:z.array(z.object({itemId:zstr,quantity:z.number().int().min(1).max(20).default(1)})).min(1).max(10)}),z.object({itemId:zstr,quantity:z.number().int().min(1).max(20).default(1)})]).parse(req.body);return 'items' in b?resupplyStationBatch(db,worldId,b.items,simClock()):resupplyStation(db,worldId,b.itemId,b.quantity,simClock());});
  app.post('/api/actions/station/repair-gear',async(req)=>{const b=z.object({gearId:zstr}).parse(req.body);return repairGear(db,worldId,b.gearId,simClock())});
  app.post('/api/actions/station/rest',async(req)=>{const b=z.object({scavengerId:zstr}).parse(req.body);return restScavenger(db,worldId,b.scavengerId,simClock())});
  app.post('/api/actions/station/discharge',async(req)=>{const b=z.object({scavengerId:zstr}).parse(req.body);return dischargeScavenger(db,worldId,b.scavengerId,simClock())});

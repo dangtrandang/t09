@@ -217,4 +217,47 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
     expect(repairNoKit.statusCode).toBe(400);
     expect(repairNoKit.json().message).toContain('Không đủ vật tư');
   });
+
+  it('escapes triple stasis in a single 1-click batch resupply call', async () => {
+    const db = new GameDatabase(':memory:');
+    app = buildServer({ db, clock: () => START, logger: false });
+
+    await app.inject({
+      method: 'POST',
+      url: '/api/admin/resources',
+      payload: { water: 10, food: 10, power: 10 },
+    });
+    for (const [id, qty] of Object.entries({ clean_water: 2, canned_food: 2, battery_cell: 2 })) {
+      db.db
+        .prepare(
+          'INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,?,?) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=excluded.quantity'
+        )
+        .run('station-09', id, qty);
+    }
+
+    const batch = await app.inject({
+      method: 'POST',
+      url: '/api/actions/station/resupply',
+      payload: {
+        items: [
+          { itemId: 'clean_water', quantity: 1 },
+          { itemId: 'canned_food', quantity: 1 },
+          { itemId: 'battery_cell', quantity: 1 },
+        ],
+      },
+    });
+    expect(batch.statusCode).toBe(200);
+    expect(batch.json().clearedStasis).toEqual(['Nước', 'Lương thực', 'Điện']);
+    expect(batch.json().resources).toMatchObject({
+      water: 22,
+      food: 22,
+      power: 25,
+      water_stasis: false,
+      food_stasis: false,
+      power_stasis: false,
+      is_hibernating: false,
+    });
+    const state = (await app.inject({ method: 'GET', url: '/api/state' })).json();
+    expect(state.station.buildings.every((b: any) => b.status === 'ACTIVE')).toBe(true);
+  });
 });

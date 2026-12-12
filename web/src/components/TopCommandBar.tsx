@@ -1,6 +1,7 @@
 import React from 'react';
 import { AmbientMusicToggle } from './AmbientMusicToggle';
 import { formatDayClock } from '../lib/i18n';
+import { computeSuggestedResupply } from '../lib/resupply';
 
 interface TopCommandBarProps {
   data: any;
@@ -9,6 +10,8 @@ interface TopCommandBarProps {
   onNavigateHome: () => void;
   authEnabled?: boolean;
   onLockStation?: () => void;
+  busyKey?: string | null;
+  onQuickResupply?: () => void;
 }
 
 const RESOURCE_DEFS = [
@@ -31,12 +34,13 @@ function ResourceIcon({ kind }: { kind: string }) {
   return <svg className="res-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 3 4v4c0 3 2.1 5.2 5 6 2.9-.8 5-3 5-6V4L8 2Z" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" /></svg>;
 }
 
-export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, authEnabled=false, onLockStation }: TopCommandBarProps) {
+export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, authEnabled=false, onLockStation, busyKey, onQuickResupply }: TopCommandBarProps) {
   const res = data.station.resources;
   const weather = data.station.weather;
   const weatherCatalog = data.catalogs?.weather?.[weather?.weather_code];
   const weatherName = weatherCatalog?.name || weather?.web_bulletin || 'Thời tiết ổn định';
   const anyStasis = Boolean(res.water_stasis || res.power_stasis || res.food_stasis);
+  const suggested = computeSuggestedResupply(data, true);
 
   return (
     <header className="command-bar">
@@ -121,6 +125,27 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
           </span>
         )}
       </p>
+
+      {!isAdmin && suggested.items.length > 0 && onQuickResupply && (
+        <div className="quick-resupply-bar" role="region" aria-label="Đề xuất tiếp tế nhanh">
+          <div className="quick-resupply-copy">
+            <span className={`stamp ${anyStasis ? 'stamp-danger' : 'stamp-warn'}`}>
+              {anyStasis ? 'CỨU TÊ LIỆT' : 'TIẾP TẾ NHANH'}
+            </span>
+            <span>
+              Kho có sẵn: <strong>{suggested.summaryText}</strong>
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={busyKey === 'quick-resupply'}
+            onClick={onQuickResupply}
+          >
+            {busyKey === 'quick-resupply' ? 'Đang nạp...' : suggested.actionLabel}
+          </button>
+        </div>
+      )}
     </header>
   );
 }

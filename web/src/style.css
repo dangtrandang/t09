@@ -2151,6 +2151,36 @@ pre {
   gap: 6px;
 }
 
+.resupply-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.quick-resupply-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 9px 12px;
+  background: #fbf4f1;
+  border: 1px solid rgba(158, 42, 43, 0.42);
+  border-left: 4px solid var(--red);
+  box-shadow: var(--shadow-soft);
+}
+
+.quick-resupply-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 .gear-row-actions {
   display: flex;
   flex-wrap: wrap;

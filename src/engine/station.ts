@@ -33,23 +33,34 @@ export function equipGear(db:GameDatabase,worldId:string,scavengerId:string,gear
 export function unequipGear(db:GameDatabase,worldId:string,scavengerId:string,gearId:string,nowUtcMs:number){return db.transaction(()=>{const res=db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE id=? AND world_id=? AND is_equipped_by=?').run(gearId,worldId,scavengerId);if(!res.changes)throw new Error('Gear is not equipped by this Scavenger');log(db,worldId,'GEAR_UNEQUIPPED',nowUtcMs,`Unequipped ${gearId}`,{scavengerId,gearId});return {gearId,equipped:false};});}
 export function healScavenger(db:GameDatabase,worldId:string,scavengerId:string,itemId:string,nowUtcMs:number){const item=itemConfig[itemId];const eff=item?.effects;if(!eff||(eff.hp===undefined&&eff.stamina===undefined&&eff.radiation===undefined&&eff.morale===undefined))throw new Error('Item has no recovery effects');return db.transaction(()=>{const scav=db.db.prepare('SELECT * FROM scavengers WHERE id=? AND world_id=?').get(scavengerId,worldId) as any;if(!scav)throw new Error('Unknown Scavenger');chargeItems(db,worldId,{[itemId]:1});const hp=Math.min(100,scav.hp+(eff.hp??0)),stamina=Math.min(100,scav.stamina+(eff.stamina??0)),radiation=Math.max(0,scav.radiation+(eff.radiation??0)),morale=Math.min(100,scav.morale+(eff.morale??0));db.db.prepare('UPDATE scavengers SET hp=?,stamina=?,radiation=?,morale=?,updated_at_utc_ms=? WHERE id=?').run(hp,stamina,radiation,morale,nowUtcMs,scavengerId);log(db,worldId,'SCAVENGER_HEALED',nowUtcMs,`Used ${itemId}`,{scavengerId,itemId},{hp,stamina,radiation,morale});return {hp,stamina,radiation,morale};});}
 export function resupplyStation(db:GameDatabase,worldId:string,itemId:string,quantity=1,nowUtcMs=Date.now()){
- const item=itemConfig[itemId];
- const baseWater=Number(item?.effects?.base_water??0);
- const baseFood=Number(item?.effects?.base_food??0);
- const basePower=Number(item?.effects?.base_power??0);
- if(baseWater<=0&&baseFood<=0&&basePower<=0)throw new Error('Item cannot resupply station resources');
- const qty=Math.max(1,Math.min(20,Math.floor(Number(quantity)||1)));
+ return resupplyStationBatch(db,worldId,[{itemId,quantity}],nowUtcMs);
+}
+export function resupplyStationBatch(db:GameDatabase,worldId:string,entries:Array<{itemId:string;quantity?:number}>,nowUtcMs=Date.now()){
+ if(!entries.length)throw new Error('Item cannot resupply station resources');
+ const normalized=entries.map(e=>({itemId:e.itemId,qty:Math.max(1,Math.min(20,Math.floor(Number(e.quantity)||1)))}));
+ const merged=new Map<string,number>();
+ for(const e of normalized)merged.set(e.itemId,(merged.get(e.itemId)??0)+e.qty);
+ let totalBaseWater=0,totalBaseFood=0,totalBasePower=0;
+ const labels:string[]=[];
+ for(const [itemId,qty] of merged.entries()){
+  const item=itemConfig[itemId];
+  const bw=Number(item?.effects?.base_water??0),bf=Number(item?.effects?.base_food??0),bp=Number(item?.effects?.base_power??0);
+  if(bw<=0&&bf<=0&&bp<=0)throw new Error('Item cannot resupply station resources');
+  totalBaseWater+=bw*qty;totalBaseFood+=bf*qty;totalBasePower+=bp*qty;
+  labels.push(`${item.name} ×${qty}`);
+ }
  return db.transaction(()=>{
   const cur=db.db.prepare('SELECT water,food,power,water_max,food_max,power_max,water_stasis,food_stasis,power_stasis FROM base_resources WHERE world_id=?').get(worldId) as any;
   if(!cur)throw new Error(`Unknown world ${worldId}`);
-  const canGainWater=baseWater>0&&Number(cur.water)<Number(cur.water_max);
-  const canGainFood=baseFood>0&&Number(cur.food)<Number(cur.food_max);
-  const canGainPower=basePower>0&&Number(cur.power)<Number(cur.power_max);
+  const canGainWater=totalBaseWater>0&&Number(cur.water)<Number(cur.water_max);
+  const canGainFood=totalBaseFood>0&&Number(cur.food)<Number(cur.food_max);
+  const canGainPower=totalBasePower>0&&Number(cur.power)<Number(cur.power_max);
   if(!canGainWater&&!canGainFood&&!canGainPower)throw new Error('Station resource already at maximum');
-  chargeItems(db,worldId,{[itemId]:qty});
-  const water=Math.min(Number(cur.water_max),Number(cur.water)+baseWater*qty);
-  const food=Math.min(Number(cur.food_max),Number(cur.food)+baseFood*qty);
-  const power=Math.min(Number(cur.power_max),Number(cur.power)+basePower*qty);
+  const costObj=Object.fromEntries(merged.entries());
+  chargeItems(db,worldId,costObj);
+  const water=Math.min(Number(cur.water_max),Number(cur.water)+totalBaseWater);
+  const food=Math.min(Number(cur.food_max),Number(cur.food)+totalBaseFood);
+  const power=Math.min(Number(cur.power_max),Number(cur.power)+totalBasePower);
   const prevFlags={water_stasis:!!cur.water_stasis,food_stasis:!!cur.food_stasis,power_stasis:!!cur.power_stasis};
   const flags=recomputeStasis({water,food,power,...prevFlags});
   db.db.prepare('UPDATE base_resources SET water=?,food=?,power=?,water_stasis=?,food_stasis=?,power_stasis=?,is_hibernating=? WHERE world_id=?').run(water,food,power,+flags.water_stasis,+flags.food_stasis,+flags.power_stasis,+flags.is_hibernating,worldId);
@@ -60,10 +71,12 @@ export function resupplyStation(db:GameDatabase,worldId:string,itemId:string,qua
   if(prevFlags.food_stasis&&!flags.food_stasis)clearedStasis.push('Lương thực');
   if(prevFlags.power_stasis&&!flags.power_stasis)clearedStasis.push('Điện');
   const gainParts=[gained.water>0?`+${gained.water} Nước`:'',gained.food>0?`+${gained.food} Lương thực`:'',gained.power>0?`+${gained.power} Điện`:''].filter(Boolean).join(', ');
-  const stasisNote=clearedStasis.length?` — đã gỡ Tê liệt ${clearedStasis.join(', ')} và mở lại công trình`:'';
-  const message=`Tiếp tế Trạm 09: dùng ${item.name} ×${qty} (${gainParts})${stasisNote}.`;
-  log(db,worldId,'STATION_RESUPPLIED',nowUtcMs,message,{itemId,quantity:qty,gained,clearedStasis},{resources:{water,food,power,...flags},telegraph_esp32:message});
-  return {itemId,quantity:qty,gained,clearedStasis,resources:{water,food,power,...flags}};
+  const stasisNote=clearedStasis.length?` — đã gỡ Tê liệt ${clearedStasis.join(', ')}`:'';
+  const message=`Tiếp tế Trạm 09 (${gainParts})${stasisNote}.`;
+  const summaryShort=message.slice(0,140);
+  log(db,worldId,'STATION_RESUPPLIED',nowUtcMs,summaryShort,{items:costObj,labels,gained,clearedStasis},{resources:{water,food,power,...flags},telegraph_esp32:message});
+  const first=normalized[0];
+  return {itemId:first.itemId,quantity:first.qty,items:costObj,gained,clearedStasis,resources:{water,food,power,...flags}};
  });
 }
 export function repairGear(db:GameDatabase,worldId:string,gearId:string,nowUtcMs:number){

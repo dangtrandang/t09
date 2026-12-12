@@ -5,6 +5,7 @@ import { TopCommandBar } from './components/TopCommandBar';
 import { PriorityDesk } from './components/PriorityDesk';
 import { ActivityDossier, type DossierTab } from './components/ActivityDossier';
 import { AdminConsole } from './components/AdminConsole';
+import { computeSuggestedResupply } from './lib/resupply';
 import './style.css';
 
 type MobileView = 'desk' | DossierTab;
@@ -159,6 +160,17 @@ function App() {
         onNavigateHome={() => navigate('/')}
         authEnabled={commanderAuth.required}
         onLockStation={lockStation}
+        busyKey={busyKey}
+        onQuickResupply={() => {
+          const plan = computeSuggestedResupply(data, true);
+          if (!plan.items.length) return;
+          void handleAction(
+            'quick-resupply',
+            '/api/actions/station/resupply',
+            { items: plan.items.map(i => ({ itemId: i.itemId, quantity: i.quantity })) },
+            `Đã tiếp tế nhanh cho Trạm 09: ${plan.summaryText}.`
+          );
+        }}
       />
 
       {feedback && (

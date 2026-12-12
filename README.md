@@ -85,7 +85,7 @@ Game dùng seed xác định cho các kết quả mô phỏng. Với cùng seed,
 - **Nước, Lương thực, Điện:** bị tiêu hao theo nhịp ngày; công trình và thời tiết ảnh hưởng sản lượng.
 - **Phòng thủ:** chỉ thay đổi bởi hành động/sự kiện, không tự giảm theo tiêu hao hằng ngày.
 - **Thời gian thi công & hàng đợi chế tạo:** nâng cấp công trình và chế tạo tại Xưởng chạy theo đồng hồ mô phỏng (`station_jobs`), mỗi loại xử lý tối đa 1 công việc tại một thời điểm. Chi phí/nguyên liệu được trừ ngay khi khởi chạy và kết quả (tăng cấp công trình hoặc cộng thành phẩm vào kho) được hoàn tất khi chạm mốc thời gian.
-- **Sàn sinh tồn:** Heartbeat giữ Nước/Lương thực/Điện không tụt dưới 10 chỉ bởi tiêu hao nền.
+- **Sàn sinh tồn & Tiếp tế khẩn (`resupply`):** Heartbeat giữ Nước/Lương thực/Điện không tụt dưới 10 chỉ bởi tiêu hao nền. Khi tài nguyên thiếu/Tê liệt, người chơi có thể nạp trực tiếp từ kho vật tư (`clean_water` +12 Nước, `canned_food` +12 Lương thực, `battery_cell` +15 Điện, `energy_core` +40 Điện) bằng **1 chạm đề xuất nhanh** trên đầu màn hình hoặc nạp lẻ trong Tab Trạm 09 — không bị khóa bởi Tê liệt và tự bật lại công trình ngay khi chạm ngưỡng hồi phục `20`.
 - **Stasis/Tê liệt:** từng tài nguyên có trạng thái khóa riêng. Tài nguyên chạm 10 có thể kích hoạt khóa tương ứng; cần hồi lên ngưỡng 20 để gỡ. Tê liệt Nước khóa hành động hồi phục tiêu thụ nước; Điện ảnh hưởng hoạt động cần điện/nâng cấp; Lương thực giới hạn thể lực và khóa một số chuyến Tier cao.
 - Công trình hư hại hoặc nhiễm bẩn giảm hiệu suất cho tới khi được sửa; nâng cấp cấp công trình tối đa là 4.
 
@@ -141,7 +141,7 @@ Nhân sự có thể hy sinh ngoài thực địa khi HP cạn. Trạm, kho, b�
 
 Giao diện chính chia thành:
 
-- **Trạm 09:** tổng quan căn cứ, tài nguyên, cụm điều khiển **Thiết bị Chỉ huy** (cài App PWA, bật/tắt & gửi thử Thông báo đẩy), công trình (khung ảnh vuông `1:1`, kèm tiến độ/đếm ngược nâng cấp), thời tiết và trạng thái vận hành.
+- **Trạm 09:** tổng quan căn cứ, tài nguyên, cụm **Tiếp tế khẩn cho Trạm 09** (tự đẩy lên đầu khi đang thiếu/Tê liệt kèm nút tiếp tế 1 chạm), cụm điều khiển **Thiết bị Chỉ huy** (cài App PWA, bật/tắt & gửi thử Thông báo đẩy), công trình (khung ảnh vuông `1:1`, kèm tiến độ/đếm ngược nâng cấp), thời tiết và trạng thái vận hành.
 - **Đội ngũ:** ba sub-tab **Đội hình hiện tại** (chỉ số, trang bị, điều trị, nghỉ ngơi và xác nhận giải ngũ), **Chiêu mộ** (pool ứng viên, chi phí và đồng hồ làm mới 12 giờ) và **Di sản · Đã hy sinh**.
 - **Khu vực:** lưới khu vực, loot/rủi ro/điều kiện mở khóa và modal lập lệnh thám hiểm.
 - **Chế tạo:** danh sách công thức kèm biểu tượng thành phẩm `60×60px` (`CraftOutputIcon`, ưu tiên ảnh trong `assets/sketches/items/` và fallback SVG phác thảo nét mực), nguyên liệu, thời gian chế tạo và tiến độ món đang chế tạo tại Xưởng.
@@ -194,7 +194,7 @@ Các lệnh thường dùng:
 | `npm run simulate:balance` | Chạy mô phỏng audit cân bằng. |
 | `npm start` | Chạy server đã build. |
 
-Trước khi gửi thay đổi, nên chạy lần lượt `validate:config`, `typecheck`, `test`, `build`, và `git diff --check`. Test bao phủ migration, state/engine, timeline, API, xác thực `COMMANDER_PASSWORD`, giải ngũ Scavenger, âm thanh, tuyển dụng, hàng đợi thi công/chế tạo và PWA/Web Push (VAPID, chống gửi trùng, tự xóa `410`); lần chạy gần nhất ghi nhận **60 test trên 18 file**. Migrations hiện tại đi từ `001_init.sql` đến `009_m10_push.sql` (trong đó `007_m7_recruit_pool.sql` thêm bể ứng viên 12 giờ, `008_m8_timers.sql` thêm bảng `station_jobs`, và `009_m10_push.sql` thêm `app_settings`, `push_subscriptions`, `push_dispatched_keys`). Không sửa migration đã chạy trên môi trường production; thay đổi schema cần migration mới, tăng version và kiểm tra nâng cấp dữ liệu cũ.
+Trước khi gửi thay đổi, nên chạy lần lượt `validate:config`, `typecheck`, `test`, `build`, và `git diff --check`. Test bao phủ migration, state/engine, timeline, API, xác thực `COMMANDER_PASSWORD`, giải ngũ Scavenger, tiếp tế thoát Tê liệt & sửa độ bền trang bị (`repair_kit`), âm thanh, tuyển dụng, hàng đợi thi công/chế tạo và PWA/Web Push (VAPID, chống gửi trùng, tự xóa `410`); lần chạy gần nhất ghi nhận **63 test trên 19 file**. Migrations hiện tại đi từ `001_init.sql` đến `009_m10_push.sql` (trong đó `007_m7_recruit_pool.sql` thêm bể ứng viên 12 giờ, `008_m8_timers.sql` thêm bảng `station_jobs`, và `009_m10_push.sql` thêm `app_settings`, `push_subscriptions`, `push_dispatched_keys`). Không sửa migration đã chạy trên môi trường production; thay đổi schema cần migration mới, tăng version và kiểm tra nâng cấp dữ liệu cũ.
 
 ## Docker, Dockge và GHCR
 
@@ -232,7 +232,7 @@ Các route hiện hành nằm trong `src/api/app.ts` (không nhầm với API ve
 | `POST /api/actions/dispatch` | Cử nhân sự đi thám hiểm. |
 | `POST /api/actions/order` | Trả lời sự kiện hiện trường. |
 | `POST /api/actions/heartbeat` | Chạy nhịp sinh tồn thủ công. |
-| `POST /api/actions/station/*` | Công trình (`building`), chế tạo (`craft`), trang bị (`equip`), hồi phục (`heal`, `rest`), chiêu mộ (`recruit`) và giải ngũ (`discharge`). |
+| `POST /api/actions/station/*` | Công trình (`building`), tiếp tế khẩn 1 chạm/lẻ (`resupply`), sửa độ bền trang bị (`repair-gear`), chế tạo (`craft`), trang bị (`equip`), hồi phục (`heal`, `rest`), chiêu mộ (`recruit`) và giải ngũ (`discharge`). |
 | `POST /api/actions/crisis/:id/resolve` | Chọn phương án giải quyết Crisis. |
 | `/api/admin/*` | Điều khiển thời gian, tài nguyên thử nghiệm, ledger, cấu hình và reset; cần token nếu cấu hình. |
 

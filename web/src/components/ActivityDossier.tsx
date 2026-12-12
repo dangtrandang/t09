@@ -20,6 +20,7 @@ import {
 import { SketchFrame } from './SketchFrame';
 import { CraftOutputIcon } from './CraftOutputIcon';
 import { PwaPushPanel } from './PwaPushPanel';
+import { computeSuggestedResupply } from '../lib/resupply';
 import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
 import { cleanJourneyLogs } from '../lib/journey';
 
@@ -111,6 +112,10 @@ export function ActivityDossier({
     { itemId: 'energy_core', resourceKey: 'power', maxKey: 'power_max', stasisKey: 'power_stasis', resLabel: 'Điện', effectKey: 'base_power' },
   ].filter(entry => Number(itemCat[entry.itemId]?.effects?.[entry.effectKey] ?? 0) > 0);
   const anyStasis = Boolean(res.water_stasis || res.power_stasis || res.food_stasis);
+  const anyLowResource = anyStasis || Number(res.water) <= 19 || Number(res.food) <= 19 || Number(res.power) <= 19;
+  const suggestedResupply = computeSuggestedResupply(data, false);
+  const urgentSuggested = computeSuggestedResupply(data, true);
+  const activeResupplyPlan = urgentSuggested.items.length ? urgentSuggested : suggestedResupply;
   const availableGear = allGear.filter(g => !g.is_equipped_by && Number(g.durability) > 0);
   const storyTapeCount = inventoryMap.get('story_tape') ?? 0;
   const mapFragmentCount = inventoryMap.get('map_fragment') ?? 0;
@@ -449,16 +454,9 @@ export function ActivityDossier({
       </nav>
 
       <div className="dossier-body">
-        {activeTab === 'station' && (
-          <div className="tab-section">
-            <SketchFrame
-              category="station"
-              id="command_desk"
-              title="Bàn chỉ huy Trạm 09"
-              subtitle="Không gian hầm sinh tồn trung tâm"
-            />
-            <PwaPushPanel />
-            <section className={`resupply-panel ${anyStasis ? 'is-urgent' : ''}`} aria-label="Tiếp tế khẩn cho Trạm 09">
+        {activeTab === 'station' && (() => {
+          const resupplySection = (
+            <section className={`resupply-panel ${anyLowResource ? 'is-urgent' : ''}`} aria-label="Tiếp tế khẩn cho Trạm 09">
               <div className="resupply-head">
                 <div>
                   <h3>Tiếp tế khẩn cho Trạm 09</h3>
@@ -466,7 +464,26 @@ export function ActivityDossier({
                     Xả vật tư từ kho vào bể tài nguyên Trạm — không bị khóa khi Tê liệt; đạt từ <strong>20</strong> trở lên sẽ tự gỡ Tê liệt và bật lại công trình.
                   </p>
                 </div>
-                {anyStasis && <span className="stamp stamp-danger">CẦN TIẾP TẾ GỠ TÊ LIỆT</span>}
+                <div className="resupply-head-actions">
+                  {anyStasis && <span className="stamp stamp-danger">CẦN TIẾP TẾ GỠ TÊ LIỆT</span>}
+                  {activeResupplyPlan.items.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={busyKey === 'quick-resupply'}
+                      onClick={() =>
+                        onAction(
+                          'quick-resupply',
+                          '/api/actions/station/resupply',
+                          { items: activeResupplyPlan.items.map(i => ({ itemId: i.itemId, quantity: i.quantity })) },
+                          `Đã tiếp tế nhanh cho Trạm 09: ${activeResupplyPlan.summaryText}.`
+                        )
+                      }
+                    >
+                      {busyKey === 'quick-resupply' ? 'Đang nạp...' : activeResupplyPlan.actionLabel}
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="resupply-grid">
                 {resupplyEntries.map(entry => {
@@ -506,7 +523,7 @@ export function ActivityDossier({
                         <button
                           type="button"
                           className={`btn btn-sm ${inStasis && have > 0 ? 'btn-primary' : ''}`}
-                          disabled={have < 1 || isFull || busyKey === singleKey || busyKey === bulkKey}
+                          disabled={have < 1 || isFull || busyKey === singleKey || busyKey === bulkKey || busyKey === 'quick-resupply'}
                           onClick={() =>
                             onAction(
                               singleKey,
@@ -522,7 +539,7 @@ export function ActivityDossier({
                           <button
                             type="button"
                             className="btn btn-sm"
-                            disabled={busyKey === singleKey || busyKey === bulkKey}
+                            disabled={busyKey === singleKey || busyKey === bulkKey || busyKey === 'quick-resupply'}
                             onClick={() =>
                               onAction(
                                 bulkKey,
@@ -541,6 +558,18 @@ export function ActivityDossier({
                 })}
               </div>
             </section>
+          );
+          return (
+          <div className="tab-section">
+            {anyLowResource && resupplySection}
+            <SketchFrame
+              category="station"
+              id="command_desk"
+              title="Bàn chỉ huy Trạm 09"
+              subtitle="Không gian hầm sinh tồn trung tâm"
+            />
+            <PwaPushPanel />
+            {!anyLowResource && resupplySection}
             <div className="section-toolbar">
               <h2>Công trình Trạm 09</h2>
               <div className="inline-actions">
@@ -654,7 +683,8 @@ export function ActivityDossier({
               })}
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {activeTab === 'craft' && (
           <div className="tab-section crafting-tab">
