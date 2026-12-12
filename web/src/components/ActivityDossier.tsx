@@ -157,7 +157,7 @@ export function ActivityDossier({
     const countdown = formatCountdown(targetMs, nowMs);
     const realRemaining = formatRealRemaining(targetMs - nowMs, timeScale);
     const realSuffix = realRemaining ? ` (thực tế ${realRemaining.replace(' thực', '')} ở ${timeScale}x)` : '';
-    const remainingText = exp.phase === 'WAITING_ORDER' ? `Chờ chỉ thị · còn ${countdown}${realSuffix}` : `Còn ${countdown}${realSuffix}`;
+    const remainingText = exp.phase === 'WAITING_ORDER' ? `Đang tạm dừng chờ chỉ thị · Tự quyết sau: ${countdown}${realSuffix}` : `Còn ${countdown}${realSuffix}`;
     return {
       zoneName: z?.name || exp.zone_id,
       tier: z?.tier,

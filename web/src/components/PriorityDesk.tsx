@@ -149,7 +149,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
             const scav = scavMap.get(e.scavenger_id);
             const zone = zoneMap.get(e.zone_id);
             const trait = scav?.traits?.[0];
-            const remaining = `Còn ${formatCountdown(e.waiting_deadline_utc_ms, nowMs)}${realRemainingLabel(Number(e.waiting_deadline_utc_ms))}`;
+            const remaining = `Tự quyết sau: ${formatCountdown(e.waiting_deadline_utc_ms, nowMs)}${realRemainingLabel(Number(e.waiting_deadline_utc_ms))}`;
             const waitingLabel = WAITING_TYPE_LABELS[e.waiting_type] || 'Chờ chỉ thị';
 
             return (
