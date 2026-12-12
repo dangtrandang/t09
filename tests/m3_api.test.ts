@@ -74,7 +74,10 @@ describe('M3 HTTP API integration',()=>{
   expect(craft.statusCode).toBe(200);
   const rest=await app.inject({method:'POST',url:'/api/actions/station/rest',payload:{scavengerId:'scav-cautious'}});
   expect(rest.statusCode).toBe(200);
-  const recruit=await app.inject({method:'POST',url:'/api/actions/station/recruit',payload:{name:'Minh Tâm',backgroundId:'electrician'}});
+  const pool=(await app.inject({method:'GET',url:'/api/state'})).json().recruit_pool;
+  const candidate=pool.candidates[0];
+  for(const [item,qty] of Object.entries(candidate.cost.items))db.db.prepare('INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,?,?) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=excluded.quantity').run('station-09',item,Number(qty));
+  const recruit=await app.inject({method:'POST',url:'/api/actions/station/recruit',payload:{candidateId:candidate.id}});
   expect(recruit.statusCode).toBe(200);
  });
 });

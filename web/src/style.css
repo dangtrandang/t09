@@ -1607,3 +1607,29 @@ pre {
 .mobile-bottom-nav { grid-template-columns:repeat(6,minmax(0,1fr)); }
 .mobile-bottom-nav button { min-height:44px; min-width:0; padding:5px 2px; font-size:11px; white-space:nowrap; }
 @media (max-width:620px) { .recipe-row { grid-template-columns:minmax(0,1fr) auto; gap:6px; } .recipe-action { width:88px; min-width:88px; font-size:11px; } .folder-tabs { overflow-x:auto; } }
+
+/* M7 cost, lock-reason, and candidate pool details */
+.upgrade-preview { display:grid; gap:5px; margin:10px 0; padding:9px 10px; background:#f1eadb; border-left:3px solid var(--amber); font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.upgrade-preview > span:last-child { display:flex; flex-direction:column; gap:2px; }
+.cost-shortage { color:#a12e2a !important; font-weight:700; }
+.action-cost,.action-lock-reason { display:block; flex-basis:100%; max-width:100%; font-size:11px; line-height:1.4; overflow-wrap:anywhere; }
+.action-cost { color:var(--ink-muted); }
+.action-lock-reason { color:#a12e2a; font-weight:700; }
+.zone-unlock-warning,.dispatch-block-reasons { margin:8px 0; padding:9px 11px; border-left:4px solid #a12e2a; background:#f8e9df; color:#56251e; line-height:1.45; overflow-wrap:anywhere; }
+.dispatch-block-reasons ul { margin:4px 0 0; padding-left:20px; }
+.recruit-pool { min-width:0; }
+.recruit-pool-heading { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+.recruit-pool-heading h3,.recruit-pool-heading p { margin:0 0 5px; }
+.candidate-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:14px; min-width:0; }
+.candidate-card { display:grid; grid-template-columns:82px minmax(0,1fr); gap:12px; min-width:0; padding:12px; }
+.candidate-card .sketch-frame { width:82px; aspect-ratio:4/5; }
+.candidate-card .sketch-img { width:100%; height:100%; object-fit:cover; }
+.candidate-details { min-width:0; overflow-wrap:anywhere; }
+.candidate-details p { margin:5px 0; }
+.candidate-details .btn { margin-top:8px; }
+.candidate-details > small { margin-top:6px; }
+.candidate-cost { display:flex; flex-wrap:wrap; gap:4px 10px; font-size:12px; line-height:1.45; }
+.candidate-cost strong { flex-basis:100%; }
+.candidate-stats { margin:6px 0; font-size:12px; font-variant-numeric:tabular-nums; }
+.roster-subtabs button { min-width:0; overflow-wrap:anywhere; }
+@media (max-width:620px) { .roster-subtabs button { flex:1 1 100%; text-align:left; } .candidate-card { grid-template-columns:64px minmax(0,1fr); gap:8px; padding:9px; } .candidate-card .sketch-frame { width:64px; } .candidate-grid { grid-template-columns:minmax(0,1fr); } }

@@ -11,16 +11,17 @@ describe('M5.8 recruitment and memorial regressions', () => {
     const db = new GameDatabase(':memory:');
     app = buildServer({ db, clock: () => 1_800_000_000_000, logger: false });
     db.db.prepare("UPDATE scavengers SET status='DEAD',hp=0 WHERE id='scav-cautious'").run();
-    const recruited = await app.inject({ method: 'POST', url: '/api/actions/station/recruit', payload: { name: 'Mai mới', backgroundId: 'field_medic' } });
-    expect(recruited.statusCode).toBe(200);
-    expect(recruited.json().name).toBe('Mai mới');
-    await app.inject({ method: 'POST', url: '/api/actions/station/recruit', payload: { name: 'Đội viên 5', backgroundId: 'mechanic' } });
-    await app.inject({ method: 'POST', url: '/api/actions/station/recruit', payload: { name: 'Đội viên 6', backgroundId: 'courier' } });
-    const fullRoster = await app.inject({ method: 'POST', url: '/api/actions/station/recruit', payload: { name: 'Đội viên 7', backgroundId: 'electrician' } });
+    const hire=async()=>{const pool=(await app.inject({method:'GET',url:'/api/state'})).json().recruit_pool;const candidate=pool.candidates[0];for(const [item,qty] of Object.entries(candidate.cost.items))db.db.prepare('INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,?,?) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=excluded.quantity').run('station-09',item,Number(qty));const result=await app.inject({method:'POST',url:'/api/actions/station/recruit',payload:{candidateId:candidate.id}});expect(result.statusCode).toBe(200);return {result,candidate};};
+    const first=await hire();
+    expect(first.result.json().name).toBe(first.candidate.name);
+    await hire();
+    await hire();
+    const pool=(await app.inject({method:'GET',url:'/api/state'})).json().recruit_pool;
+    const fullRoster=await app.inject({method:'POST',url:'/api/actions/station/recruit',payload:{candidateId:pool.candidates[0].id}});
     expect(fullRoster.statusCode).toBe(400);
     expect(fullRoster.json().error).toContain('Living roster is full');
     const state = (await app.inject({ method: 'GET', url: '/api/state' })).json();
-    expect(state.recruitment).toMatchObject({ max_living: 6, living_count: 6, free: true });
+    expect(state.recruitment).toMatchObject({ max_living: 6, living_count: 6 });
     expect(state.roster.scavengers.filter((s: any) => s.status !== 'DEAD' && s.hp > 0)).toHaveLength(6);
   });
 
@@ -38,6 +39,6 @@ describe('M5.8 recruitment and memorial regressions', () => {
     const state = (await app.inject({ method: 'GET', url: '/api/state' })).json();
     const legacy = state.fallen.find((s: any) => s.id === 'scav-cautious');
     expect(legacy).toMatchObject({ zone_name: 'Khu Tập Thể Cũ', died_at_utc_ms: deathAt, cause: 'Đụng độ trực diện với Thú Biến Dị', last_trip: 'Thám hiểm tại Khu Tập Thể Cũ', beacon: { recovered: true }, recovered_gear: [] });
-    expect(state.recruitment).toMatchObject({ max_living: 6, cost: {}, free: true });
+    expect(state.recruitment).toMatchObject({ max_living: 6, living_count: 3 });
   });
 });
