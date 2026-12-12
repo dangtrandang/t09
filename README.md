@@ -14,6 +14,7 @@
 - [Các tab và giao diện](#các-tab-và-giao-diện)
 - [Thời gian mô phỏng và quản trị](#thời-gian-mô-phỏng-và-quản-trị)
 - [Âm nhạc nền](#âm-nhạc-nền)
+- [Ứng dụng PWA và Thông báo đẩy (Web Push)](#ứng-dụng-pwa-và-thông-báo-đẩy-web-push)
 - [Phát triển và kiểm thử](#phát-triển-và-kiểm-thử)
 - [Docker, Dockge và GHCR](#docker-dockge-và-ghcr)
 - [Cấu hình, dữ liệu và migrations](#cấu-hình-dữ-liệu-và-migrations)
@@ -140,7 +141,7 @@ Nhân sự có thể hy sinh ngoài thực địa khi HP cạn. Trạm, kho, b�
 
 Giao diện chính chia thành:
 
-- **Trạm 09:** tổng quan căn cứ, tài nguyên, công trình (khung ảnh vuông `1:1`, kèm tiến độ/đếm ngược nâng cấp), thời tiết và trạng thái vận hành.
+- **Trạm 09:** tổng quan căn cứ, tài nguyên, cụm điều khiển **Thiết bị Chỉ huy** (cài App PWA, bật/tắt & gửi thử Thông báo đẩy), công trình (khung ảnh vuông `1:1`, kèm tiến độ/đếm ngược nâng cấp), thời tiết và trạng thái vận hành.
 - **Đội ngũ:** ba sub-tab **Đội hình hiện tại** (chỉ số, trang bị, điều trị, nghỉ ngơi và xác nhận giải ngũ), **Chiêu mộ** (pool ứng viên, chi phí và đồng hồ làm mới 12 giờ) và **Di sản · Đã hy sinh**.
 - **Khu vực:** lưới khu vực, loot/rủi ro/điều kiện mở khóa và modal lập lệnh thám hiểm.
 - **Chế tạo:** danh sách công thức kèm biểu tượng thành phẩm `60×60px` (`CraftOutputIcon`, ưu tiên ảnh trong `assets/sketches/items/` và fallback SVG phác thảo nét mực), nguyên liệu, thời gian chế tạo và tiến độ món đang chế tạo tại Xưởng.
@@ -156,13 +157,22 @@ Giao diện có thanh điều hướng mobile và được kiểm tra responsive
 
 Trang quản trị tại `/admin` yêu cầu token khi máy chủ được cấu hình `ADMIN_TOKEN`. Token quản trị được lưu trong `localStorage` của trình duyệt hiện tại. Nếu chạy production mà thiếu biến này, các route quản trị bị khóa; nếu sử dụng, hãy thay giá trị mặc định trong Compose bằng secret riêng, không chia sẻ qua ảnh chụp/log và không commit secret vào Git.
 
-**Xác thực chỉ huy (`COMMANDER_PASSWORD`):** Khi đặt biến môi trường `COMMANDER_PASSWORD` (hoặc fallback `OWNER_PASSWORD`), toàn bộ giao diện Bàn chỉ huy và các endpoint `/api/state`, `/api/risk`, `/api/actions/*`, `/api/audio/*` được khóa sau màn hình **TRẠM 09 — XÁC THỰC CHỈ HUY**. Phiên đăng nhập dùng HMAC-SHA256 trong cookie `t09_commander` (`HttpOnly`, `SameSite=Strict`, thời hạn 12 giờ, tự bật `Secure` trên HTTPS/`x-forwarded-proto: https`) và hỗ trợ header `x-commander-token`. Thanh đầu trang hiển thị nút **Khóa Trạm** để đăng xuất khi bật mật khẩu; khi bỏ trống biến này, web mở trực tiếp cho môi trường phát triển/kiểm thử.
+**Xác thực chỉ huy (`COMMANDER_PASSWORD`):** Khi đặt biến môi trường `COMMANDER_PASSWORD` (hoặc fallback `OWNER_PASSWORD`), toàn bộ giao diện Bàn chỉ huy và các endpoint `/api/state`, `/api/risk`, `/api/actions/*`, `/api/audio/*`, `/api/push/*` được khóa sau màn hình **TRẠM 09 — XÁC THỰC CHỈ HUY**. Phiên đăng nhập dùng HMAC-SHA256 trong cookie `t09_commander` (`HttpOnly`, `SameSite=Strict`, thời hạn 12 giờ, tự bật `Secure` trên HTTPS/`x-forwarded-proto: https`) và hỗ trợ header `x-commander-token`. Thanh đầu trang hiển thị nút **Khóa Trạm** để đăng xuất khi bật mật khẩu; khi bỏ trống biến này, web mở trực tiếp cho môi trường phát triển/kiểm thử.
 
 Các thao tác **Đặt lại thế giới** xóa tiến trình hiện tại và tạo seed mới; thao tác không thể hoàn tác. Sao lưu database trước khi dùng.
 
 ## Âm nhạc nền
 
 Các file âm thanh được đặt tại `web/public/assets/audio/`. Server liệt kê `.mp3`, `.ogg`, `.wav` qua `GET /api/audio/tracks` theo thứ tự tên file ổn định, cả ở development lẫn Docker. Danh sách track được tải trước ngay khi mở ứng dụng và `audio.play()` được gọi đồng bộ trong thao tác người dùng để tương thích Mobile (Chrome Android / Safari iOS). Khi trình duyệt chặn autoplay ban đầu, bộ phát tự gắn cơ chế **Unlock-on-first-touch** (`pointerdown` / `keydown`) và ghi nhớ trạng thái bật/tắt, bài hát, âm lượng trong `localStorage`; nút trước/kế tiếp cho phép đổi bài thủ công, tự chuyển bài khi kết thúc, và giao diện luôn báo trạng thái/lỗi trung thực nếu không tải hoặc không phát được âm thanh.
+
+## Ứng dụng PWA và Thông báo đẩy (Web Push)
+
+Trạm 09 hỗ trợ cài đặt dạng **Progressive Web App (PWA)** lên màn hình chính Android/iOS (`web/public/manifest.webmanifest`, `web/public/icons/*.png`, Service Worker `web/public/sw.js`) và đẩy thông báo **Web Push (VAPID)** theo thời gian thực ngay cả khi người chơi không mở tab trình duyệt:
+
+- **Service Worker an toàn cho Dockge:** `sw.js` dùng chiến lược **Network-only** tuyệt đối cho `/api/*`, `/assets/audio/*`, `/health`, `/sw.js` (và header `Cache-Control: no-cache` cho `/sw.js` & `/manifest.webmanifest`), chỉ dùng **Network-first** nhẹ cho app shell để tránh dính state hoặc bản build cũ.
+- **Auto-VAPID bền vững:** Server hỗ trợ biến môi trường tùy chọn `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Nếu để trống, server tự sinh cặp khóa VAPID ở lần khởi động đầu tiên và lưu bền vững vào bảng `app_settings` trong SQLite (`009_m10_push.sql`), không bị mất khóa khi restart/update container trên Dockge.
+- **Background Simulation Ticker:** Server chạy vòng lặp nền tuần tự qua cùng mutex `withWriteLock` và `syncTimeline(simNow)` (mỗi ~`20s` ở tốc độ `1x`, hoặc ~`2s` khi `time_scale > 1`). Khi phát sinh kỳ ngộ `CHỜ CHỈ THỊ`, Autonomy nộp báo cáo 5 phần, Scavenger về tới Trạm / hy sinh, Khủng hoảng mới / trượt lên Giai đoạn 2, tài nguyên chạm Tê liệt (`<= 10`), hoặc hoàn tất nâng cấp/chế tạo, server đẩy thông báo tiếng Việt đúng 1 lần/sự kiện (`push_dispatched_keys`) và tự xóa các subscription đã hết hạn (`404`/`410 Gone`).
+- **Điều khiển trên UI:** Trong Tab **Trạm 09**, cụm **Thiết bị Chỉ huy** có nút **Cài App lên máy** (bắt `beforeinstallprompt` của Chrome Android), công tắc **Thông báo đẩy** và nút **Gửi thử** để kiểm tra ngay tín hiệu trên thiết bị.
 
 ## Phát triển và kiểm thử
 
@@ -184,7 +194,7 @@ Các lệnh thường dùng:
 | `npm run simulate:balance` | Chạy mô phỏng audit cân bằng. |
 | `npm start` | Chạy server đã build. |
 
-Trước khi gửi thay đổi, nên chạy lần lượt `validate:config`, `typecheck`, `test`, `build`, và `git diff --check`. Test bao phủ migration, state/engine, timeline, API, xác thực `COMMANDER_PASSWORD`, giải ngũ Scavenger, âm thanh, tuyển dụng và hàng đợi thi công/chế tạo; lần chạy gần nhất ghi nhận **57 test trên 17 file**. Migrations hiện tại đi từ `001_init.sql` đến `008_m8_timers.sql` (trong đó `007_m7_recruit_pool.sql` thêm bể ứng viên 12 giờ và `008_m8_timers.sql` thêm bảng `station_jobs`; trạng thái giải ngũ `DISCHARGED` dùng cột `scavengers.status` sẵn có). Không sửa migration đã chạy trên môi trường production; thay đổi schema cần migration mới, tăng version và kiểm tra nâng cấp dữ liệu cũ.
+Trước khi gửi thay đổi, nên chạy lần lượt `validate:config`, `typecheck`, `test`, `build`, và `git diff --check`. Test bao phủ migration, state/engine, timeline, API, xác thực `COMMANDER_PASSWORD`, giải ngũ Scavenger, âm thanh, tuyển dụng, hàng đợi thi công/chế tạo và PWA/Web Push (VAPID, chống gửi trùng, tự xóa `410`); lần chạy gần nhất ghi nhận **60 test trên 18 file**. Migrations hiện tại đi từ `001_init.sql` đến `009_m10_push.sql` (trong đó `007_m7_recruit_pool.sql` thêm bể ứng viên 12 giờ, `008_m8_timers.sql` thêm bảng `station_jobs`, và `009_m10_push.sql` thêm `app_settings`, `push_subscriptions`, `push_dispatched_keys`). Không sửa migration đã chạy trên môi trường production; thay đổi schema cần migration mới, tăng version và kiểm tra nâng cấp dữ liệu cũ.
 
 ## Docker, Dockge và GHCR
 
@@ -218,6 +228,7 @@ Các route hiện hành nằm trong `src/api/app.ts` (không nhầm với API ve
 | `GET /api/state` | Đồng bộ timeline rồi trả trạng thái thế giới, trạm, đội, chuyến đi, queue, loot và catalogs. |
 | `GET /api/risk?scavengerId=…&zoneId=…` | Tính preview rủi ro chuyến đi. |
 | `GET /api/audio/tracks` | Danh sách file playlist. |
+| `GET /api/push/vapid-public-key`, `POST /api/push/subscribe`, `POST /api/push/unsubscribe`, `POST /api/push/test` | Lấy khóa công khai VAPID, đăng ký/hủy thiết bị nhận Web Push và gửi tín hiệu thử nghiệm. |
 | `POST /api/actions/dispatch` | Cử nhân sự đi thám hiểm. |
 | `POST /api/actions/order` | Trả lời sự kiện hiện trường. |
 | `POST /api/actions/heartbeat` | Chạy nhịp sinh tồn thủ công. |
