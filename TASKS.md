@@ -16,7 +16,7 @@
 - **Database Migration cuối cùng hiện có:** `src/db/migrations/021_m15_world_tier_bestiary.sql`
   - **Bắt buộc:** Mọi migration mới tiếp theo bắt đầu `022_` trở đi. Không sửa các migration `001_`–`021_` đã áp dụng.
 - **Trạng thái Ảnh minh họa (`web/public/assets/sketches/`):**
-  - Đã hoàn tất **`50` ảnh `.webp`** (`10/10` công trình phụ, `8/8` NPC lang thang, `8/8` khu vực, `3/3` đe dọa, `1/1` Station, `19` chân dung Scavenger + `1` Bestiary `iron_scorpion.webp`; `11` sinh vật Bestiary còn lại + `command_core` fallback sạch sang `threats/*.webp` & `station/command_desk.webp`, `0` lỗi 404 — chờ quota `image-generator` hồi để vẽ tiếp 12 ảnh riêng).
+  - Đã hoàn tất **`62` ảnh `.webp` (`3.77 MB`)** — đủ **`11/11` công trình** (gồm Nhà Chính `command_core.webp`), **`12/12` chủng loài Bestiary**, **`8/8` NPC lang thang**, `8/8` khu vực, `3/3` đe dọa, `1/1` Station, `19` chân dung Scavenger (`0` lỗi 404).
 
 ---
 
@@ -25,8 +25,8 @@
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
 - **Ngày cập nhật:** 2026-12-13
-- **Trạng thái hiện tại:** **HOÀN TẤT `M15` (Nhà Chính `command_core` World Tier 1–10, 11 Công trình Cấp 1–10, Thức Tỉnh 10 Bậc, Tỷ lệ 1:3 Scavenger:Cư dân `2→24` : `6→72`, Sổ Tay Sinh Vật 12 loài × 4 bậc Fog-of-War & Kỳ ngộ 3 chặng `OUTBOUND/EXPLORE/RETURN`)**.
-- **Trạng thái `ASSETS-M15`:** Đã vẽ `1/13` ảnh mới (`bestiary/iron_scorpion.webp`); `12` ảnh còn lại (`11` Bestiary + `command_core`) đang dùng fallback Ink & Sepia `0` 404 do `image-generator` chạm hạn mức HTTP 429 (~4h hồi).
+- **Trạng thái hiện tại:** **HOÀN TẤT `M15` + `ASSETS-M15` (Nhà Chính `command_core` World Tier 1–10, 11 Công trình Cấp 1–10, Thức Tỉnh 10 Bậc, Tỷ lệ 1:3 Scavenger:Cư dân `2→24` : `6→72`, Sổ Tay Sinh Vật 12 loài × 4 bậc Fog-of-War & Kỳ ngộ 3 chặng `OUTBOUND/EXPLORE/RETURN`)**.
+- **Trạng thái `ASSETS-M15`:** **HOÀN TẤT `13/13` ảnh mới** (`12/12` Bestiary + `command_core.webp`) — tổng `62` file `.webp` (`3.77 MB`), `0` lỗi 404.
 - **Mốc / Task ID đang mở:** Toàn bộ lộ trình `M1` → `M15` đã hoàn tất `100%`.
 - **Test / Build gần nhất:** `validate:config` PASS (18 YAML) · `typecheck` PASS · `npm test` PASS (33/33 files, **119/119 tests**) · `npm run build` PASS · `npm run simulate:balance` PASS · Headless Chrome CDP (`tools/m14_cdp_check.mjs`) PASS 100% ở `1440px` & `375px` (`0` lỗi 404/runtime, `overflowX: false`).
 

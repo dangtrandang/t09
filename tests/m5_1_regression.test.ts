@@ -21,7 +21,7 @@ describe('M5.1 20x regressions', () => {
     const remainingMinutes = Math.ceil((started.started_at_utc_ms + started.total_duration_ms - simStart) / 60_000);
     expect(remainingMinutes).toBeLessThanOrEqual(15);
     await app.inject({ method: 'POST', url: '/api/admin/time-scale', payload: { time_scale: 20 } });
-    db.db.prepare("UPDATE expeditions SET phase='RETURNING' WHERE id=?").run(expeditionId);
+    db.db.prepare("UPDATE expeditions SET phase='RETURNING', leg_events_json=? WHERE id=?").run(JSON.stringify([{ leg: 'OUTBOUND' }, { leg: 'EXPLORE' }, { leg: 'RETURN' }]), expeditionId);
     realNow += 45_000; // 15 simulated minutes at 20x
     const returned = await app.inject({ method: 'GET', url: '/api/state' });
     expect(returned.statusCode).toBe(200);

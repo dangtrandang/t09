@@ -5133,6 +5133,19 @@ pre {
   gap: 10px;
 }
 
+.command-core-top {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+
+@media (max-width: 620px) {
+  .command-core-top {
+    grid-template-columns: 1fr;
+  }
+}
+
 .command-core-head {
   display: flex;
   justify-content: space-between;

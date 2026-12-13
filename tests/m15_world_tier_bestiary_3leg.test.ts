@@ -133,10 +133,11 @@ describe('M15 Command Core World Tier 1-10, 1:3 Ratio, Fog-of-War Bestiary & 3-L
     const afterFight = b2.entries.find((e) => e.id === pending.speciesId)!;
     expect(afterFight.defeats_count).toBe(1);
 
-    // Verify zero-404 artwork resolver for bestiary & command_core
+    // Verify zero-404 artwork resolver for all 12 bestiary species & command_core
     expect(getSketchCandidates('bestiary', 'iron_scorpion', 'mutant_beast')).toEqual(['/assets/sketches/bestiary/iron_scorpion.webp']);
-    expect(getSketchCandidates('bestiary', 'rad_hound', 'mutant_beast')).toEqual(['/assets/sketches/threats/mutant_beast.webp']);
-    expect(getSketchCandidates('buildings', 'command_core')).toEqual(['/assets/sketches/station/command_desk.webp?v=2']);
+    expect(getSketchCandidates('bestiary', 'rad_hound', 'mutant_beast')).toEqual(['/assets/sketches/bestiary/rad_hound.webp']);
+    expect(getSketchCandidates('bestiary', 'iron_juggernaut', 'roaming_raiders')).toEqual(['/assets/sketches/bestiary/iron_juggernaut.webp']);
+    expect(getSketchCandidates('buildings', 'command_core')).toEqual(['/assets/sketches/buildings/command_core.webp']);
   });
 
   it('fires 3-leg expedition events (OUTBOUND, EXPLORE, RETURN) and records them in return_reports', () => {

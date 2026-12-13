@@ -913,12 +913,15 @@ export function ActivityDossier({
 
               return (
                 <article className="folio-entry command-core-card" key="command_core">
-                  <div className="command-core-head">
-                    <div>
-                      <span className="card-kicker">NHÀ CHÍNH · TIẾN TRÌNH THẾ GIỚI</span>
-                      <h3>{coreName}</h3>
+                  <div className="command-core-top">
+                    <SketchFrame category="buildings" id="command_core" title={coreName} compact />
+                    <div className="command-core-head">
+                      <div>
+                        <span className="card-kicker">NHÀ CHÍNH · TIẾN TRÌNH THẾ GIỚI</span>
+                        <h3>{coreName}</h3>
+                      </div>
+                      <span className="stamp stamp-steel">WORLD CẤP {coreLevel}/{maxBuildingLevel}</span>
                     </div>
-                    <span className="stamp stamp-steel">WORLD CẤP {coreLevel}/{maxBuildingLevel}</span>
                   </div>
                   <div className="command-core-stats">
                     <span className="bonus-chip">Trần Công trình: <strong>Cấp {worldTierEffects.max_building_level}/{maxBuildingLevel}</strong></span>

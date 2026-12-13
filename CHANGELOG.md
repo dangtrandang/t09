@@ -12,7 +12,7 @@ Tất cả các thay đổi đáng chú ý qua từng phiên bản / cột mốc
 - **Sổ Tay Sinh Vật & Địch Thủ (`config/bestiary.yaml`, `src/engine/bestiary.ts`, Tab `Thế giới & Sổ cái`):**
   - Danh mục **12 chủng loài** phân theo 3 hệ (`4 Thú Biến Dị`, `4 Thực Vật Biến Dị`, `4 Phiến Quân`) và **4 bậc đột biến** (`Bậc I Thường 12%`, `Bậc II Biến dị nặng 35%`, `Bậc III Đầu đàn 70%`, `Bậc IV Ác chủng APEX 100%` mở từ World Cấp 3+).
   - **Cơ chế Sương mù (Fog-of-War):** chủng loài chưa chạm trán hiển thị `??? · Chưa ghi nhận thực địa`; ngay khi chạm trán ngoài thực địa, hệ thống tự ghi vào `bestiary_discoveries` và mở đầy đủ hồ sơ (tranh minh họa, đặc tính, điểm yếu, địa bàn, vật phẩm rơi, số lần gặp/hạ và bậc cao nhất từng thấy).
-  - Đã tạo tranh `bestiary/iron_scorpion.webp` (`720×540`); 11 chủng loài còn lại và `command_core` tự động fallback sang bộ tranh mực nước Sepia tương ứng (`threats/*.webp`, `station/command_desk.webp`) với `0` lỗi 404 (chờ quota `image-generator` hồi để vẽ tiếp 12 tranh riêng).
+  - Đã hoàn tất **trọn bộ 13 tranh mực nước Sepia riêng (`720×540` `.webp`)** cho **12/12 chủng loài Bestiary** (`web/public/assets/sketches/bestiary/*.webp`) và **Nhà Chính `command_core.webp`** (tổng thư viện ảnh đạt **62 file `.webp` / `3.77 MB`**, `0` lỗi 404).
 - **Kỳ ngộ 3 chặng suốt hành trình thám hiểm (`OUTBOUND` 25% · `EXPLORE` 55% · `RETURN` 82%, `src/engine/expedition.ts`):**
   - Mọi chuyến thám hiểm đều phát sinh sự kiện có ý nghĩa ở cả 3 chặng (lưu trong `expeditions.leg_events_json` và `return_reports`): đường đi (nhặt tiếp tế ven đường / phục kích / lối tắt / bụi xạ), điểm thám hiểm (đụng độ chủng loài Bestiary / Kho Bí Mật / khảo sát khoang khuất), và đường về (truy kích cướp đồ / nhặt đồ ven đường / đổi hướng tránh tuần tra). Giới hạn tối đa 2 lần tạm dừng `WAITING_ORDER` mỗi chuyến.
 - **Thức Tỉnh 10 bậc (`Bậc I → X`, `config/backgrounds.yaml`):**
@@ -24,7 +24,7 @@ Tất cả các thay đổi đáng chú ý qua từng phiên bản / cột mốc
   - `Doanh Trại Thực Địa` (`barracks` Cấp 1→10): mở quân số Scavenger `3 → 4 → 5 → 6 → 8 → 10 → 12 → 14 → 17 → 20 → 24`.
   - `Khu Trú Ẩn Dân Cư` (`living_quarters` Cấp 1→10): mở chỗ ở Cư dân `6 → 10 → 14 → 18 → 24 → 30 → 36 → 42 → 51 → 60 → 72` (giữ đúng tỷ lệ `1:3`).
   - Cân bằng công thức tiêu thụ Nước/Lương thực theo tỷ lệ `1:3`: `4 + round(Scavenger × 1.5 + Cư dân × 0.8)`.
-- Cập nhật **18 file YAML** (`config/bestiary.yaml`), **21 migrations**, **50 file `.webp`**, **33 test files / 119 tests PASS** (`tests/m15_world_tier_bestiary_3leg.test.ts`), Chrome CDP QA PASS 100% ở `1440px` & `375px`.
+- Cập nhật **18 file YAML** (`config/bestiary.yaml`), **21 migrations**, **62 file `.webp` (`3.77 MB`)**, **33 test files / 119 tests PASS** (`tests/m15_world_tier_bestiary_3leg.test.ts`), Chrome CDP QA PASS 100% ở `1440px` & `375px`.
 
 ---
 
