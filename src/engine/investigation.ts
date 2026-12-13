@@ -45,6 +45,7 @@ export interface CaseFacts {
 }
 
 const DAY_MS = 86_400_000;
+const CASE_DEADLINE_MS = 72 * 3_600_000;
 
 const ROLE_VI: Record<string, string> = {
   MAINTENANCE: 'Kỹ thuật bảo trì',
@@ -289,10 +290,10 @@ export function generateCrimeCase(
       .prepare(
         `INSERT INTO crime_cases(
           id, world_id, crime_type, title, summary, status, case_facts_json,
-          interviewed_witnesses_json, revealed_evidence_ids_json, created_at_utc_ms
-        ) VALUES(?,?,?,?,?,'OPEN',?,'[]','[]',?)`,
+          interviewed_witnesses_json, revealed_evidence_ids_json, created_at_utc_ms, deadline_utc_ms
+        ) VALUES(?,?,?,?,?,'OPEN',?,'[]','[]',?,?)`,
       )
-      .run(caseId, worldId, crimeType, meta.title, meta.summary, JSON.stringify(facts), nowUtcMs);
+      .run(caseId, worldId, crimeType, meta.title, meta.summary, JSON.stringify(facts), nowUtcMs, nowUtcMs + CASE_DEADLINE_MS);
 
     new EventLedger(db).append({
       worldId,
@@ -576,6 +577,67 @@ export function submitCaseVerdict(
   });
 }
 
+export function expireOverdueCrimeCases(db: GameDatabase, worldId: string, nowUtcMs: number): number {
+  return db.transaction(() => {
+    const overdue = db.db
+      .prepare("SELECT * FROM crime_cases WHERE world_id=? AND status='OPEN' AND COALESCE(deadline_utc_ms, created_at_utc_ms + ?) <= ?")
+      .all(worldId, CASE_DEADLINE_MS, nowUtcMs) as any[];
+    let closedCount = 0;
+    for (const row of overdue) {
+      const facts = jsonParse<CaseFacts>(row.case_facts_json, null as any);
+      db.db
+        .prepare("UPDATE residents SET trust=MAX(15, trust-5), updated_at_utc_ms=? WHERE world_id=? AND status IN ('ACTIVE','INJURED')")
+        .run(nowUtcMs, worldId);
+      const consequences: Record<string, unknown> = { trustDeltaAll: -5, expiredColdCase: true, culpritAtLarge: true };
+      if (facts?.crime_type === 'ESPIONAGE') {
+        addThreatPressure(db, worldId, 'roaming_raiders', 8, nowUtcMs);
+        consequences.raiderPressureDelta = 8;
+      } else if (facts?.crime_type === 'THEFT') {
+        const beforeRes = getResourceSnapshot(db, worldId);
+        const lostFood = Math.min(2, Math.max(0, beforeRes.food - 10));
+        if (lostFood > 0) {
+          db.db.prepare('UPDATE base_resources SET food=food-? WHERE world_id=?').run(lostFood, worldId);
+          recordSupplyLedger(db, {
+            worldId,
+            simTimestamp: nowUtcMs,
+            sourceType: 'STATION',
+            sourceId: row.id,
+            sourceTitle: `Án treo quá hạn 72h · ${row.title}`,
+            spent: [makeResourceDelta('food', -lostFood, beforeRes.food, beforeRes.food - lostFood)],
+          });
+          consequences.unsolvedSupplyLoss = lostFood;
+        }
+      }
+      const verdict = {
+        accused_resident_id: null,
+        sentence: 'EXPIRED_COLD_CASE',
+        was_correct: false,
+        expired_cold_case: true,
+        culprit_at_large: true,
+        summary: 'Quá thời hạn 72 giờ điều tra — dấu vết đã nguội, vụ việc chuyển thành án treo. Niềm tin cư dân giảm nhẹ và hung thủ vẫn chưa lộ diện.',
+        consequences,
+      };
+      db.db
+        .prepare("UPDATE crime_cases SET status='CLOSED_DISMISSED', resolved_at_utc_ms=?, verdict_json=? WHERE id=?")
+        .run(nowUtcMs, JSON.stringify(verdict), row.id);
+      new EventLedger(db).append({
+        worldId,
+        eventType: 'CRIME_CASE_COLD',
+        actorType: 'SYSTEM',
+        occurredAtUtcMs: nowUtcMs,
+        seed: row.id,
+        summaryShort: `Án treo quá hạn 72h: ${row.title}`.slice(0, 140),
+        facts: { caseId: row.id, crimeType: row.crime_type },
+        outcome: verdict,
+        consequences,
+        leadershipTags: ['DELEGATED'],
+      });
+      closedCount++;
+    }
+    return closedCount;
+  });
+}
+
 export function projectCrimeCaseForClient(row: any) {
   if (!row) return null;
   const facts = jsonParse<CaseFacts>(row.case_facts_json, null as any);
@@ -591,6 +653,7 @@ export function projectCrimeCaseForClient(row: any) {
     summary: row.summary,
     status: row.status,
     created_at_utc_ms: row.created_at_utc_ms,
+    deadline_utc_ms: Number(row.deadline_utc_ms || Number(row.created_at_utc_ms) + CASE_DEADLINE_MS),
     resolved_at_utc_ms: row.resolved_at_utc_ms,
     victim_name: facts?.victim_name ?? '',
     timeline: facts?.timeline ?? [],

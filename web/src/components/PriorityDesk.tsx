@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   FEEDBACK_LABELS,
   GEAR_RARITY_LABELS,
@@ -16,7 +16,6 @@ import {
   localizeSignalChoice,
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
-import { InvestigationModal } from './InvestigationModal';
 import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
 import { cleanJourneyLogs } from '../lib/journey';
 
@@ -24,6 +23,7 @@ interface PriorityDeskProps {
   data: any;
   busyKey: string | null;
   onAction: (key: string, url: string, body: Record<string, any>, successMsg: string) => Promise<void>;
+  onOpenJustice?: () => void;
 }
 
 function formatDebriefOutcome(v: any, itemCat: Record<string, any>): string {
@@ -59,8 +59,7 @@ function formatDebriefOutcome(v: any, itemCat: Record<string, any>): string {
   return parts.length > 0 ? parts.join(' · ') : 'Đã hoàn tất xử lý.';
 }
 
-export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
-  const [openCaseId, setOpenCaseId] = useState<string | null>(null);
+export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: PriorityDeskProps) {
   const pending = data.priority_queue;
   const timeScale = Number(data.world?.time_scale || 1);
   const deadlines = [
@@ -68,6 +67,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
     ...(pending.waiting_orders ?? []).map((x: any) => Number(x.waiting_deadline_utc_ms)),
     ...(pending.external_npc_offers ?? []).map((x: any) => Number(x.expires_at_utc_ms)),
     ...(pending.wanderer_arrivals ?? []).map((x: any) => Number(x.expires_at_utc_ms)),
+    ...(pending.crime_cases ?? []).map((x: any) => Number(x.deadline_utc_ms)).filter(Boolean),
     ...(pending.world_news_signals ?? [])
       .filter((x: any) => x.resolves_at_utc_ms != null)
       .map((x: any) => Number(x.resolves_at_utc_ms)),
@@ -89,7 +89,6 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
   const internalConflicts: any[] = pending.internal_conflicts ?? [];
   const crimeCases: any[] = pending.crime_cases ?? [];
   const foreshadowingAlerts: any[] = pending.foreshadowing_alerts ?? [];
-  const activeModalCase = crimeCases.find((c: any) => c.id === openCaseId) ?? null;
   const returnReports: any[] = (pending.return_reports ?? []).filter((r:any) => !r.acknowledged);
   const telegraph: string | null = data.station.telegraph_esp32 ?? null;
   const itemCat = data.catalogs?.items ?? {};
@@ -358,7 +357,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                   />
                   <div className="wanderer-card-info">
                     <div className="card-head">
-                      <h3>{w.name} ({w.age} tuổi)</h3>
+                      <h3>{w.name} ({w.gender === 'female' ? 'Nữ' : 'Nam'} · {w.age} tuổi)</h3>
                       <span className="stamp stamp-warn">XIN TRÚ</span>
                     </div>
                     <p className="meta-line">
@@ -435,6 +434,9 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
             const totalEv = (cc.evidence ?? []).length;
             const questioned = (cc.interviews ?? []).length;
             const totalSus = (cc.suspects ?? []).length;
+            const caseRemaining = cc.deadline_utc_ms
+              ? `Còn ${formatCountdown(cc.deadline_utc_ms, nowMs)}${realRemainingLabel(Number(cc.deadline_utc_ms))}`
+              : '72 giờ';
             return (
               <article className="desk-slip crime-case-card" key={cc.id}>
                 <div className="card-head">
@@ -443,10 +445,10 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                 </div>
                 <p className="card-desc">{cc.summary}</p>
                 <p className="meta-line">
-                  Tiến độ điều tra: Vật chứng <strong>{inspected}/{totalEv}</strong> · Lời khai <strong>{questioned}/{totalSus}</strong>
+                  Tiến độ: Vật chứng <strong>{inspected}/{totalEv}</strong> · Lời khai <strong>{questioned}/{totalSus}</strong> · Thời hiệu: <strong>{caseRemaining}</strong>
                 </p>
-                <button type="button" className="btn btn-primary" onClick={() => setOpenCaseId(cc.id)}>
-                  Mở hồ sơ điều tra &amp; Xét xử
+                <button type="button" className="btn btn-primary" onClick={() => onOpenJustice?.()}>
+                  Mở Tab Điều tra &amp; Xét xử →
                 </button>
               </article>
             );
@@ -916,14 +918,6 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
             </details>
           )}
         </section>
-      )}
-      {activeModalCase && (
-        <InvestigationModal
-          crimeCase={activeModalCase}
-          busyKey={busyKey}
-          onAction={onAction}
-          onClose={() => setOpenCaseId(null)}
-        />
       )}
     </aside>
   );

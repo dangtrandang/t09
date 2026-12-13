@@ -8,7 +8,7 @@ import { applyHeartbeat } from './heartbeat.js';
 import { addThreatPressure, reduceThreatPressure } from './crisis.js';
 import { getResidentRoleBonuses, runDailyResidentTick } from './residents.js';
 import { evaluateAndTriggerInternalConflict } from './conflicts.js';
-import { generateCrimeCase } from './investigation.js';
+import { expireOverdueCrimeCases, generateCrimeCase } from './investigation.js';
 import { computeStationIdentity } from './identity.js';
 import { rollInstancedGear } from './expedition.js';
 import {
@@ -431,6 +431,7 @@ export function dailyWorldTick(db: GameDatabase, worldId: string, nowUtcMs: numb
   const external = advanceExternalWorld(db, worldId, nowUtcMs);
   const community = runDailyResidentTick(db, worldId, nowUtcMs, heartbeat);
   const conflict = evaluateAndTriggerInternalConflict(db, worldId, nowUtcMs);
+  expireOverdueCrimeCases(db, worldId, nowUtcMs);
   const crimeCase = generateCrimeCase(db, worldId, nowUtcMs);
   return { weather, heartbeat, external, community, conflict, crimeCase };
 }

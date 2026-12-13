@@ -254,7 +254,16 @@ function App() {
         />
       ) : (
         <div className={`workspace ${mobileView === 'desk' ? 'm-desk' : 'm-content'}`}>
-          <PriorityDesk data={data} busyKey={busyKey} onAction={handleAction} />
+          <PriorityDesk
+            data={data}
+            busyKey={busyKey}
+            onAction={handleAction}
+            onOpenJustice={() => {
+              setDesktopTab('justice');
+              setMobileView('justice');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
           <ActivityDossier
             data={data}
             activeTab={currentTab}

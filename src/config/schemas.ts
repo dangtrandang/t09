@@ -21,12 +21,13 @@ const mappingKey = z.enum(['timeout_autonomy','commander_fight','commander_retre
 const residentPersonality = z.enum(['STEADY','COMPASSIONATE','PRAGMATIC','STERN','ANXIOUS','IDEALIST']);
 const residentRole = z.enum(['MAINTENANCE','MEDICAL','LOGISTICS','FARM_WATER','GUARD','RESTING']);
 const residentRelationLabel = z.enum(['ALLY','MENTOR','NEUTRAL','TENSE','RIVAL']);
+const genderEnum = z.enum(['male','female']);
 const residentsP3Schema = obj({
   rules: obj({ base_capacity: num, max_capacity: num, extra_resident_water_drain: num, extra_resident_food_drain: num, wanderer_daily_chance_pct: num, wanderer_expiry_hours: num }),
   roles: z.record(residentRole, obj({ name: text, summary: text })),
-  starter_residents: z.array(obj({ id: text, name: text, age: num, origin: text, personality: residentPersonality, default_role: residentRole, trust: num, loyalty: num, portrait_key: text, goals: z.array(text), skills: numMap, secrets: z.array(text) })),
+  starter_residents: z.array(obj({ id: text, name: text, gender: genderEnum, age: num, origin: text, personality: residentPersonality, default_role: residentRole, trust: num, loyalty: num, portrait_key: text, goals: z.array(text), skills: numMap, secrets: z.array(text) })),
   starter_relationships: z.array(obj({ a: text, b: text, affinity: num, label: residentRelationLabel })),
-  wanderer_pool: z.array(obj({ id: text, name: text, age: num, origin: text, personality: residentPersonality, suggested_role: residentRole, portrait_key: text, skills: numMap, goals: z.array(text), secrets: z.array(text), gift_items: itemQty, accept_cost: cost, aid_cost: cost, story_pitch: text })),
+  wanderer_pool: z.array(obj({ id: text, name: text, gender: genderEnum, age: num, origin: text, personality: residentPersonality, suggested_role: residentRole, portrait_key: text, skills: numMap, goals: z.array(text), secrets: z.array(text), gift_items: itemQty, accept_cost: cost, aid_cost: cost, story_pitch: text })),
 });
 const conflictCategory = z.enum(['RESOURCE','INTEREST','RELATIONSHIP','IDEOLOGY','POWER']);
 const conflictOptionSchema = obj({

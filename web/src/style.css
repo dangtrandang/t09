@@ -4570,6 +4570,278 @@ pre {
   gap: 4px;
 }
 
+/* M14.8 Visual 5-Slot Paperdoll, Item Icons, 1-Click Care & Full-Width Justice Tab */
+.craft-output-icon.is-xs {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  padding: 2px;
+  border-radius: 3px;
+}
+
+.craft-output-icon.is-sm {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  padding: 3px;
+}
+
+.craft-icon-water { color: #2b678c; background: rgba(43, 103, 140, 0.1); }
+.craft-icon-can { color: #8c5a2b; background: rgba(140, 90, 43, 0.1); }
+.craft-icon-medical { color: #a12c27; background: rgba(161, 44, 39, 0.1); }
+.craft-icon-rad_away { color: #2f7d4a; background: rgba(47, 125, 74, 0.11); }
+.craft-icon-coffee { color: #6e4526; background: rgba(110, 69, 38, 0.1); }
+.craft-icon-scrap { color: #545b63; background: rgba(84, 91, 99, 0.1); }
+.craft-icon-cloth { color: #7a6852; background: rgba(122, 104, 82, 0.1); }
+.craft-icon-circuit { color: #2a6e63; background: rgba(42, 110, 99, 0.11); }
+.craft-icon-battery { color: #a87a1a; background: rgba(168, 122, 26, 0.12); }
+.craft-icon-alloy { color: #3d4f63; background: rgba(61, 79, 99, 0.12); }
+.craft-icon-core { color: #1c6b82; background: rgba(28, 107, 130, 0.14); }
+.craft-icon-tissue { color: #8f3548; background: rgba(143, 53, 72, 0.11); }
+.craft-icon-herb { color: #36783d; background: rgba(54, 120, 61, 0.11); }
+.craft-icon-crystal { color: #6c3fa0; background: rgba(108, 63, 160, 0.13); }
+.craft-icon-map { color: #785a2f; background: rgba(120, 90, 47, 0.11); }
+.craft-icon-tape { color: #404754; background: rgba(64, 71, 84, 0.11); }
+
+.inventory-chip.has-icon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inventory-chip-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.gender-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 1px 6px;
+  border: 1px solid var(--rule-strong);
+  background: #f2ead7;
+  color: var(--ink);
+}
+
+.paperdoll-loadout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.paperdoll-row {
+  display: grid;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.paperdoll-top {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 260px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.paperdoll-mid {
+  grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr);
+  align-items: center;
+}
+
+.paperdoll-bot {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tactical-silhouette {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 4px;
+  color: var(--ink-muted);
+}
+
+.tactical-silhouette svg {
+  width: 82px;
+  height: 126px;
+}
+
+.sil-part {
+  fill: rgba(90, 75, 55, 0.08);
+  stroke: rgba(90, 75, 55, 0.45);
+}
+
+.sil-part.is-equipped {
+  fill: rgba(58, 102, 72, 0.24);
+  stroke: #2c5b3d;
+  stroke-width: 2.2;
+}
+
+.sil-caption {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  text-align: center;
+  color: var(--ink-muted);
+}
+
+.gear-slot-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gear-slot-svg {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--rule-strong);
+  background: #eae2d0;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+
+.gear-slot-svg svg {
+  width: 18px;
+  height: 18px;
+}
+
+.gear-slot-box.rarity-edge-uncommon { border-left: 3px solid #2f7d4a; }
+.gear-slot-box.rarity-edge-rare { border-left: 3px solid #2b678c; }
+.gear-slot-box.rarity-edge-epic { border-left: 3px solid #6c3fa0; }
+
+.gear-dur-bar {
+  height: 5px;
+  background: rgba(60, 50, 35, 0.14);
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.gear-dur-fill {
+  display: block;
+  height: 100%;
+  background: #3a6648;
+}
+
+.gear-dur-fill.is-mid { background: #b4781e; }
+.gear-dur-fill.is-low { background: #9a312b; }
+
+.care-item-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.care-item-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  padding: 7px 10px;
+  border: 1px solid var(--rule-strong);
+  background: #f5efe0;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.care-item-btn:hover:not(:disabled) {
+  background: #ece3ce;
+  border-color: var(--ink);
+}
+
+.care-item-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.care-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.care-item-text strong {
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+
+.care-item-text small {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+
+/* Full-width Justice Tab */
+.justice-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.justice-empty,
+.justice-active-case,
+.justice-archive {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.justice-case-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.justice-case-header h3 {
+  margin: 6px 0 4px;
+}
+
+.justice-deadline-box {
+  padding: 10px 14px;
+  border: 1px solid var(--rule-strong);
+  background: rgba(154, 49, 43, 0.08);
+  border-left: 3px solid #9a312b;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 170px;
+}
+
+.inv-evidence-list.is-wide,
+.inv-witness-grid.is-wide {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.inv-card.is-inspected {
+  border-left: 3px solid #3a6648;
+}
+
+.justice-archive-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 680px) {
+  .paperdoll-mid {
+    grid-template-columns: 1fr;
+  }
+  .tactical-silhouette {
+    display: none;
+  }
+  .paperdoll-bot {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 600px) {
   .residents-grid {
     grid-template-columns: 1fr;

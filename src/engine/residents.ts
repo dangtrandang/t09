@@ -78,15 +78,16 @@ export function ensureStarterResidents(db: GameDatabase, worldId: string, nowUtc
       db.db
         .prepare(
           `INSERT OR IGNORE INTO residents(
-            id, world_id, name, age, origin, personality, job_role, status,
+            id, world_id, name, gender, age, origin, personality, job_role, status,
             trust, loyalty, goals_json, needs_json, skills_json, memories_json, secrets_json,
             portrait_key, joined_at_utc_ms, updated_at_utc_ms
-          ) VALUES(?,?,?,?,?,?,?,'ACTIVE',?,?,?,?,?,?,?,?,?,?)`,
+          ) VALUES(?,?,?,?,?,?,?,?,'ACTIVE',?,?,?,?,?,?,?,?,?,?)`,
         )
         .run(
           rid,
           worldId,
           r.name,
+          r.gender === 'female' ? 'female' : 'male',
           Number(r.age),
           r.origin,
           r.personality,
@@ -299,16 +300,17 @@ export function spawnWandererArrival(
     db.db
       .prepare(
         `INSERT INTO wanderer_arrivals(
-          id, world_id, template_id, name, age, origin, personality, suggested_role,
+          id, world_id, template_id, name, gender, age, origin, personality, suggested_role,
           skills_json, goals_json, secrets_json, gift_items_json, accept_cost_json, aid_cost_json,
           story_pitch, portrait_key, status, arrived_at_utc_ms, expires_at_utc_ms
-        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PENDING',?,?)`,
+        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PENDING',?,?)`,
       )
       .run(
         id,
         worldId,
         picked.id,
         picked.name,
+        picked.gender === 'female' ? 'female' : 'male',
         Number(picked.age),
         picked.origin,
         picked.personality,
@@ -485,15 +487,16 @@ export function resolveWandererArrival(
       db.db
         .prepare(
           `INSERT INTO residents(
-            id, world_id, name, age, origin, personality, job_role, status,
+            id, world_id, name, gender, age, origin, personality, job_role, status,
             trust, loyalty, goals_json, needs_json, skills_json, memories_json, secrets_json,
             portrait_key, joined_at_utc_ms, updated_at_utc_ms
-          ) VALUES(?,?,?,?,?,?,?,'ACTIVE',68,65,?,?,?,?,?,?,?,?)`,
+          ) VALUES(?,?,?,?,?,?,?,?,'ACTIVE',68,65,?,?,?,?,?,?,?,?)`,
         )
         .run(
           newResidentId,
           worldId,
           arrival.name,
+          arrival.gender === 'female' ? 'female' : 'male',
           Number(arrival.age),
           arrival.origin,
           arrival.personality,

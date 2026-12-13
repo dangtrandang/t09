@@ -29,6 +29,7 @@ roles:
 starter_residents:
   - id: "res-tu-hien"
     name: "Chú Tư Hiền"
+    gender: "male"
     age: 54
     origin: "Thợ máy tàu hàng Cảng Cũ, từng sửa tua-bin dự phòng cho kho hầm"
     personality: "STEADY"
@@ -41,30 +42,33 @@ starter_residents:
     secrets: []
   - id: "res-lan-yta"
     name: "Cô Lan Y Tá"
+    gender: "female"
     age: 39
     origin: "Điều dưỡng trạm xá phường ven cảng, lưu giữ sổ y bạ của nhiều người sống sót"
     personality: "COMPASSIONATE"
     default_role: "MEDICAL"
     trust: 66
     loyalty: 68
-    portrait_key: "field_medic"
+    portrait_key: "diverse_03"
     goals: ["Không để ai trong boong-ke gục ngã vì nhiễm xạ hay thiếu thuốc"]
     skills: { MEDICAL: 3, FARM_WATER: 1 }
     secrets: []
   - id: "res-minh-khoi"
     name: "Minh Khôi"
+    gender: "male"
     age: 28
     origin: "Cựu thủ kho bãi container, quen thuộc sổ sách và các tuyến đổi hàng chui"
     personality: "PRAGMATIC"
     default_role: "LOGISTICS"
     trust: 56
     loyalty: 55
-    portrait_key: "electrician"
+    portrait_key: "diverse_06"
     goals: ["Giữ kho vật tư đủ dự phòng ít nhất 3 ngày không bị Tê liệt"]
     skills: { LOGISTICS: 3, MAINTENANCE: 1 }
     secrets: ["Từng giữ một mã kho cũ có liên hệ với thương lái chợ đen vùng cảng"]
   - id: "res-sau-tuong"
     name: "Bác Sáu Tường"
+    gender: "male"
     age: 47
     origin: "Cựu đội trưởng bảo vệ trạm bơm thành phố, quen gác ca đêm trong mưa axit"
     personality: "STERN"
@@ -85,6 +89,7 @@ starter_relationships:
 wanderer_pool:
   - id: "wan-thao-nhi"
     name: "Thảo Nhi"
+    gender: "female"
     age: 24
     origin: "Kỹ thuật viên nông nghiệp thủy canh từ khu nhà kính ngoại ô"
     personality: "IDEALIST"
@@ -99,6 +104,7 @@ wanderer_pool:
     story_pitch: "Khu nhà kính phía bắc vừa sập mái sau trận bão bụi. Cô mang theo túi hạt giống và xin một góc làm việc tại Vườn Thủy Canh."
   - id: "wan-duc-anh"
     name: "Đức Anh"
+    gender: "male"
     age: 33
     origin: "Thợ hàn khung thép xưởng đóng tàu cũ, trầm tính nhưng khỏe tay"
     personality: "STEADY"
@@ -113,11 +119,12 @@ wanderer_pool:
     story_pitch: "Anh gõ cửa hầm lúc rạng sáng với bộ đồ nghề hàn cũ và vài tấm phế liệu, đề nghị đổi công bảo trì lấy nơi trú."
   - id: "wan-hai-yen"
     name: "Hải Yến"
+    gender: "female"
     age: 31
     origin: "Y sĩ tình nguyện từng theo đoàn cứu trợ qua Bệnh Viện Dã Chiến"
     personality: "COMPASSIONATE"
     suggested_role: "MEDICAL"
-    portrait_key: "diverse_03"
+    portrait_key: "diverse_05"
     skills: { MEDICAL: 3, LOGISTICS: 1 }
     goals: ["Giúp Trạm 09 duy trì phòng y tế đủ sức cứu đội thám hiểm"]
     secrets: []
@@ -127,6 +134,7 @@ wanderer_pool:
     story_pitch: "Nghe được sóng ngắn của Trạm 09 gần khu tập thể, cô mang theo túi bông băng cuối cùng xin nhập nhóm."
   - id: "wan-quoc-bao"
     name: "Quốc Bảo"
+    gender: "male"
     age: 36
     origin: "Cựu nhân viên điều vận tàu hàng, giỏi kiểm đếm và cắt giảm hao hụt"
     personality: "PRAGMATIC"
@@ -141,11 +149,12 @@ wanderer_pool:
     story_pitch: "Ông xin vào Trạm kèm theo 2 hộp lương khô, khẳng định sổ kho của ông sẽ giúp boong-ke tiết kiệm đáng kể."
   - id: "wan-thanh-tung"
     name: "Thanh Tùng"
+    gender: "male"
     age: 29
     origin: "Cựu lính canh gác kho dầu ngoại cảng, quen trực đêm và kiểm soát cửa"
     personality: "STERN"
     suggested_role: "GUARD"
-    portrait_key: "diverse_05"
+    portrait_key: "diverse_08"
     skills: { GUARD: 3, MAINTENANCE: 1 }
     goals: ["Giữ kỷ luật chặt chẽ để phiến quân không dám bén mảng tới hầm"]
     secrets: []
@@ -155,11 +164,12 @@ wanderer_pool:
     story_pitch: "Trạm gác cũ của anh đã bị đàn thú tràn qua. Anh đề nghị gác cửa hầm cùng Bác Sáu Tường đổi lấy suất ăn ở."
   - id: "wan-my-linh"
     name: "Mỹ Linh"
+    gender: "female"
     age: 26
     origin: "Nhân viên cấp nước đô thị, am hiểu van áp suất và lọc thô"
     personality: "ANXIOUS"
     suggested_role: "FARM_WATER"
-    portrait_key: "diverse_06"
+    portrait_key: "courier"
     skills: { FARM_WATER: 3, MAINTENANCE: 2 }
     goals: ["Ở trong tường hầm kiên cố, tránh xa mặt đất đầy bức xạ"]
     secrets: []
@@ -169,11 +179,12 @@ wanderer_pool:
     story_pitch: "Cô bị lạc đoàn gần Hầm Metro, vẫn giữ được bộ gioăng lọc nước dự phòng và mong được ở lại phụ vận hành máy lọc."
   - id: "wan-vinh-khang"
     name: "Vĩnh Khang"
+    gender: "male"
     age: 41
     origin: "Thợ điện lạnh dạo quanh Chợ Đầu Mối, từng nhận sửa radio cho nhiều phe"
     personality: "PRAGMATIC"
     suggested_role: "MAINTENANCE"
-    portrait_key: "diverse_07"
+    portrait_key: "diverse_10"
     skills: { MAINTENANCE: 2, LOGISTICS: 2 }
     goals: ["Tìm nguồn điện ổn định để sống qua mùa bão bụi"]
     secrets: ["Từng sửa bộ đàm cho một nhóm trinh sát nghi thuộc Phiến Quân Lang Thang"]
@@ -183,11 +194,12 @@ wanderer_pool:
     story_pitch: "Ông mang theo linh kiện điện tử nhặt được ở chợ hoang, xin vào boong-ke phụ sửa lưới điện và đài phát."
   - id: "wan-ngoc-tram"
     name: "Ngọc Trâm"
+    gender: "female"
     age: 22
     origin: "Sinh viên thực tập sinh học đô thị, nhanh nhẹn và hay ghi chép"
     personality: "IDEALIST"
     suggested_role: "GUARD"
-    portrait_key: "diverse_08"
+    portrait_key: "diverse_09"
     skills: { GUARD: 2, MEDICAL: 2 }
     goals: ["Ghi lại lịch sử Trạm 09 và bảo vệ cộng đồng nhỏ này tới cùng"]
     secrets: []

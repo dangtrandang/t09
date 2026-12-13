@@ -141,21 +141,20 @@ try {
       overflowXDesk: document.documentElement.scrollWidth > innerWidth
     }))()`);
 
-    // Open InvestigationModal and inspect first evidence item on Desktop
-    let modalCheck = { opened: false, inspectedAfter: 0 };
+    // Click Open Justice Tab from PriorityDesk and inspect first evidence item in full-width tab
+    let justiceCheck = { tabOpened: false, inspectedAfter: 0, hasDeadline: false };
     if (width === 1440) {
       await evalPage(`document.querySelector('.crime-case-card button')?.click()`);
-      await pause(250);
-      const opened = await evalPage(`!!document.querySelector('.investigation-modal')`);
-      await evalPage(`document.querySelector('.investigation-modal .inv-evidence-list button')?.click()`);
+      await pause(300);
+      const tabOpened = await evalPage(`!!document.querySelector('.justice-active-case')`);
+      const hasDeadline = await evalPage(`!!document.querySelector('.justice-deadline-box')`);
+      await evalPage(`document.querySelector('.justice-active-case .inv-evidence-list button')?.click()`);
       await pause(450);
-      const inspectedAfter = await evalPage(`document.querySelectorAll('.investigation-modal .inv-clue-text').length`);
-      await evalPage(`document.querySelector('.investigation-modal .modal-head button')?.click()`);
-      await pause(200);
-      modalCheck = { opened, inspectedAfter };
+      const inspectedAfter = await evalPage(`document.querySelectorAll('.justice-active-case .inv-clue-text').length`);
+      justiceCheck = { tabOpened, inspectedAfter, hasDeadline };
     }
 
-    // Open Roster -> Residents sub-tab
+    // Open Roster -> Check 5-slot paperdoll, silhouette, 1-click care buttons, and gender badge
     if (width < 600) {
       await evalPage(`Array.from(document.querySelectorAll('.mobile-bottom-nav button')).find(b => b.textContent.includes('Đội ngũ'))?.click()`);
     } else {
@@ -163,6 +162,8 @@ try {
     }
     await pause(250);
     const gearSlotsCount = await evalPage(`document.querySelectorAll('.gear-slot-box').length`);
+    const careButtonsCount = await evalPage(`document.querySelectorAll('.care-item-btn').length`);
+    const hasPaperdoll = await evalPage(`!!document.querySelector('.paperdoll-loadout')`);
     await evalPage(`Array.from(document.querySelectorAll('.roster-subtabs button')).find(x => x.textContent.includes('Cư dân Trạm'))?.click()`);
     await pause(300);
     const residentsView = await evalPage(`(() => ({
@@ -170,10 +171,12 @@ try {
       residentCards: document.querySelectorAll('.resident-card').length,
       areaButtons: document.querySelectorAll('.resident-area-btn').length,
       gearSlotsCount: ${gearSlotsCount},
+      careButtonsCount: ${careButtonsCount},
+      hasPaperdoll: ${hasPaperdoll},
       overflowXRes: document.documentElement.scrollWidth > innerWidth
     }))()`);
 
-    // Open Craft -> Warehouse Gear filters & Repair All
+    // Open Craft -> Warehouse Item Icons, Gear filters & Repair All
     if (width < 600) {
       await evalPage(`Array.from(document.querySelectorAll('.mobile-bottom-nav button')).find(b => b.textContent.includes('Chế tạo'))?.click()`);
     } else {
@@ -182,6 +185,7 @@ try {
     await pause(250);
     const craftView = await evalPage(`(() => ({
       repairAllBtn: !!(Array.from(document.querySelectorAll('.warehouse-gear-head button')).find(b => b.textContent.includes('Sửa tất cả'))),
+      itemIconsCount: document.querySelectorAll('.inventory-chip.has-icon .craft-output-icon').length,
       filterTabs: document.querySelectorAll('.warehouse-filter-bar button').length,
       overflowXCraft: document.documentElement.scrollWidth > innerWidth
     }))()`);
@@ -200,7 +204,7 @@ try {
       overflowXWorld: document.documentElement.scrollWidth > innerWidth
     }))()`);
 
-    results.push({ width, desk, modalCheck, residentsView, craftView, worldView });
+    results.push({ width, desk, justiceCheck, residentsView, craftView, worldView });
   }
 
   ws.close();
@@ -223,8 +227,11 @@ try {
         r.residentsView.residentCards !== 4 ||
         r.residentsView.areaButtons !== 20 ||
         r.residentsView.gearSlotsCount !== 5 ||
+        r.residentsView.careButtonsCount < 1 ||
+        !r.residentsView.hasPaperdoll ||
         r.residentsView.overflowXRes ||
         !r.craftView.repairAllBtn ||
+        r.craftView.itemIconsCount < 1 ||
         r.craftView.filterTabs !== 4 ||
         r.craftView.overflowXCraft ||
         !r.worldView.identityBanner ||
@@ -232,8 +239,9 @@ try {
         r.worldView.endingCards !== 3 ||
         r.worldView.overflowXWorld,
     ) ||
-    !results[0]?.modalCheck.opened ||
-    results[0]?.modalCheck.inspectedAfter < 1;
+    !results[0]?.justiceCheck.tabOpened ||
+    !results[0]?.justiceCheck.hasDeadline ||
+    results[0]?.justiceCheck.inspectedAfter < 1;
 
   if (failed) process.exitCode = 1;
 } finally {
