@@ -327,7 +327,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
         <div className="admin-subrow">
           <h2>Quản trị &amp; Mô phỏng Trạm 09</h2>
           <div className="inline-actions">
-            <strong className={`stamp ${authStatus==='valid'?'stamp-ok':authStatus==='invalid'?'stamp-danger':''}`}>
+            <strong className={authStatus==='invalid'?'stamp stamp-danger':`status-tag ${authStatus==='valid'?'is-ok':''}`}>
               {authStatus==='checking'?'ĐANG KIỂM TRA...':authStatus==='valid'?'ĐÃ XÁC THỰC HỢP LỆ':authStatus==='invalid'?'TOKEN KHÔNG HỢP LỆ':'CHƯA XÁC THỰC'}
             </strong>
             {authStatus === 'valid' && (

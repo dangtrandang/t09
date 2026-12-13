@@ -304,7 +304,7 @@ export function ActivityDossier({
                   <span className="awakening-badge">✦ THỨC TỈNH {AWAKENING_ROMAN[awakeningStage] || awakeningStage}</span>
                 )}
               </div>
-              <span className={`stamp ${s.status === 'IDLE' ? 'stamp-ok' : 'stamp-warn'}`}>
+              <span className={`status-tag ${s.status === 'IDLE' ? 'is-ok' : 'is-warn'}`}>
                 {STATUS_LABELS[s.status] || s.status}
               </span>
             </div>
@@ -417,7 +417,7 @@ export function ActivityDossier({
               <section className="scav-card scav-awaken-card">
                 <div className="awakening-head">
                   <div className="sub-label">Người Thức Tỉnh ({awaken.stage}/{awaken.max_stage})</div>
-                  {awaken.stage > 0 && <span className="stamp stamp-ok">ĐÃ THỨC TỈNH</span>}
+                  {awaken.stage > 0 && <span className="status-tag is-ok">Đã thức tỉnh</span>}
                 </div>
                 {awaken.next_stage ? (
                   <>
@@ -920,7 +920,7 @@ export function ActivityDossier({
                         <span className="card-kicker">NHÀ CHÍNH · TIẾN TRÌNH THẾ GIỚI</span>
                         <h3>{coreName}</h3>
                       </div>
-                      <span className="stamp stamp-steel">WORLD CẤP {coreLevel}/{maxBuildingLevel}</span>
+                      <span className="meta-note">World Cấp {coreLevel}/{maxBuildingLevel}</span>
                     </div>
                   </div>
                   <div className="command-core-stats">
@@ -1041,8 +1041,8 @@ export function ActivityDossier({
                     <div className="building-body">
                       <div className="card-head">
                         <h3>{name}</h3>
-                        <span className={`stamp ${isNotBuilt ? '' : 'stamp-steel'}`}>
-                          {isNotBuilt ? 'CHƯA XÂY' : `Cấp ${b.level}/${maxBuildingLevel}`}
+                        <span className={isNotBuilt ? 'status-tag' : 'meta-note'}>
+                          {isNotBuilt ? 'Chưa xây' : `Cấp ${b.level}/${maxBuildingLevel}`}
                         </span>
                       </div>
                       <p className="meta-line">
@@ -1388,7 +1388,7 @@ export function ActivityDossier({
                           Sĩ số: <strong>{community.living_count}/{community.capacity}</strong> chỗ ở (Xây/nâng Khu Trú Ẩn Dân Cư Cấp 1–10, tối đa 72 cư dân · tỷ lệ 1:3) · Bảo vệ thủ Trạm: <strong>{community.assigned_guard_count}</strong>
                         </p>
                       </div>
-                      <span className="stamp stamp-ok">REALCHILL · AN TOÀN OFFLINE</span>
+                      <span className="status-tag is-ok">RealChill · An toàn offline</span>
                     </div>
                     <div className="residents-bonus-chips">
                       <span className="bonus-chip">Điện +{bonuses.maintenancePowerBonus ?? 0}/ngày</span>
@@ -1426,7 +1426,7 @@ export function ActivityDossier({
                             <div className="resident-card-meta">
                               <div className="card-head">
                                 <h4>{r.name} · {r.gender === 'female' ? 'Nữ' : 'Nam'} · {r.age}t</h4>
-                                <span className={`stamp ${r.status === 'ACTIVE' ? 'stamp-ok' : 'stamp-warn'}`}>
+                                <span className={`status-tag ${r.status === 'ACTIVE' ? 'is-ok' : 'is-warn'}`}>
                                   {r.status === 'ACTIVE' ? 'ĐANG LÀM VIỆC' : r.status === 'INJURED' ? 'BỊ THƯƠNG' : r.status}
                                 </span>
                               </div>
@@ -1490,7 +1490,7 @@ export function ActivityDossier({
                       <h3>Ứng viên chiêu mộ · Trạm Radio</h3>
                       <p>Làm mới đợt ứng viên sau: <strong>{poolCountdown}</strong></p>
                     </div>
-                    <span className="stamp stamp-steel">{recruitCandidates.length} HỒ SƠ</span>
+                    <span className="meta-note">{recruitCandidates.length} hồ sơ</span>
                   </div>
                   <div className={`recruit-status-bar ${rosterFull ? 'is-full' : ''}`}>
                     <strong>Quân số: {livingScavengers.length}/{maxLiving}</strong>
@@ -1651,7 +1651,7 @@ export function ActivityDossier({
                       <li key={e.id}>
                         <strong>{scavById.get(e.scavenger_id)?.name || 'Nhân sự'}</strong> →{' '}
                         <span>{m.zoneName}</span> ·{' '}
-                        <span className="stamp stamp-warn">{m.phaseLabel}</span> ·{' '}
+                        <span className="status-tag is-warn">{m.phaseLabel}</span> ·{' '}
                         <strong>{m.remainingText}</strong>{' '}
                         {e.phase !== 'WAITING_ORDER' && <span className="muted">(về ~{m.etaText})</span>}
                       </li>
@@ -1711,7 +1711,7 @@ export function ActivityDossier({
                     <SketchFrame category="zones" id={z.id} title={z.name} />
                     <div className="card-head">
                       <h3>{z.name}</h3>
-                      {unlockReasons.length>0&&<span className="stamp stamp-danger">CHƯA MỞ KHÓA</span>}{!unlockReasons.length&&stasisLocked&&<span className="stamp stamp-danger">KHÓA DO TÊ LIỆT</span>}
+                      {unlockReasons.length>0&&<span className="status-tag">Chưa mở khóa</span>}{!unlockReasons.length&&stasisLocked&&<span className="stamp stamp-danger">KHÓA DO TÊ LIỆT</span>}
                     </div>
                     <p className="zone-tier">{TIER_LABELS[z.tier] || `Cấp ${z.tier}`}</p>
                     {unlockReasons.length>0&&<div className="zone-unlock-warning"><strong>Điều kiện mở khóa:</strong> {unlockReasons.join(' ')}</div>}
@@ -1863,7 +1863,7 @@ export function ActivityDossier({
                         Ghi nhận thực địa theo cơ chế Sương mù (Fog-of-War): chỉ mở hồ sơ đặc tính, điểm yếu và vật phẩm rơi sau khi đội Scavenger chạm trán ngoài thực địa.
                       </p>
                     </div>
-                    <span className="stamp stamp-steel">ĐÃ KHÁM PHÁ {bestiary.discovered_count}/{bestiary.total_count}</span>
+                    <span className="meta-note">Đã khám phá {bestiary.discovered_count}/{bestiary.total_count}</span>
                   </div>
                   <div className="supply-filter-bar" role="tablist" aria-label="Lọc chủng loại Sổ Tay">
                     {(
@@ -1898,7 +1898,7 @@ export function ActivityDossier({
                             <div className="bestiary-card-body">
                               <div className="card-head">
                                 <h3>??? · Chưa ghi nhận</h3>
-                                <span className="stamp">{groupLabel}</span>
+                                <span className="meta-note">{groupLabel}</span>
                               </div>
                               <p className="meta-line">Xuất hiện từ World Cấp {sp.min_world_tier}</p>
                               <p className="muted">Chưa có dữ liệu thực địa. Hãy cử Scavenger thám hiểm để khám phá chủng loài, đặc tính và điểm yếu.</p>
@@ -1923,7 +1923,7 @@ export function ActivityDossier({
                           <div className="bestiary-card-body">
                             <div className="card-head">
                               <h3>{sp.name}</h3>
-                              <span className="stamp stamp-steel">{groupLabel}</span>
+                              <span className="meta-note">{groupLabel}</span>
                             </div>
                             <p className="meta-line">
                               World Cấp {sp.min_world_tier}+ · Lực nền <strong>{sp.base_power}</strong> · Gặp <strong>{sp.encounters_count}</strong> · Hạ <strong>{sp.defeats_count}</strong>
@@ -1956,7 +1956,7 @@ export function ActivityDossier({
             <section id="supply-ledger-section" className="supply-ledger-sheet dossier-sheet" aria-label="Sổ Kiểm Kê Vật Tư và Tài Nguyên">
               <div className="card-head">
                 <h2>Sổ Kiểm Kê Vật Tư &amp; Tài Nguyên</h2>
-                <span className="stamp stamp-steel">{filteredSupplyHistory.length} GHI NHẬN</span>
+                <span className="meta-note">{filteredSupplyHistory.length} ghi nhận</span>
               </div>
               <p className="meta-line">
                 Nhật ký đối soát mọi biến động vật tư, trang bị và tài nguyên đã nhập/xuất kho theo giờ mô phỏng.
@@ -2044,8 +2044,8 @@ export function ActivityDossier({
                     <h3>{data.station_identity.name}</h3>
                     <p className="meta-line">{data.station_identity.tagline}</p>
                   </div>
-                  <span className="stamp stamp-steel">
-                    {data.station_identity.total_decisions} QUYẾT ĐỊNH · NIỀM TIN TB {data.station_identity.average_resident_trust}
+                  <span className="meta-note">
+                    {data.station_identity.total_decisions} quyết định · Niềm tin TB {data.station_identity.average_resident_trust}
                   </span>
                 </div>
                 <div className="identity-effects">
@@ -2074,7 +2074,7 @@ export function ActivityDossier({
               <section className="endings-sheet dossier-sheet" aria-label="Hồi kết Tháp Phát Sóng">
                 <div className="card-head">
                   <h2>Hồi kết "Ngày Tắt Lưới" · Tháp Phát Sóng</h2>
-                  <span className={`stamp ${data.broadcast_endings.completed_ending ? 'stamp-ok' : data.broadcast_endings.ready ? 'stamp-warn' : 'stamp-steel'}`}>
+                  <span className={data.broadcast_endings.completed_ending ? 'stamp stamp-ok' : data.broadcast_endings.ready ? 'stamp stamp-warn' : 'meta-note'}>
                     {data.broadcast_endings.completed_ending
                       ? 'ĐÃ PHÁT TẦN SỐ CUỐI'
                       : data.broadcast_endings.ready
@@ -2169,8 +2169,8 @@ export function ActivityDossier({
                       <div className="vault-item" key={v.id}>
                         <p className="meta-line">
                           <strong>{v.kind === 'vault_lore_fragment' ? 'Hộp đen nhật ký' : v.kind === 'vault_radio_signal' ? 'Tín hiệu cứu hộ' : 'Tủ sắt niêm phong'}</strong>{' '}
-                          <span className={`stamp ${v.status === 'CLAIMED' ? 'stamp-ok' : 'stamp-steel'}`}>
-                            {v.status === 'CLAIMED' ? 'ĐÃ MỞ' : 'CHỜ GIẢI MÃ'}
+                          <span className={`status-tag ${v.status === 'CLAIMED' ? 'is-ok' : 'is-steel'}`}>
+                            {v.status === 'CLAIMED' ? 'Đã mở' : 'Chờ giải mã'}
                           </span>
                         </p>
                         {payload?.pages && <p className="card-desc">{payload.pages.join(' ')}</p>}
@@ -2245,7 +2245,7 @@ export function ActivityDossier({
                       <article className="story-tape-card" key={t.tape_id}>
                         <div className="card-head">
                           <strong>CHƯƠNG {String(t.chapter || 0).padStart(2, '0')} · {t.title}</strong>
-                          {t.zone_hint && <span className="stamp stamp-steel">{t.zone_hint}</span>}
+                          {t.zone_hint && <span className="meta-note">{t.zone_hint}</span>}
                         </div>
                         {t.speaker && <p className="story-tape-speaker">Nguồn ghi âm: {t.speaker}</p>}
                         <p className="story-tape-body">{t.lore_text}</p>
@@ -2263,7 +2263,7 @@ export function ActivityDossier({
                       <div className="vault-item" key={n.id}>
                         <p className="meta-line">
                           <strong>{n.radio_headline}</strong>{' '}
-                          <span className={`stamp ${n.status === 'RESOLVED' ? 'stamp-ok' : 'stamp-steel'}`}>
+                          <span className={`status-tag ${n.status === 'RESOLVED' ? 'is-ok' : 'is-steel'}`}>
                             {NEWS_SOURCE_LABELS[n.source] || n.source}
                           </span>
                         </p>

@@ -152,11 +152,11 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
         </pre>
       </section>
 
-      {returnReports.length > 0 && <section className="priority-group return-reports"><div className="group-title">Báo cáo chuyến đi vừa về ({returnReports.length})</div>{returnReports.map((r:any) => <article className="desk-slip return-report-card" key={r.id}><div className="card-head"><h3>Phiếu kết quả · {r.scavenger_name}</h3><span className="stamp stamp-ok">ĐÃ VỀ TRẠM</span></div><p className="meta-line">Khu vực: <strong>{r.zone_name}</strong> · Thời lượng: {Math.round(Number(r.duration_ms||0)/60000)} phút</p><h4>Nhật ký hành trình</h4><ol className="journey-log">{(r.journey_logs||[]).map((log:any,i:number)=><li key={i}><time>{new Date(Number(log.at)).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time> {log.text}</li>)}</ol>{r.gained_gear?.length>0&&<div className="recovered-gear"><strong>Trang bị thu được:</strong> {r.gained_gear.map((g:any)=>`${g.name} (${g.rarity})`).join(', ')}</div>}{r.recovered_gear?.length>0&&<div className="recovered-gear"><strong>Di vật đã thu hồi:</strong> {r.recovered_gear.map((g:any)=>g.name).join(', ')} (từ tín hiệu của {r.recovered_from})</div>}<h4>Chiến lợi phẩm</h4><p>{r.loot_empty?'Không thu được vật phẩm nào':(r.loot||[]).map((x:any)=>`${data.catalogs?.items?.[x.item_id]?.name||x.item_id} ×${x.qty}`).join(', ')}</p><p className="meta-line">Thay đổi: Máu {r.stat_changes?.hp>=0?'+':''}{r.stat_changes?.hp} · Thể lực {r.stat_changes?.stamina>=0?'+':''}{r.stat_changes?.stamina} · Tinh thần {r.stat_changes?.morale>=0?'+':''}{r.stat_changes?.morale} · Nhiễm xạ {r.stat_changes?.radiation>=0?'+':''}{r.stat_changes?.radiation}</p><button className="btn" type="button" disabled={busyKey===`ack-${r.id}`} onClick={()=>onAction(`ack-${r.id}`,`/api/actions/expedition-report/${r.id}/ack`,{},'Đã lưu báo cáo hành trình vào sổ.')}>Đã xem · Lưu sổ</button></article>)}</section>}
+      {returnReports.length > 0 && <section className="priority-group return-reports"><div className="group-title">Báo cáo chuyến đi vừa về ({returnReports.length})</div>{returnReports.map((r:any) => <article className="desk-slip return-report-card" key={r.id}><div className="card-head"><h3>Phiếu kết quả · {r.scavenger_name}</h3><span className="status-tag is-ok">Đã về trạm</span></div><p className="meta-line">Khu vực: <strong>{r.zone_name}</strong> · Thời lượng: {Math.round(Number(r.duration_ms||0)/60000)} phút</p><h4>Nhật ký hành trình</h4><ol className="journey-log">{(r.journey_logs||[]).map((log:any,i:number)=><li key={i}><time>{new Date(Number(log.at)).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time> {log.text}</li>)}</ol>{r.gained_gear?.length>0&&<div className="recovered-gear"><strong>Trang bị thu được:</strong> {r.gained_gear.map((g:any)=>`${g.name} (${g.rarity})`).join(', ')}</div>}{r.recovered_gear?.length>0&&<div className="recovered-gear"><strong>Di vật đã thu hồi:</strong> {r.recovered_gear.map((g:any)=>g.name).join(', ')} (từ tín hiệu của {r.recovered_from})</div>}<h4>Chiến lợi phẩm</h4><p>{r.loot_empty?'Không thu được vật phẩm nào':(r.loot||[]).map((x:any)=>`${data.catalogs?.items?.[x.item_id]?.name||x.item_id} ×${x.qty}`).join(', ')}</p><p className="meta-line">Thay đổi: Máu {r.stat_changes?.hp>=0?'+':''}{r.stat_changes?.hp} · Thể lực {r.stat_changes?.stamina>=0?'+':''}{r.stat_changes?.stamina} · Tinh thần {r.stat_changes?.morale>=0?'+':''}{r.stat_changes?.morale} · Nhiễm xạ {r.stat_changes?.radiation>=0?'+':''}{r.stat_changes?.radiation}</p><button className="btn" type="button" disabled={busyKey===`ack-${r.id}`} onClick={()=>onAction(`ack-${r.id}`,`/api/actions/expedition-report/${r.id}/ack`,{},'Đã lưu báo cáo hành trình vào sổ.')}>Đã xem · Lưu sổ</button></article>)}</section>}
 
       {!hasUrgent && (
         <div className="empty-desk">
-          <span className="stamp stamp-ok">ỔN ĐỊNH</span>
+          <span className="status-tag is-ok">Ổn định</span>
           <p>Hiện chưa có sự vụ khẩn chờ ký — Trạm đang vận hành ổn định.</p>
         </div>
       )}
@@ -183,7 +183,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
               <article className="desk-slip news-result-card" key={r.id}>
                 <div className="card-head">
                   <h3>Phiếu kết quả · {r.encounter_title || r.radio_headline}</h3>
-                  <span className="stamp stamp-ok">ĐÃ XỬ LÝ</span>
+                  <span className="status-tag is-ok">Đã xử lý</span>
                 </div>
                 <p className="meta-line">
                   Phương án: <strong>{choiceTitle}</strong>
@@ -250,7 +250,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                 <article className="desk-slip news-signal-card news-executing-card" key={sig.id}>
                   <div className="card-head">
                     <h3>{sig.encounter_title || sig.radio_headline}</h3>
-                    <span className="stamp stamp-warn">{sig.executing_label || 'ĐANG DÒ TỌA ĐỘ / THU HỒI'}</span>
+                    <span className="status-tag is-warn">{sig.executing_label || 'Đang dò tọa độ / thu hồi'}</span>
                   </div>
                   <p className="meta-line">
                     Phương án đang triển khai:{' '}
@@ -285,7 +285,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
               <article className="desk-slip news-signal-card" key={sig.id}>
                 <div className="card-head">
                   <h3>{sig.encounter_title || sig.radio_headline}</h3>
-                  <span className="stamp stamp-steel">{NEWS_SOURCE_LABELS[sig.source] || 'SÓNG ĐÀI 09'}</span>
+                  <span className="meta-note">{NEWS_SOURCE_LABELS[sig.source] || 'Sóng Đài 09'}</span>
                 </div>
                 <p className="card-desc">{sig.encounter_body}</p>
                 <div className="action-stack">
@@ -359,7 +359,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                   <div className="wanderer-card-info">
                     <div className="card-head">
                       <h3>{w.name} ({w.gender === 'female' ? 'Nữ' : 'Nam'} · {w.age} tuổi)</h3>
-                      <span className="stamp stamp-warn">XIN TRÚ</span>
+                      <span className="status-tag is-warn">Xin trú</span>
                     </div>
                     <p className="meta-line">
                       Sở trường: <strong>{roleName}</strong> · Hạn chờ: <strong>{remaining}</strong>
@@ -524,7 +524,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
               <article className="desk-slip foreshadow-card" key={t.threat_system}>
                 <div className="card-head">
                   <h3>{latestClue?.title || `Dấu hiệu ${t.name}`}</h3>
-                  <span className="stamp stamp-warn">ÁP LỰC {t.pressure}/{t.max_pressure}</span>
+                  <span className="status-tag is-warn">Áp lực {t.pressure}/{t.max_pressure}</span>
                 </div>
                 <p className="card-desc">
                   {latestClue?.detail || `Áp lực từ ${t.name} đang tăng dần quanh Trạm 09.`}
@@ -680,7 +680,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                 <article className="desk-slip order-card vault-order-card" key={e.id}>
                   <div className="card-head">
                     <h3>{zone?.name || 'Khu vực thực địa'} · {vaultKindLabel}</h3>
-                    <span className="stamp stamp-steel">KHO BÍ MẬT</span>
+                    <span className="status-tag is-steel">Kho bí mật</span>
                   </div>
                   <p className="meta-line">
                     Nhân sự: <strong>{scav?.name || 'Chưa rõ'}</strong> · {waitingLabel}
@@ -745,9 +745,9 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                 </p>
                 <p className="encounter-detail">
                   {encounterTitle}
-                  {enc?.newlyDiscovered && <span className="stamp stamp-ok">MỚI VÀO SỔ TAY</span>}
+                  {enc?.newlyDiscovered && <span className="status-tag is-ok">Mới vào sổ tay</span>}
                   {enc?.enemyRankLabel && (
-                    <span className={`stamp ${enc.enemyRank === 'APEX' || enc.enemyRank === 'ALPHA' ? 'stamp-danger' : enc.enemyRank === 'ELITE' ? 'stamp-warn' : 'stamp-steel'}`}>
+                    <span className={enc.enemyRank === 'APEX' || enc.enemyRank === 'ALPHA' ? 'stamp stamp-danger' : `status-tag ${enc.enemyRank === 'ELITE' ? 'is-warn' : 'is-steel'}`}>
                       {enc.enemyRankLabel}
                     </span>
                   )}
@@ -897,7 +897,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                 <div className="offer-card-body">
                   <div className="card-head">
                     <h3>{npcDef?.name || 'Khách ngoài trạm'}</h3>
-                    <span className="stamp stamp-steel">GIAO DỊCH</span>
+                    <span className="status-tag is-steel">Giao dịch</span>
                   </div>
                   {giveEntries.length > 0 && receiveEntries.length > 0 ? (
                     <div className="offer-trade-visual" aria-label={offerDef?.label || 'Trao đổi vật tư'}>

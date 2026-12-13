@@ -234,7 +234,7 @@ export function PwaPushPanel() {
           <span className="sub-label">Thiết bị Chỉ huy · Ứng dụng &amp; Tín hiệu đẩy</span>
           <div className="pwa-push-status-row">
             <span className={`push-status-badge ${statusTone}`}>{statusText}</span>
-            {standalone && <span className="stamp stamp-ok">ĐANG CHẠY DẠNG APP</span>}
+            {standalone && <span className="status-tag is-ok">Đang chạy dạng App</span>}
           </div>
         </div>
         <div className="pwa-push-actions">

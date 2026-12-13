@@ -167,7 +167,7 @@ export function TopCommandBar({
           <div className="meta-row">
             <span>{formatDayClock(data.world.simulatedClockUtcMs)}</span>
             <span className={`day-period-badge is-${dayPeriod.toLowerCase()}`}>{dayPeriodLabel}</span>
-            <span className="stamp stamp-steel" title="Nâng Trung Tâm Chỉ Huy Trạm 09 để mở rộng Tầng Thế Giới (1–10)">World Cấp {worldTier}/{maxBuildingLevel}</span>
+            <span className="meta-note" title="Nâng Trung Tâm Chỉ Huy Trạm 09 để mở rộng Tầng Thế Giới (1–10)">World Cấp {worldTier}/{maxBuildingLevel}</span>
             {Number(data.world.time_scale || 1) > 1 && <span className="stamp stamp-danger">TỐC ĐỘ MÔ PHỎNG: {data.world.time_scale}x</span>}
             <span className="meta-sep" aria-hidden="true">·</span>
             <div className="weather-trigger-wrap" ref={weatherRef}>

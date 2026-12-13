@@ -4,6 +4,18 @@ Tất cả các thay đổi đáng chú ý qua từng phiên bản / cột mốc
 
 ---
 
+## [M15.1] — 2026-12-13
+### Đã thay đổi
+- **Đại tu thị giác Hồ sơ mở — Gỡ lạm dụng border/hình hộp (`web/src/style.css`):**
+  - Giảm số selector đóng khung 4 cạnh từ **83 → 21**, hạ độ gắt đường kẻ (`--rule-soft`, `--rule`, `--rule-strong`) để chấm dứt cảm giác hộp lồng hộp 3–4 tầng trên các tờ hồ sơ, sub-card, KPI cell, dòng lịch sử, chip và bảng điều khiển; thay bằng phân tầng sắc độ giấy, bóng đổ mềm và đường kẻ sổ cái mảnh.
+  - **Bỏ hoàn toàn nền màu bọc nguyên liệu & ô nền vuông quanh icon nguyên liệu** (`.cost-pill`, `.craft-output-icon`, `.craft-icon-*`, `.supply-chip`, `.news-delta-chip`, `.scav-chip`): các danh sách chi phí/vật tư hiển thị sạch gọn chỉ gồm **icon nét mực + tên nguyên liệu + số lượng** (thiếu hiện chữ đỏ, nhận thêm hiện chữ xanh).
+- **Phân cấp lại 3 tầng Dấu mộc trên toàn UI (`TopCommandBar.tsx`, `PriorityDesk.tsx`, `ActivityDossier.tsx`, `InvestigationPanel.tsx`, `PwaPushPanel.tsx`, `AdminConsole.tsx`):**
+  - **Tầng 1 — Dấu mộc thật (`.stamp`):** chỉ giữ cho tình huống trọng yếu, khẩn cấp hoặc phán quyết (Khủng hoảng, Hết hạn giai đoạn 1, Khóa tê liệt điện, Án hình sự & phán quyết tư pháp, Xung đột nội bộ, Lệnh `CHỜ CHỈ THỊ` & Boss `APEX`/`ALPHA`, Chờ đóng dấu báo cáo 5 phần, Liệt sĩ `ĐÃ HY SINH`, Kết cục phát sóng sẵn sàng/hoàn thành, Cảnh báo tốc độ mô phỏng `Nx`).
+  - **Tầng 2 — Nhãn trạng thái phẳng (`.status-tag`):** không viền 4 cạnh, không xoay nghiêng — dùng cho trạng thái thường ngày (`Sẵn sàng`, `Đang đi`, `Ổn định`, `Đã xử lý`, `Xin trú`, `Giao dịch`, `Kho bí mật`, `Chưa mở khóa`, `Đã thức tỉnh`, `Mới vào sổ tay`, `Gần hiện trường / Ngoại phạm`, `Đang chạy dạng App`...).
+  - **Tầng 3 — Metadata & Bộ đếm thuần chữ (`.meta-note`):** không nền, không viền — dùng cho cấp độ & số đếm (`World Cấp X/10`, `Cấp X/10` của 10 công trình, `X hồ sơ`, `X ghi nhận`, `Đã khám phá X/Y`, tên nhóm Bestiary, tên nguồn `Sóng Đài 09`, `zone_hint`).
+
+---
+
 ## [M15] — 2026-12-13
 ### Đã thêm
 - **Nhà Chính `Trung Tâm Chỉ Huy Trạm 09` (`command_core`, Cấp 1 → 10) & Tiến trình World Tier (`021_m15_world_tier_bestiary.sql`, `config/buildings.yaml`, `src/engine/station.ts`):**

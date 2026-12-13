@@ -52,8 +52,8 @@ export function InvestigationPanel({
             Mở tối đa 1 vụ/lần · Hạn xử lý <strong>72 giờ</strong> (quá hạn tự chuyển Án treo).
           </p>
         </div>
-        <span className={`stamp ${activeCase ? 'stamp-danger' : 'stamp-ok'}`}>
-          {activeCase ? '1 VỤ ĐANG MỞ' : 'KHÔNG CÓ ÁN'}
+        <span className={activeCase ? 'stamp stamp-danger' : 'status-tag is-ok'}>
+          {activeCase ? '1 VỤ ĐANG MỞ' : 'Không có án'}
         </span>
       </div>
 
@@ -140,7 +140,7 @@ export function InvestigationPanel({
                     {statement ? (
                       <>
                         <p className="inv-quote">{statement.statement_text}</p>
-                        <span className={`stamp ${statement.was_present ? 'stamp-warn' : 'stamp-ok'}`}>
+                        <span className={`status-tag ${statement.was_present ? 'is-warn' : 'is-ok'}`}>
                           {statement.was_present ? 'Gần hiện trường' : 'Ngoại phạm'}
                         </span>
                       </>
