@@ -16,6 +16,7 @@ import {
   localizeSignalChoice,
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
+import { CraftOutputIcon } from './CraftOutputIcon';
 import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
 import { cleanJourneyLogs } from '../lib/journey';
 
@@ -874,11 +875,15 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
 
       {/* 5. Đề nghị từ NPC bên ngoài */}
       {npcOffers.length > 0 && (() => {
+        const invMap = new Map<string, number>((data.inventory ?? []).map((i: any) => [i.item_id, Number(i.quantity)]));
         const renderOfferCard = (o: any) => {
           const npcDef = npcs[o.npc_id];
           const offerDef = npcDef?.offers?.find((x: any) => x.id === o.offer_id);
           const remaining = `Còn ${formatCountdown(o.expires_at_utc_ms, nowMs)}${realRemainingLabel(Number(o.expires_at_utc_ms))}`;
           const reqKey = `offer-${o.id}`;
+          const giveEntries = Object.entries(offerDef?.give ?? {}) as [string, number][];
+          const receiveEntries = Object.entries(offerDef?.receive ?? {}) as [string, number][];
+          const canAfford = giveEntries.every(([id, q]) => (invMap.get(id) ?? 0) >= Number(q));
           return (
             <article className="note-slip offer-card" key={o.id}>
               <div className="offer-card-layout">
@@ -894,23 +899,51 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                     <h3>{npcDef?.name || 'Khách ngoài trạm'}</h3>
                     <span className="stamp stamp-steel">GIAO DỊCH</span>
                   </div>
-                  <p className="card-desc">{offerDef?.label || 'Đề nghị trao đổi vật tư'}</p>
-                  <p className="meta-line">Thời hạn: <strong>{remaining}</strong></p>
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={busyKey === reqKey}
-                    onClick={() =>
-                      onAction(
-                        reqKey,
-                        `/api/actions/npc/${o.npc_id}/offer`,
-                        { offerId: o.offer_id },
-                        `Đã chấp nhận đề nghị từ ${npcDef?.name || 'NPC bên ngoài'}.`
-                      )
-                    }
-                  >
-                    {busyKey === reqKey ? 'Đang xác nhận...' : 'Chấp nhận trao đổi'}
-                  </button>
+                  {giveEntries.length > 0 && receiveEntries.length > 0 ? (
+                    <div className="offer-trade-visual" aria-label={offerDef?.label || 'Trao đổi vật tư'}>
+                      <div className="offer-trade-side">
+                        {giveEntries.map(([id, qty]) => {
+                          const have = invMap.get(id) ?? 0;
+                          const short = have < Number(qty);
+                          return (
+                            <span key={`g-${id}`} className={`cost-pill has-icon ${short ? 'is-short' : ''}`} title={`Giao ${itemLabel(id)} (có ${have})`}>
+                              <CraftOutputIcon itemId={id} label={itemLabel(id)} size="xs" />
+                              <span>{itemLabel(id)} ×{qty}{short ? ` (${have})` : ''}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                      <span className="offer-trade-arrow" aria-hidden="true">→</span>
+                      <div className="offer-trade-side">
+                        {receiveEntries.map(([id, qty]) => (
+                          <span key={`r-${id}`} className="cost-pill has-icon is-gain" title={`Nhận ${itemLabel(id)}`}>
+                            <CraftOutputIcon itemId={id} label={itemLabel(id)} size="xs" />
+                            <span>{itemLabel(id)} ×{qty}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="card-desc">{offerDef?.label || 'Đề nghị trao đổi vật tư'}</p>
+                  )}
+                  <div className="offer-card-foot">
+                    <span className="meta-line">Hạn: <strong>{remaining}</strong></span>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${canAfford ? 'btn-primary' : ''}`}
+                      disabled={busyKey === reqKey}
+                      onClick={() =>
+                        onAction(
+                          reqKey,
+                          `/api/actions/npc/${o.npc_id}/offer`,
+                          { offerId: o.offer_id },
+                          `Đã chấp nhận đề nghị từ ${npcDef?.name || 'NPC bên ngoài'}.`
+                        )
+                      }
+                    >
+                      {busyKey === reqKey ? 'Đang đổi...' : 'Chấp nhận trao đổi'}
+                    </button>
+                  </div>
                 </div>
               </div>
             </article>

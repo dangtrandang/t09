@@ -940,10 +940,20 @@ export function ActivityDossier({
                         ⚠ Lưu ý: Khi hoàn tất nâng Nhà Chính lên Cấp {coreBuilding.next_level}, toàn bộ Quái/Thực vật/Phiến quân ngoài vùng sẽ mạnh thêm +{nextEnemyScale}% và mở khóa sinh vật bậc cao mới.
                       </span>
                       <strong>Chi phí:</strong>
-                      <span>
-                        {coreItems.map(x => <span key={x.id} className={x.have < x.qty ? 'cost-shortage' : ''}>{itemName(x.id)} ×{x.qty} ({x.have})</span>)}
-                        {corePower > 0 && <span className={Number(res.power) < corePower ? 'cost-shortage' : ''}>Điện ×{corePower} ({res.power})</span>}
-                      </span>
+                      <div className="candidate-cost-pills">
+                        {coreItems.map(x => (
+                          <span key={x.id} className={`cost-pill has-icon ${x.have < x.qty ? 'is-short' : ''}`}>
+                            <CraftOutputIcon itemId={x.id} label={itemName(x.id)} size="xs" />
+                            <span>{itemName(x.id)} ×{x.qty} ({x.have})</span>
+                          </span>
+                        ))}
+                        {corePower > 0 && (
+                          <span className={`cost-pill has-icon ${Number(res.power) < corePower ? 'is-short' : ''}`}>
+                            <CraftOutputIcon itemId="battery_cell" label="Điện" size="xs" />
+                            <span>Điện ×{corePower} ({res.power})</span>
+                          </span>
+                        )}
+                      </div>
                     </div>
                   )}
                   {activeUpgrade?.target_id === 'command_core' && (
@@ -1039,7 +1049,7 @@ export function ActivityDossier({
                         Trạng thái: <strong>{BUILDING_STATUS_LABELS[b.status] || b.status}</strong>
                         {!isNotBuilt && <> · Tình trạng: <strong>{CONDITION_LABELS[b.condition] || b.condition}</strong></>}
                       </p>
-                      {!isMax && <div className="upgrade-preview"><strong>{isNotBuilt ? 'Xây Cấp 1:' : `Cấp ${b.next_level}:`}</strong><span>{effectText} · {Number(b.upgrade_duration_minutes)>=60?`${Number(b.upgrade_duration_minutes)/60} giờ`:`${b.upgrade_duration_minutes} phút`}</span><strong>Chi phí:</strong><span>{upgradeItems.map(x=><span key={x.id} className={x.have<x.qty?'cost-shortage':''}>{itemName(x.id)} ×{x.qty} ({x.have})</span>)}{upgradePower>0&&<span className={Number(res.power)<upgradePower?'cost-shortage':''}>Điện ×{upgradePower} ({res.power})</span>}</span></div>}
+                      {!isMax && <div className="upgrade-preview"><strong>{isNotBuilt ? 'Xây Cấp 1:' : `Cấp ${b.next_level}:`}</strong><span>{effectText} · {Number(b.upgrade_duration_minutes)>=60?`${Number(b.upgrade_duration_minutes)/60} giờ`:`${b.upgrade_duration_minutes} phút`}</span><strong>Chi phí:</strong><div className="candidate-cost-pills">{upgradeItems.map(x=><span key={x.id} className={`cost-pill has-icon ${x.have<x.qty?'is-short':''}`}><CraftOutputIcon itemId={x.id} label={itemName(x.id)} size="xs" /><span>{itemName(x.id)} ×{x.qty} ({x.have})</span></span>)}{upgradePower>0&&<span className={`cost-pill has-icon ${Number(res.power)<upgradePower?'is-short':''}`}><CraftOutputIcon itemId="battery_cell" label="Điện" size="xs" /><span>Điện ×{upgradePower} ({res.power})</span></span>}</div></div>}
                       {activeUpgrade?.target_id===b.building_id&&<div className="station-job-banner"><strong>{activeUpgrade.target_level === 1 ? 'ĐANG XÂY DỰNG · CẤP 1' : `ĐANG THI CÔNG NÂNG CẤP · CẤP ${activeUpgrade.target_level}`}</strong><span>Còn {formatCountdown(Number(activeUpgrade.finishes_at_utc_ms),nowMs)}{formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale)?` · ${formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale)} ở ${timeScale}x`:''}</span><progress max="100" value={Math.min(100,Math.max(0,((nowMs-Number(activeUpgrade.started_at_utc_ms))/(Number(activeUpgrade.finishes_at_utc_ms)-Number(activeUpgrade.started_at_utc_ms)))*100))}/></div>}
                       {isMax && <p className="muted">Công trình đã đạt cấp tối đa {maxBuildingLevel}/{maxBuildingLevel}.</p>}
                       <div className="inline-actions">
@@ -1565,18 +1575,21 @@ export function ActivityDossier({
                             </div>
 
                             <div className="candidate-cost-pills" aria-label="Chi phí tiếp nhận">
-                              <span className={`cost-pill ${waterShort ? 'is-short' : ''}`}>
-                                Nước ×{cost.water}{waterShort ? ` (có ${res.water})` : ''}
+                              <span className={`cost-pill has-icon ${waterShort ? 'is-short' : ''}`}>
+                                <CraftOutputIcon itemId="clean_water" label="Nước" size="xs" />
+                                <span>Nước ×{cost.water}{waterShort ? ` (${res.water})` : ''}</span>
                               </span>
-                              <span className={`cost-pill ${foodShort ? 'is-short' : ''}`}>
-                                Lương ×{cost.food}{foodShort ? ` (có ${res.food})` : ''}
+                              <span className={`cost-pill has-icon ${foodShort ? 'is-short' : ''}`}>
+                                <CraftOutputIcon itemId="canned_food" label="Lương thực" size="xs" />
+                                <span>Lương ×{cost.food}{foodShort ? ` (${res.food})` : ''}</span>
                               </span>
                               {Object.entries(cost.items ?? {}).map(([id, qty]) => {
                                 const have = inventoryMap.get(id) ?? 0;
                                 const short = have < Number(qty);
                                 return (
-                                  <span key={id} className={`cost-pill ${short ? 'is-short' : ''}`}>
-                                    {itemName(id)} ×{String(qty)}{short ? ` (có ${have})` : ''}
+                                  <span key={id} className={`cost-pill has-icon ${short ? 'is-short' : ''}`}>
+                                    <CraftOutputIcon itemId={id} label={itemName(id)} size="xs" />
+                                    <span>{itemName(id)} ×{String(qty)}{short ? ` (${have})` : ''}</span>
                                   </span>
                                 );
                               })}
