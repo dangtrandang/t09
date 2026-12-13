@@ -808,221 +808,16 @@ export function ActivityDossier({
 
       <div className="dossier-body">
         {activeTab === 'station' && (() => {
-          const eco = data.station?.daily_economy ?? null;
-          const broadcastCost = Number(data.catalogs?.station_actions?.broadcast_call?.power_cost ?? 6);
-          const hasPendingWanderer = (data.priority_queue?.wanderer_arrivals ?? []).length > 0;
-          const broadcastReason = hasPendingWanderer
-            ? 'Đang có người xin trú chờ duyệt tại Khay Việc Cần Ký.'
-            : res.power_stasis
-              ? 'Tê liệt Điện đang khóa phát sóng.'
-              : Number(res.power) < broadcastCost
-                ? `Thiếu Điện: cần ${broadcastCost}, hiện có ${res.power}.`
-                : null;
-          const fmtNet = (n: number) => (n > 0 ? `+${n}` : String(n));
           const builtCount = (data.station.buildings ?? []).filter((b: any) => Number(b.level) > 0).length;
           const totalBuildings = (data.station.buildings ?? []).length;
-          const scavCapText = data.recruitment?.unlimited ? '∞' : String(data.recruitment?.max_living ?? 6);
-          const resCapText = data.community?.unlimited_capacity ? '∞' : String(data.community?.capacity ?? 4);
-
-          const stationControlPanel = (
-            <section className={`resupply-panel station-control-panel ${anyLowResource ? 'is-urgent' : ''}`} aria-label="Điều phối 4 Tài nguyên Trạm 09">
-              <div className="resupply-head">
-                <div>
-                  <h3>Điều phối 4 Tài nguyên Trạm 09</h3>
-                  <p className="muted">
-                    Quân số: <strong>{livingScavengers.length}/{scavCapText} Scavenger</strong> · Cộng đồng: <strong>{data.community?.living_count ?? 0}/{resCapText} Cư dân</strong> · Tự gỡ Tê liệt từ mốc <strong>20</strong>.
-                  </p>
-                </div>
-                {anyStasis && <span className="stamp stamp-danger">CẦN TIẾP TẾ GỠ TÊ LIỆT</span>}
-              </div>
-
-              {eco && (
-                <div className="economy-forecast-strip" aria-label="Dự báo tiêu hao và sản xuất mỗi ngày">
-                  <div className={`eco-pill ${eco.water.net < 0 ? 'is-deficit' : 'is-surplus'}`}>
-                    <span className="eco-label">Nước/ngày</span>
-                    <strong>{fmtNet(eco.water.net)}</strong>
-                    <small>+{eco.water.prod} / -{eco.water.drain}</small>
-                  </div>
-                  <div className={`eco-pill ${eco.food.net < 0 ? 'is-deficit' : 'is-surplus'}`}>
-                    <span className="eco-label">Lương thực/ngày</span>
-                    <strong>{fmtNet(eco.food.net)}</strong>
-                    <small>+{eco.food.prod} / -{eco.food.drain}</small>
-                  </div>
-                  <div className={`eco-pill ${eco.power.net < 0 ? 'is-deficit' : 'is-surplus'}`}>
-                    <span className="eco-label">Điện/ngày</span>
-                    <strong>{fmtNet(eco.power.net)}</strong>
-                    <small>+{eco.power.prod} / -{eco.power.drain}</small>
-                  </div>
-                  <div className="eco-pill is-defense">
-                    <span className="eco-label">Phòng thủ</span>
-                    <strong>{res.defense}/{res.defense_max}</strong>
-                    <small>{eco.defense.prod > 0 ? `+${eco.defense.prod}/ngày` : 'Thủ công'}</small>
-                  </div>
-                </div>
-              )}
-
-              <div className="station-quick-actions">
-                {activeResupplyPlan.items.length > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    disabled={busyKey === 'quick-resupply'}
-                    onClick={() =>
-                      onAction(
-                        'quick-resupply',
-                        '/api/actions/station/resupply',
-                        { items: activeResupplyPlan.items.map(i => ({ itemId: i.itemId, quantity: i.quantity })) },
-                        `Đã tiếp tế nhanh cho Trạm 09: ${activeResupplyPlan.summaryText}.`
-                      )
-                    }
-                  >
-                    {busyKey === 'quick-resupply' ? 'Đang nạp...' : activeResupplyPlan.actionLabel}
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={Boolean(fortifyReason) || busyKey === 'fortify'}
-                  title={fortifyReason || `Phế liệu ${fortifyScrap}/${fortifyConfig.cost.items.scrap_metal} · Điện ${res.power}/${fortifyConfig.cost.power}`}
-                  onClick={() =>
-                    onAction('fortify', '/api/actions/station/building', { action: 'fortify' }, 'Đã gia cố phòng thủ Trạm 09.')
-                  }
-                >
-                  {busyKey === 'fortify'
-                    ? 'Đang gia cố...'
-                    : `Gia cố phòng thủ (+${fortifyConfig.cost.defense_gain})`}
-                </button>
-
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={Boolean(broadcastReason) || busyKey === 'broadcast-call'}
-                  title={broadcastReason || `Phát sóng Radio (-${broadcastCost} Điện) gọi người sống sót tới cửa hầm`}
-                  onClick={() =>
-                    onAction(
-                      'broadcast-call',
-                      '/api/actions/station/broadcast-call',
-                      {},
-                      'Đã phát sóng Radio — một người sống sót đã tới cửa hầm (xem Khay Việc Cần Ký).'
-                    )
-                  }
-                >
-                  {busyKey === 'broadcast-call' ? 'Đang phát sóng...' : `Phát sóng gọi dân (-${broadcastCost} Điện)`}
-                </button>
-
-                <button
-                  type="button"
-                  className={`btn btn-sm station-drawer-toggle ${manualResupplyOpen ? 'is-open' : ''}`}
-                  aria-expanded={manualResupplyOpen}
-                  onClick={() => setManualResupplyOpen(v => !v)}
-                >
-                  {manualResupplyOpen ? 'Thu gọn nạp lẻ ▴' : 'Nạp lẻ từng món ▾'}
-                </button>
-              </div>
-
-              {manualResupplyOpen && (
-                <div className="resupply-drawer">
-                  <div className="resupply-drawer-meta">
-                    <span>
-                      <strong>Gia cố phòng thủ:</strong>{' '}
-                      {fortifyReason ? (
-                        <span className="action-lock-reason">{fortifyReason}</span>
-                      ) : (
-                        <>Phế liệu {fortifyScrap}/{fortifyConfig.cost.items.scrap_metal} · Điện {res.power}/{fortifyConfig.cost.power}</>
-                      )}
-                    </span>
-                    {broadcastReason && <span className="action-lock-reason">Phát sóng: {broadcastReason}</span>}
-                  </div>
-                  <div className="resupply-grid">
-                    {resupplyEntries.map(entry => {
-                      const gain = Number(itemCat[entry.itemId]?.effects?.[entry.effectKey] ?? 0);
-                      const have = inventoryMap.get(entry.itemId) ?? 0;
-                      const currentVal = Number(res[entry.resourceKey] ?? 0);
-                      const maxVal = Number(res[entry.maxKey] ?? 100);
-                      const inStasis = Boolean(res[entry.stasisKey]);
-                      const isFull = currentVal >= maxVal;
-                      const missingToMax = Math.max(0, maxVal - currentVal);
-                      const quickQty =
-                        have >= 2 && !isFull
-                          ? Math.min(
-                              have,
-                              Math.max(
-                                2,
-                                currentVal < 20
-                                  ? Math.ceil((20 - currentVal) / gain)
-                                  : Math.min(3, Math.ceil(missingToMax / gain))
-                              ),
-                              Math.max(1, Math.ceil(missingToMax / gain))
-                            )
-                          : 0;
-                      const singleKey = `resupply-${entry.itemId}-1`;
-                      const bulkKey = `resupply-${entry.itemId}-${quickQty}`;
-                      return (
-                        <article className={`resupply-card ${inStasis ? 'is-stasis' : ''}`} key={entry.itemId}>
-                          <div className="resupply-card-top">
-                            <span className="resupply-item-title">
-                              <CraftOutputIcon itemId={entry.itemId} label={itemName(entry.itemId)} size="xs" />
-                              <strong>{itemName(entry.itemId)}</strong>
-                            </span>
-                            <span className="resupply-stock">Trong kho: <strong>{have}</strong></span>
-                          </div>
-                          <div className="resupply-meter">
-                            <span>{entry.resLabel}: <strong>{currentVal}/{maxVal}</strong></span>
-                            {inStasis && <span className="resupply-tag-danger">TÊ LIỆT</span>}
-                          </div>
-                          <div className="resupply-actions">
-                            <button
-                              type="button"
-                              className={`btn btn-sm ${inStasis && have > 0 ? 'btn-primary' : ''}`}
-                              disabled={have < 1 || isFull || busyKey === singleKey || busyKey === bulkKey || busyKey === 'quick-resupply'}
-                              onClick={() =>
-                                onAction(
-                                  singleKey,
-                                  '/api/actions/station/resupply',
-                                  { itemId: entry.itemId, quantity: 1 },
-                                  `Đã nạp ${itemName(entry.itemId)} (+${Math.min(missingToMax, gain)} ${entry.resLabel}) cho Trạm 09.`
-                                )
-                              }
-                            >
-                              {isFull ? `${entry.resLabel} đã đầy` : `Nạp +${gain} ${entry.resLabel}`}
-                            </button>
-                            {quickQty >= 2 && (
-                              <button
-                                type="button"
-                                className="btn btn-sm"
-                                disabled={busyKey === singleKey || busyKey === bulkKey || busyKey === 'quick-resupply'}
-                                onClick={() =>
-                                  onAction(
-                                    bulkKey,
-                                    '/api/actions/station/resupply',
-                                    { itemId: entry.itemId, quantity: quickQty },
-                                    `Đã nạp nhanh ${itemName(entry.itemId)} ×${quickQty} (+${Math.min(missingToMax, gain * quickQty)} ${entry.resLabel}).`
-                                  )
-                                }
-                              >
-                                Nạp ×{quickQty} (+{Math.min(missingToMax, gain * quickQty)})
-                              </button>
-                            )}
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </section>
-          );
           return (
           <div className="tab-section">
-            {anyLowResource && stationControlPanel}
             <SketchFrame
               category="station"
               id="command_desk"
               title="Bàn chỉ huy Trạm 09"
               subtitle="Không gian hầm sinh tồn trung tâm"
             />
-            {!anyLowResource && stationControlPanel}
             <div className="section-toolbar">
               <h2>Công trình Trạm 09 ({builtCount}/{totalBuildings} đang vận hành)</h2>
             </div>
@@ -1340,8 +1135,18 @@ export function ActivityDossier({
         {activeTab === 'roster' && (
           <div className="tab-section roster-section">
             <h2>Đội ngũ Trạm 09</h2>
+            <div className="roster-capacity-banner" role="region" aria-label="Sức chứa nhân sự và cách mở rộng">
+              <div>
+                <strong>Scavenger: {livingScavengers.length}/{data.recruitment?.unlimited ? '∞' : (data.recruitment?.max_living ?? 6)}</strong>
+                <span className="muted"> · {data.recruitment?.unlimited ? 'Doanh Trại Cấp 4 — Không giới hạn quân số.' : 'Mặc định 6 người · Xây & nâng Doanh Trại Thực Địa (Tab Trạm 09) lên 9 → 12 → 18 → ∞ ở Cấp 4.'}</span>
+              </div>
+              <div>
+                <strong>Cư dân Trạm: {data.community?.living_count ?? 0}/{data.community?.unlimited_capacity ? '∞' : (data.community?.capacity ?? 4)}</strong>
+                <span className="muted"> · {data.community?.unlimited_capacity ? 'Khu Trú Ẩn Cấp 4 — Không giới hạn chỗ ở.' : 'Mặc định 4 người · Xây & nâng Khu Trú Ẩn Dân Cư (Tab Trạm 09) lên 8 → 12 → 18 → ∞ ở Cấp 4; bấm "Phát sóng gọi dân" trên thanh đầu để gọi thêm.'}</span>
+              </div>
+            </div>
             <div className="roster-subtabs" role="tablist" aria-label="Hồ sơ đội ngũ">
-              <button type="button" role="tab" aria-selected={rosterView==='active'} className={rosterView==='active'?'is-active':''} onClick={()=>setRosterView('active')}>Đội hình hiện tại ({livingScavengers.length})</button>
+              <button type="button" role="tab" aria-selected={rosterView==='active'} className={rosterView==='active'?'is-active':''} onClick={()=>setRosterView('active')}>Đội hình hiện tại ({livingScavengers.length}/{data.recruitment?.unlimited ? '∞' : (data.recruitment?.max_living ?? 6)})</button>
               <button type="button" role="tab" aria-selected={rosterView==='residents'} className={rosterView==='residents'?'is-active':''} onClick={()=>setRosterView('residents')}>Cư dân Trạm ({data.community?.living_count??0}/{data.community?.unlimited_capacity ? '∞' : (data.community?.capacity??4)}){(data.community?.wanderer_arrivals?.length??0)>0?` · +${data.community.wanderer_arrivals.length}`:''}</button>
               <button type="button" role="tab" aria-selected={rosterView==='recruit'} className={rosterView==='recruit'?'is-active':''} onClick={()=>setRosterView('recruit')}>Ứng viên chiêu mộ ({recruitCandidates.length})</button>
               <button type="button" role="tab" aria-selected={rosterView==='legacy'} className={`${rosterView==='legacy'?'is-active':''} ${deceasedScavengers.length?'has-deceased':''}`} onClick={()=>setRosterView('legacy')}>Di sản · Đã hy sinh ({deceasedScavengers.length})</button>

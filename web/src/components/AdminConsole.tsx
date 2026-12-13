@@ -40,6 +40,8 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
   const [ledger, setLedger] = useState<any | null>(null);
   const [configs, setConfigs] = useState<Record<string, string> | null>(null);
   const [vaultStats, setVaultStats] = useState<any | null>(null);
+  const [telemetry, setTelemetry] = useState<any | null>(null);
+  const [spawnCrimeType, setSpawnCrimeType] = useState<string>('');
   const [rssEnabled, setRssEnabled] = useState<boolean>(Boolean(data.world?.rss_enabled));
   const [llmEnabled, setLlmEnabled] = useState<boolean>(Boolean(data.world?.llm_enabled));
   const [weatherLocation, setWeatherLocation] = useState<string>(String(data.world?.weather_location || 'Thành phố Cảng (VN)'));
@@ -122,6 +124,9 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
         setAuthStatus('valid');
         setShowTokenEditor(false);
         setIngestLoaded(true);
+        apiRequest('/api/admin/telemetry', { token })
+          .then((t: any) => { if (active) setTelemetry(t); })
+          .catch(() => {});
       })
       .catch(() => {
         if (!active) return;
@@ -357,6 +362,60 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
       </div>
 
       <div className="admin-section">
+        <div className="admin-subrow">
+          <h3>Tổng quan Vận hành &amp; Tỷ lệ Cân bằng Game</h3>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={busy === 'telemetry'}
+            onClick={() =>
+              callAdmin('telemetry', '/api/admin/telemetry', undefined, 'Đã cập nhật bảng chỉ số vận hành.', res =>
+                setTelemetry(res)
+              )
+            }
+          >
+            {busy === 'telemetry' ? 'Đang tải...' : 'Làm mới chỉ số'}
+          </button>
+        </div>
+        {telemetry ? (
+          <div className="admin-telemetry-grid">
+            <div className="telemetry-card">
+              <h4>Trạng thái Thế giới đang chạy</h4>
+              <ul>
+                <li>Seed: <code>{telemetry.live.world_seed}</code> · Tốc độ: <strong>{telemetry.live.time_scale}x</strong></li>
+                <li>Scavenger: <strong>{telemetry.live.scavengers_living}/{telemetry.live.scavengers_cap === 'unlimited' ? '∞' : telemetry.live.scavengers_cap}</strong> (R: {telemetry.live.scavengers_by_rarity?.R ?? 0} · SR: {telemetry.live.scavengers_by_rarity?.SR ?? 0} · SSR: {telemetry.live.scavengers_by_rarity?.SSR ?? 0}) · Tổng lực: <strong>{telemetry.live.total_combat_power}</strong></li>
+                <li>Cư dân: <strong>{telemetry.live.residents_living}/{telemetry.live.residents_cap === 'unlimited' ? '∞' : telemetry.live.residents_cap}</strong> · Niềm tin TB: <strong>{telemetry.live.avg_resident_trust}</strong></li>
+                <li>Công trình: <strong>{telemetry.live.buildings_built}/{telemetry.live.buildings_total}</strong> · NPC lang thang: <strong>{telemetry.live.external_npcs_count}</strong> · Chuyến hoàn tất/Hy sinh: <strong>{telemetry.live.expeditions_completed}/{telemetry.live.expeditions_fallen}</strong></li>
+                {telemetry.live.daily_economy && (
+                  <li>Cân bằng/ngày: Nước <strong>{telemetry.live.daily_economy.water.net > 0 ? `+${telemetry.live.daily_economy.water.net}` : telemetry.live.daily_economy.water.net}</strong> · Lương <strong>{telemetry.live.daily_economy.food.net > 0 ? `+${telemetry.live.daily_economy.food.net}` : telemetry.live.daily_economy.food.net}</strong> · Điện <strong>{telemetry.live.daily_economy.power.net > 0 ? `+${telemetry.live.daily_economy.power.net}` : telemetry.live.daily_economy.power.net}</strong> · Thủ <strong>+{telemetry.live.daily_economy.defense.prod}</strong></li>
+                )}
+              </ul>
+            </div>
+            <div className="telemetry-card">
+              <h4>Tỷ lệ Drop &amp; Chiêu mộ</h4>
+              <ul>
+                <li>Chiêu mộ 12h: <strong>R {telemetry.balance.recruit_rates?.R ?? 84}% · SR {telemetry.balance.recruit_rates?.SR ?? 13.5}% · SSR {telemetry.balance.recruit_rates?.SSR ?? 2.5}%</strong></li>
+                <li>Rớt Tinh thạch dị biến: <strong>T1 {telemetry.balance.crystal_drop_pct.tier_1}% · T2 {telemetry.balance.crystal_drop_pct.tier_2}% · T3 {telemetry.balance.crystal_drop_pct.tier_3}% · T4 {telemetry.balance.crystal_drop_pct.tier_4}%</strong> · Sóng ngắn <strong>{telemetry.balance.crystal_drop_pct.shortwave_signal}%</strong></li>
+                <li>Kho Bí Mật (Blind Vault): <strong>{telemetry.balance.event_rates.blind_vault_pct}%</strong> cơ hội nền/chuyến</li>
+                <li>Sự kiện ngày: Người xin trú <strong>{telemetry.balance.event_rates.wanderer_base_pct}%</strong> (+Radio) · Xung đột <strong>{telemetry.balance.event_rates.conflict_pct}%</strong> · Vụ án <strong>{telemetry.balance.event_rates.crime_pct}%</strong> (hạn {telemetry.balance.event_rates.crime_deadline_hours}h)</li>
+              </ul>
+            </div>
+            <div className="telemetry-card">
+              <h4>Độ khó Chiến đấu &amp; Áp lực Sinh tồn</h4>
+              <ul>
+                <li>Hệ số địch theo khu vực: <strong>T1 ×{telemetry.balance.combat_tier_mult.tier_1} · T2 ×{telemetry.balance.combat_tier_mult.tier_2} · T3 ×{telemetry.balance.combat_tier_mult.tier_3} · T4 ×{telemetry.balance.combat_tier_mult.tier_4}</strong></li>
+                <li>Hao mòn trang bị: Chuyến thường <strong>{telemetry.balance.gear_wear.normal_trip?.join('–')}</strong> (+Tier) · Giao tranh <strong>+{telemetry.balance.gear_wear.combat_extra?.join('–')}</strong> (+Tier)</li>
+                <li>Tiêu thụ/ngày: Nước/Lương = <strong>{telemetry.balance.economy_formula.base_water_food_drain} + round((Scav+Dân) × {telemetry.balance.economy_formula.water_food_per_person})</strong> · Điện = <strong>{telemetry.balance.economy_formula.base_power_drain} + tải công trình</strong></li>
+                <li>Realchill: Sàn tài nguyên <strong>{telemetry.balance.economy_formula.realchill_floor}</strong> · Gỡ Tê liệt <strong>{telemetry.balance.economy_formula.wake_threshold}</strong> · Thủ nhà an toàn HP ≥ 15</li>
+              </ul>
+            </div>
+          </div>
+        ) : (
+          <p className="muted">Bấm &ldquo;Làm mới chỉ số&rdquo; hoặc xác thực Admin Token để xem bảng thông số vận hành.</p>
+        )}
+      </div>
+
+      <div className="admin-section">
         <h3>Điều khiển tốc độ &amp; Thời gian</h3>
         <p className="meta-line">Tăng tốc đồng hồ mô phỏng để kiểm thử tiến độ; nhảy giờ vẫn dùng các nút tua bên dưới.</p>
         <p className="sim-clock">Đồng hồ mô phỏng: <strong>{new Date(simNow).toLocaleString('vi-VN')}</strong> · hiện tại {data.world?.time_scale||1}x</p>
@@ -486,11 +545,28 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
             >
               Tạo xung đột nội bộ
             </button>
+            <select
+              className="field-select compact-select"
+              aria-label="Loại vụ án kiểm thử"
+              value={spawnCrimeType}
+              onChange={e => setSpawnCrimeType(e.target.value)}
+            >
+              <option value="">Vụ án: Xoay vòng ngẫu nhiên</option>
+              <option value="THEFT">Trộm cắp kho vật tư</option>
+              <option value="SABOTAGE">Phá hoại thiết bị</option>
+              <option value="ESPIONAGE">Tuồn tin cho Phiến quân</option>
+              <option value="BRAWL">Ẩu đả gây thương tích</option>
+            </select>
             <button
               type="button"
               className="btn"
               onClick={() =>
-                callAdmin('spawn-case', '/api/admin/spawn-case', { crimeType: 'THEFT' }, 'Đã mở 1 hồ sơ điều tra Case Facts trên Khay Việc Cần Ký.')
+                callAdmin(
+                  'spawn-case',
+                  '/api/admin/spawn-case',
+                  spawnCrimeType ? { crimeType: spawnCrimeType } : {},
+                  'Đã mở 1 hồ sơ điều tra Case Facts trên Tab Tư pháp.'
+                )
               }
             >
               Mở hồ sơ điều tra
@@ -980,14 +1056,14 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
       </div>
 
       <div className="admin-section">
-        <h3>Xem 15 hồ sơ YAML</h3>
+        <h3>Xem 17 hồ sơ YAML</h3>
         <p className="meta-line">Đọc cấu hình nền máy chủ đang nạp; chế độ xem không chỉnh sửa trực tiếp.</p>
         <button
           type="button"
           className="btn"
-          onClick={() => callAdmin('configs', '/api/admin/configs', undefined, 'Đã tải 15 hồ sơ YAML.', res => setConfigs(res))}
+          onClick={() => callAdmin('configs', '/api/admin/configs', undefined, 'Đã tải 17 hồ sơ YAML.', res => setConfigs(res))}
         >
-          Tải 15 hồ sơ cấu hình
+          Tải 17 hồ sơ cấu hình
         </button>
         {configs && (
           <div className="ledger-list">

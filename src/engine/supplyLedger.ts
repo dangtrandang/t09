@@ -218,11 +218,19 @@ function extractLegacyEntriesFromEventLedger(
   limit: number
 ): SupplyLedgerEntry[] {
   if (limit <= 0) return [];
+  const resetFloor = Number(
+    (
+      db.db
+        .prepare("SELECT MAX(seq) AS seq FROM event_ledger WHERE world_id=? AND event_type='WORLD_RESET'")
+        .get(worldId) as { seq: number | null } | undefined
+    )?.seq ?? 0
+  );
   const rows = db.db
     .prepare(
       `SELECT seq, event_type, occurred_at_utc_ms, summary_short, facts_json, outcome_json
        FROM event_ledger
        WHERE world_id=?
+         AND seq>?
          AND event_type IN (
            'WORLD_NEWS_RESOLVED','EXPEDITION_DEBRIEF','CRAFT_COMPLETED','NPC_TRADE',
            'STATION_RESUPPLIED','BASE_FORTIFIED','BUILDING_REPAIRED','GEAR_REPAIRED',
@@ -232,7 +240,7 @@ function extractLegacyEntriesFromEventLedger(
        ORDER BY seq DESC
        LIMIT ?`
     )
-    .all(worldId, limit * 2) as any[];
+    .all(worldId, resetFloor, limit * 2) as any[];
 
   const out: SupplyLedgerEntry[] = [];
   for (const r of rows) {

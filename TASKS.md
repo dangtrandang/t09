@@ -16,7 +16,7 @@
 - **Database Migration cuối cùng hiện có:** `src/db/migrations/020_m14_8_gender_and_case_deadline.sql`
   - **Bắt buộc:** Mọi migration mới tiếp theo bắt đầu `021_` trở đi. Không sửa các migration `001_`–`020_` đã áp dụng.
 - **Trạng thái Ảnh minh họa (`web/public/assets/sketches/`):**
-  - Đã hoàn tất **`45` ảnh `.webp`** (đủ **`10/10` công trình**, `8/8` khu vực, `4/4` NPC, `3/3` đe dọa, `1/1` Station, `9` Scavenger gốc + **`10` chân dung Scavenger đa dạng** `diverse_01.webp` → `diverse_10.webp`; tổng dung lượng **`2.39 MB`**, `0` lỗi 404).
+  - Đã hoàn tất **`49` ảnh `.webp`** (đủ **`10/10` công trình**, **`8/8` NPC lang thang**, `8/8` khu vực, `3/3` đe dọa, `1/1` Station, `9` Scavenger gốc + **`10` chân dung Scavenger đa dạng** `diverse_01.webp` → `diverse_10.webp`; tổng dung lượng **`2.56 MB`**, `0` lỗi 404).
 
 ---
 
@@ -25,10 +25,10 @@
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
 - **Ngày cập nhật:** 2026-12-13
-- **Trạng thái hiện tại:** **HOÀN TẤT `M14` + `M14.9` (10 Công trình mở rộng không giới hạn Dân cư & Scavenger, Áp lực tài nguyên thực theo đầu người & tải điện, Phát sóng gọi dân & Làm gọn Tab Trạm 09)** — Mở rộng `config/buildings.yaml` từ 5 lên **10 công trình** (+5 công trình xây mới từ Cấp 0: `Khu Trú Ẩn Dân Cư`, `Doanh Trại Thực Địa`, `Trạm Xá Boong-ke`, `Kho Dự Trữ Trung Tâm`, `Pháo Đài Cửa Hầm`), trong đó Cấp 4 `Khu Trú Ẩn` & `Doanh Trại` gỡ hoàn toàn trần dân cư/quân số (`unlimited`); sinh người sống sót procedural vô hạn khớp giới tính/chân dung & thêm `POST /api/actions/station/broadcast-call` (-6 Điện); áp lực tiêu hao Nước/Lương thực thực theo `Scavenger + Cư dân` và Điện theo tải công trình (`getDailyEconomyForecast`); gỡ dải text hồi phục thụ động dư thừa khỏi Tab `Trạm 09`, hợp nhất toàn bộ 4 tài nguyên (`Nước/Lương/Điện/Phòng thủ` + nút `Gia cố phòng thủ`) vào một bảng điều phối gọn và thu gọn nhóm nạp lẻ từng món vào nút sổ ra khi cần.
-- **Trạng thái `ASSETS-FINAL`:** **HOÀN TẤT (`1/1`)** — Đã sinh và nén `.webp` (540×720) thành công cả `mechanic.webp` (52.6 KB), `night_guard.webp` (58.2 KB) và bộ 10 chân dung đa dạng `diverse_01.webp` → `diverse_10.webp` (40–52 KB/ảnh), đã kiểm định thị giác 100% giới tính từng ảnh.
-- **Mốc / Task ID đang mở:** Toàn bộ lộ trình `M1` → `M14.9` & `ASSETS-FINAL` đã hoàn tất `100%`.
-- **Test / Build gần nhất:** `validate:config` PASS (17 YAML) · `typecheck` PASS · `npm test` PASS (30/30 files, **109/109 tests**) · `npm run build` PASS · `npm run simulate:balance` PASS · Headless Chrome CDP (`tools/m14_cdp_check.mjs`) PASS 100% ở `1440px` & `375px` (`0` lỗi 404/runtime, `overflowX: false`, 10 công trình, 0 `.passive-recovery-strip`, bảng 4 tài nguyên hợp nhất + ngăn nạp lẻ thu gọn mặc định).
+- **Trạng thái hiện tại:** **HOÀN TẤT `M14` + `M14.10` (Fix triệt để Reset Thế giới sạch 100%, 4 Scavenger khởi đầu đều hạng `R`, Rút gọn Tư pháp 2 vật chứng / 3 nhân chứng + xoay vòng 4 loại án, Hợp nhất thanh 4 Tài nguyên & Chi tiết áp lực lên TopCommandBar, Dải hướng dẫn sức chứa Tab Đội ngũ, Bảng Telemetry & Tỷ lệ Drop trong Admin, và Mở rộng lên 8 NPC lang thang kèm 4 ảnh chân dung Sepia mới)**.
+- **Trạng thái `ASSETS-FINAL`:** **HOÀN TẤT (`1/1`)** — Tổng `49` ảnh `.webp` (`2.56 MB`), `0` lỗi 404, 100% khớp phong cách mực nước Sepia & giới tính.
+- **Mốc / Task ID đang mở:** Toàn bộ lộ trình `M1` → `M14.10` & `ASSETS-FINAL` đã hoàn tất `100%`.
+- **Test / Build gần nhất:** `validate:config` PASS (17 YAML) · `typecheck` PASS · `npm test` PASS (31/31 files, **113/113 tests**) · `npm run build` PASS · `npm run simulate:balance` PASS · Headless Chrome CDP (`tools/m14_cdp_check.mjs`) PASS 100% ở `1440px` & `375px` (`0` lỗi 404/runtime, `overflowX: false`).
 
 ---
 
@@ -292,6 +292,7 @@
 - [x] **`M14.7` — Đại tu Playtest 11 hạng mục (5 ô trang bị, độ khắc nghiệt mạt thế, rơi đồ Phiến quân, 5 khu cư dân & Zero-spoiler)**
 - [x] **`M14.8` — Tab Tư pháp toàn chiều rộng + Án treo 72h, 19 icon vật tư, Sơ đồ 5 ô trực quan, Điều trị 1 chạm & Đồng bộ giới tính 100%**
 - [x] **`M14.9` — 10 Công trình mở rộng không giới hạn Dân cư & Scavenger, Áp lực tài nguyên thực theo đầu người/tải điện, Phát sóng gọi dân & Hợp nhất bảng 4 tài nguyên Tab Trạm 09**
+- [x] **`M14.10` — Fix triệt để Reset Thế giới sạch 100% (gỡ leak Sổ cái/Bản sắc/Điện tín/Clock cũ), 4 Scavenger khởi đầu `R`, Tư pháp tinh gọn 2 vật chứng/3 nhân chứng xoay vòng 4 loại án, Hợp nhất TopCommandBar 4 Tài nguyên + Áp lực, Bảng Telemetry/Tỷ lệ Drop Admin & 8 NPC lang thang kèm ảnh Sepia**
 
 ---
 

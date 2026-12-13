@@ -33,12 +33,11 @@ export function buildWitnessStatement(
 
   let statementText: string;
   if (knowledge.is_deceptive) {
-    statementText = `"${knowledge.alibi_claim} Tôi không dính dáng gì tới chuyện xảy ra đêm qua. ${observations[0] ?? 'Lúc đó hành lang rất tối, tôi không để ý ai khác.'}"`;
+    statementText = `"${knowledge.alibi_claim}"`;
   } else if (!knowledge.was_present) {
-    statementText = `"${knowledge.alibi_claim} Tôi không có mặt ở khu vực đó lúc xảy ra sự việc nên không thể khẳng định ai đã làm."`;
+    statementText = `"${knowledge.alibi_claim} Tôi không có mặt ở đó nên không rõ."`;
   } else {
-    const joined = observations.join(' ');
-    statementText = `"${knowledge.alibi_claim} ${joined}"`;
+    statementText = `"${observations[0] ?? knowledge.alibi_claim}"`;
   }
 
   return {

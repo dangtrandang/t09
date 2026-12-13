@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AmbientMusicToggle } from './AmbientMusicToggle';
 import { PwaPushPanel } from './PwaPushPanel';
+import { CraftOutputIcon } from './CraftOutputIcon';
 import { DAY_PERIOD_LABELS, WeatherAtmosphereLayer, resolveDayPeriod } from './WeatherAtmosphereLayer';
-import { WEATHER_SOURCE_LABELS, formatDayClock, formatWeatherEffects } from '../lib/i18n';
+import { ITEM_FALLBACK_LABELS, WEATHER_SOURCE_LABELS, formatDayClock, formatWeatherEffects } from '../lib/i18n';
 import { computeSuggestedResupply } from '../lib/resupply';
 
 interface TopCommandBarProps {
@@ -14,6 +15,7 @@ interface TopCommandBarProps {
   onLockStation?: () => void;
   busyKey?: string | null;
   onQuickResupply?: () => void;
+  onAction?: (key: string, url: string, body: Record<string, any>, successMsg: string) => Promise<void>;
 }
 
 const RESOURCE_DEFS = [
@@ -36,8 +38,22 @@ function ResourceIcon({ kind }: { kind: string }) {
   return <svg className="res-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 3 4v4c0 3 2.1 5.2 5 6 2.9-.8 5-3 5-6V4L8 2Z" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" /></svg>;
 }
 
-export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, authEnabled=false, onLockStation, busyKey, onQuickResupply }: TopCommandBarProps) {
+const fmtNet = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+export function TopCommandBar({
+  data,
+  isAdmin,
+  onNavigateAdmin,
+  onNavigateHome,
+  authEnabled = false,
+  onLockStation,
+  busyKey,
+  onQuickResupply,
+  onAction,
+}: TopCommandBarProps) {
   const res = data.station.resources;
+  const eco = data.station?.daily_economy ?? null;
+  const bd = eco?.breakdown ?? null;
   const weather = data.station.weather;
   const weatherCatalog = data.catalogs?.weather?.[weather?.weather_code];
   const weatherName = weatherCatalog?.name || 'Thời tiết ổn định';
@@ -48,10 +64,62 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
   const anyStasis = Boolean(res.water_stasis || res.power_stasis || res.food_stasis);
   const dayPeriod = resolveDayPeriod(data.world?.simulatedClockUtcMs, data.world?.day_period);
   const dayPeriodLabel = DAY_PERIOD_LABELS[dayPeriod];
-  const suggested = computeSuggestedResupply(data, true);
+
+  const urgentPlan = computeSuggestedResupply(data, true);
+  const generalPlan = computeSuggestedResupply(data, false);
+  const activeResupplyPlan = urgentPlan.items.length ? urgentPlan : generalPlan;
+
+  const itemCat = data.catalogs?.items ?? {};
+  const itemName = (id: string) => itemCat[id]?.name || ITEM_FALLBACK_LABELS[id] || id;
+  const inventoryMap = useMemo(
+    () => new Map<string, number>((data.inventory ?? []).map((i: any) => [i.item_id, Number(i.quantity)])),
+    [data.inventory]
+  );
+
+  const livingScavs = Number(data.recruitment?.living_count ?? 0);
+  const scavCapText = data.recruitment?.unlimited ? '∞' : String(data.recruitment?.max_living ?? 6);
+  const livingResidents = Number(data.community?.living_count ?? 0);
+  const resCapText = data.community?.unlimited_capacity ? '∞' : String(data.community?.capacity ?? 4);
+
+  const fortifyConfig = data.catalogs?.station_actions?.fortify ?? {
+    cost: { items: { scrap_metal: 3 }, power: 4, defense_gain: 8 },
+    defense: Number(res.defense),
+    defense_max: Number(res.defense_max),
+  };
+  const fortifyScrap = inventoryMap.get('scrap_metal') ?? 0;
+  const fortifyReason =
+    Number(res.defense) >= Number(res.defense_max)
+      ? 'Phòng thủ đã đầy.'
+      : res.power_stasis
+        ? 'Tê liệt Điện khóa gia cố.'
+        : fortifyScrap < Number(fortifyConfig.cost.items.scrap_metal)
+          ? `Thiếu Phế liệu (${fortifyScrap}/${fortifyConfig.cost.items.scrap_metal}).`
+          : Number(res.power) < Number(fortifyConfig.cost.power)
+            ? `Thiếu Điện (${res.power}/${fortifyConfig.cost.power}).`
+            : null;
+
+  const broadcastCost = Number(data.catalogs?.station_actions?.broadcast_call?.power_cost ?? 6);
+  const hasPendingWanderer = (data.priority_queue?.wanderer_arrivals ?? []).length > 0;
+  const broadcastReason = hasPendingWanderer
+    ? 'Đang có người xin trú chờ duyệt ở Khay Việc Cần Ký.'
+    : res.power_stasis
+      ? 'Tê liệt Điện khóa phát sóng.'
+      : Number(res.power) < broadcastCost
+        ? `Thiếu Điện (${res.power}/${broadcastCost}).`
+        : null;
+
+  const resupplyEntries = [
+    { itemId: 'clean_water', resourceKey: 'water', maxKey: 'water_max', stasisKey: 'water_stasis', resLabel: 'Nước', effectKey: 'base_water' },
+    { itemId: 'canned_food', resourceKey: 'food', maxKey: 'food_max', stasisKey: 'food_stasis', resLabel: 'Lương thực', effectKey: 'base_food' },
+    { itemId: 'battery_cell', resourceKey: 'power', maxKey: 'power_max', stasisKey: 'power_stasis', resLabel: 'Điện', effectKey: 'base_power' },
+    { itemId: 'energy_core', resourceKey: 'power', maxKey: 'power_max', stasisKey: 'power_stasis', resLabel: 'Điện', effectKey: 'base_power' },
+  ].filter(entry => Number(itemCat[entry.itemId]?.effects?.[entry.effectKey] ?? 0) > 0);
+
   const [deviceOpen, setDeviceOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
+  const [pressureOpen, setPressureOpen] = useState(false);
+  const [manualResupplyOpen, setManualResupplyOpen] = useState(false);
   const deviceRef = useRef<HTMLDivElement | null>(null);
   const legendRef = useRef<HTMLDivElement | null>(null);
   const weatherRef = useRef<HTMLDivElement | null>(null);
@@ -59,15 +127,9 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
   useEffect(() => {
     if (!deviceOpen && !legendOpen && !weatherOpen) return;
     const onPointerDown = (ev: MouseEvent) => {
-      if (deviceOpen && deviceRef.current && !deviceRef.current.contains(ev.target as Node)) {
-        setDeviceOpen(false);
-      }
-      if (legendOpen && legendRef.current && !legendRef.current.contains(ev.target as Node)) {
-        setLegendOpen(false);
-      }
-      if (weatherOpen && weatherRef.current && !weatherRef.current.contains(ev.target as Node)) {
-        setWeatherOpen(false);
-      }
+      if (deviceOpen && deviceRef.current && !deviceRef.current.contains(ev.target as Node)) setDeviceOpen(false);
+      if (legendOpen && legendRef.current && !legendRef.current.contains(ev.target as Node)) setLegendOpen(false);
+      if (weatherOpen && weatherRef.current && !weatherRef.current.contains(ev.target as Node)) setWeatherOpen(false);
     };
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') {
@@ -197,7 +259,15 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
       </div>
 
       <div className="resource-bar-head">
-        <span className="resource-bar-label">Tài nguyên Trạm 09</span>
+        <div className="resource-bar-title-group">
+          <span className="resource-bar-label">Tài nguyên &amp; Áp lực Trạm 09</span>
+          <span className="resource-pop-pill" title="Xây/nâng Doanh Trại Thực Địa để mở rộng quân số (Cấp 4 không giới hạn)">
+            Scavenger <strong>{livingScavs}/{scavCapText}</strong>
+          </span>
+          <span className="resource-pop-pill" title="Xây/nâng Khu Trú Ẩn Dân Cư để mở rộng chỗ ở (Cấp 4 không giới hạn)">
+            Cư dân <strong>{livingResidents}/{resCapText}</strong>
+          </span>
+        </div>
         <div className="resource-bar-tools" ref={legendRef}>
           {anyStasis && <span className="legend-warning">⚠ Đang Tê liệt — nạp lên ≥ 20 để mở khóa</span>}
           <button
@@ -220,7 +290,7 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
         </div>
       </div>
 
-      <div className="resource-grid" aria-label="Tài nguyên Trạm 09">
+      <div className="resource-grid unified-resource-grid" aria-label="Tài nguyên Trạm 09">
         {RESOURCE_DEFS.map(def => {
           const value = Number(res[def.key] ?? 0);
           const max = Number(res[def.maxKey] ?? def.defaultMax);
@@ -233,6 +303,35 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
           const statusText = isStasis ? 'Tê liệt' : isWarning ? 'Cảnh báo' : 'Ổn định';
           const statusClass = isStasis ? 'is-danger' : isWarning ? 'is-warn' : 'is-ok';
 
+          let dailyBadge: { text: string; cls: string; sub: string } | null = null;
+          if (eco) {
+            if (def.key === 'water') {
+              dailyBadge = {
+                text: `${fmtNet(eco.water.net)}/ngày`,
+                cls: eco.water.net < 0 ? 'is-deficit' : 'is-surplus',
+                sub: `Trạm +${bd?.waterBuildingOut ?? 0} · Dân +${bd?.waterResidentOut ?? 0} · Tiêu -${eco.water.drain}`,
+              };
+            } else if (def.key === 'food') {
+              dailyBadge = {
+                text: `${fmtNet(eco.food.net)}/ngày`,
+                cls: eco.food.net < 0 ? 'is-deficit' : 'is-surplus',
+                sub: `Trạm +${bd?.foodBuildingOut ?? 0} · Dân +${bd?.foodResidentOut ?? 0} · Tiêu -${eco.food.drain}`,
+              };
+            } else if (def.key === 'power') {
+              dailyBadge = {
+                text: `${fmtNet(eco.power.net)}/ngày`,
+                cls: eco.power.net < 0 ? 'is-deficit' : 'is-surplus',
+                sub: `Pin +${bd?.powerBuildingOut ?? 0} · Dân +${bd?.powerResidentOut ?? 0} · Tải -${eco.power.drain}`,
+              };
+            } else {
+              dailyBadge = {
+                text: eco.defense.prod > 0 ? `+${eco.defense.prod}/ngày` : 'Thủ công',
+                cls: eco.defense.prod > 0 ? 'is-surplus' : '',
+                sub: eco.defense.prod > 0 ? 'Tự hồi từ Cư dân / Pháo đài' : 'Gia cố bằng Phế liệu & Điện',
+              };
+            }
+          }
+
           return (
             <div key={def.key} className={`res-card ${def.colorClass} ${statusClass}`}>
               <div className="res-head">
@@ -242,10 +341,15 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
                 </span>
                 <span className={`res-state ${statusClass}`}>{statusText}</span>
               </div>
-              <div className="res-value" aria-label={`${def.label}: ${value} trên ${max}`}>
-                <span className="res-num">{value}</span>
-                <span className="res-slash">/</span>
-                <span className="res-max">{max}</span>
+              <div className="res-value-row">
+                <div className="res-value" aria-label={`${def.label}: ${value} trên ${max}`}>
+                  <span className="res-num">{value}</span>
+                  <span className="res-slash">/</span>
+                  <span className="res-max">{max}</span>
+                </div>
+                {dailyBadge && (
+                  <span className={`res-daily-net ${dailyBadge.cls}`}>{dailyBadge.text}</span>
+                )}
               </div>
               <div className="res-track" aria-hidden="true">
                 <span className={`res-fill ${statusClass}`} style={{ width: `${pct}%` }} />
@@ -256,29 +360,195 @@ export function TopCommandBar({ data, isAdmin, onNavigateAdmin, onNavigateHome, 
                   </>
                 )}
               </div>
+              {dailyBadge && <div className="res-eco-sub">{dailyBadge.sub}</div>}
             </div>
           );
         })}
       </div>
 
-      {!isAdmin && suggested.items.length > 0 && onQuickResupply && (
-        <div className="quick-resupply-bar" role="region" aria-label="Đề xuất tiếp tế nhanh">
-          <div className="quick-resupply-copy">
-            <span className={`stamp ${anyStasis ? 'stamp-danger' : 'stamp-warn'}`}>
-              {anyStasis ? 'CỨU TÊ LIỆT' : 'TIẾP TẾ NHANH'}
-            </span>
-            <span>
-              Kho có sẵn: <strong>{suggested.summaryText}</strong>
-            </span>
+      {!isAdmin && onAction && (
+        <div className={`station-control-panel unified-ops-bar ${anyStasis ? 'is-urgent' : ''}`} role="region" aria-label="Điều phối nhanh 4 tài nguyên Trạm 09">
+          <div className="station-quick-actions">
+            {activeResupplyPlan.items.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={busyKey === 'quick-resupply'}
+                onClick={() => {
+                  if (urgentPlan.items.length > 0 && onQuickResupply) {
+                    onQuickResupply();
+                  } else {
+                    void onAction(
+                      'quick-resupply',
+                      '/api/actions/station/resupply',
+                      { items: activeResupplyPlan.items.map(i => ({ itemId: i.itemId, quantity: i.quantity })) },
+                      `Đã tiếp tế nhanh cho Trạm 09: ${activeResupplyPlan.summaryText}.`
+                    );
+                  }
+                }}
+              >
+                {busyKey === 'quick-resupply' ? 'Đang nạp...' : activeResupplyPlan.actionLabel}
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={Boolean(fortifyReason) || busyKey === 'fortify'}
+              title={fortifyReason || `Phế liệu ${fortifyScrap}/${fortifyConfig.cost.items.scrap_metal} · Điện ${res.power}/${fortifyConfig.cost.power}`}
+              onClick={() =>
+                void onAction('fortify', '/api/actions/station/building', { action: 'fortify' }, 'Đã gia cố phòng thủ Trạm 09.')
+              }
+            >
+              {busyKey === 'fortify' ? 'Đang gia cố...' : `Gia cố phòng thủ (+${fortifyConfig.cost.defense_gain})`}
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={Boolean(broadcastReason) || busyKey === 'broadcast-call'}
+              title={broadcastReason || `Phát sóng Radio (-${broadcastCost} Điện) gọi người sống sót tới cửa hầm`}
+              onClick={() =>
+                void onAction(
+                  'broadcast-call',
+                  '/api/actions/station/broadcast-call',
+                  {},
+                  'Đã phát sóng Radio — một người sống sót đã tới cửa hầm (xem Khay Việc Cần Ký).'
+                )
+              }
+            >
+              {busyKey === 'broadcast-call' ? 'Đang phát sóng...' : `Phát sóng gọi dân (-${broadcastCost} Điện)`}
+            </button>
+
+            <button
+              type="button"
+              className={`btn btn-sm ${pressureOpen ? 'is-open' : ''}`}
+              aria-expanded={pressureOpen}
+              onClick={() => setPressureOpen(v => !v)}
+            >
+              {pressureOpen ? 'Ẩn áp lực ▴' : 'Chi tiết áp lực ▾'}
+            </button>
+
+            <button
+              type="button"
+              className={`btn btn-sm station-drawer-toggle ${manualResupplyOpen ? 'is-open' : ''}`}
+              aria-expanded={manualResupplyOpen}
+              onClick={() => setManualResupplyOpen(v => !v)}
+            >
+              {manualResupplyOpen ? 'Thu gọn nạp lẻ ▴' : 'Nạp lẻ từng món ▾'}
+            </button>
           </div>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            disabled={busyKey === 'quick-resupply'}
-            onClick={onQuickResupply}
-          >
-            {busyKey === 'quick-resupply' ? 'Đang nạp...' : suggested.actionLabel}
-          </button>
+
+          {pressureOpen && bd && (
+            <div className="pressure-breakdown-grid" role="region" aria-label="Chi tiết áp lực tài nguyên">
+              <div className="pressure-col">
+                <strong>Tiêu thụ theo đầu người / ngày</strong>
+                <span>{bd.livingScavengers} Scavenger + {bd.livingResidents} Cư dân → -{bd.peopleWaterDrain} Nước &amp; -{bd.peopleFoodDrain} Lương (cộng nền -4)</span>
+                <small>Mỗi người thêm tiêu thụ ~1.2 Nước &amp; 1.2 Lương thực/ngày.</small>
+              </div>
+              <div className="pressure-col">
+                <strong>Đóng góp từ Cư dân Trạm</strong>
+                <span>Nước +{bd.waterResidentOut} · Lương +{bd.foodResidentOut} · Điện +{bd.powerResidentOut} · Thủ +{eco?.defense?.prod ?? 0}/ngày</span>
+                <small>Phân công cư dân vào Vườn &amp; Lọc, Kho Hậu cần, Kỹ thuật ở Tab Đội ngũ.</small>
+              </div>
+              <div className="pressure-col">
+                <strong>Tải điện Công trình &amp; Mở rộng</strong>
+                <span>Tải công trình -{bd.buildingPowerLoad} (+nền -4 = -{eco?.power?.drain ?? 8} Điện/ngày)</span>
+                <small>Doanh Trại mở quân số (→ ∞ Cấp 4) · Khu Trú Ẩn mở dân cư (→ ∞ Cấp 4).</small>
+              </div>
+            </div>
+          )}
+
+          {manualResupplyOpen && (
+            <div className="resupply-drawer">
+              <div className="resupply-drawer-meta">
+                <span>
+                  <strong>Gia cố phòng thủ:</strong>{' '}
+                  {fortifyReason ? (
+                    <span className="action-lock-reason">{fortifyReason}</span>
+                  ) : (
+                    <>Phế liệu {fortifyScrap}/{fortifyConfig.cost.items.scrap_metal} · Điện {res.power}/{fortifyConfig.cost.power}</>
+                  )}
+                </span>
+                {broadcastReason && <span className="action-lock-reason">Phát sóng: {broadcastReason}</span>}
+              </div>
+              <div className="resupply-grid">
+                {resupplyEntries.map(entry => {
+                  const gain = Number(itemCat[entry.itemId]?.effects?.[entry.effectKey] ?? 0);
+                  const have = inventoryMap.get(entry.itemId) ?? 0;
+                  const currentVal = Number(res[entry.resourceKey] ?? 0);
+                  const maxVal = Number(res[entry.maxKey] ?? 100);
+                  const inStasis = Boolean(res[entry.stasisKey]);
+                  const isFull = currentVal >= maxVal;
+                  const missingToMax = Math.max(0, maxVal - currentVal);
+                  const quickQty =
+                    have >= 2 && !isFull
+                      ? Math.min(
+                          have,
+                          Math.max(
+                            2,
+                            currentVal < 20
+                              ? Math.ceil((20 - currentVal) / gain)
+                              : Math.min(3, Math.ceil(missingToMax / gain))
+                          ),
+                          Math.max(1, Math.ceil(missingToMax / gain))
+                        )
+                      : 0;
+                  const singleKey = `resupply-${entry.itemId}-1`;
+                  const bulkKey = `resupply-${entry.itemId}-${quickQty}`;
+                  return (
+                    <article className={`resupply-card ${inStasis ? 'is-stasis' : ''}`} key={entry.itemId}>
+                      <div className="resupply-card-top">
+                        <span className="resupply-item-title">
+                          <CraftOutputIcon itemId={entry.itemId} label={itemName(entry.itemId)} size="xs" />
+                          <strong>{itemName(entry.itemId)}</strong>
+                        </span>
+                        <span className="resupply-stock">Trong kho: <strong>{have}</strong></span>
+                      </div>
+                      <div className="resupply-meter">
+                        <span>{entry.resLabel}: <strong>{currentVal}/{maxVal}</strong></span>
+                        {inStasis && <span className="resupply-tag-danger">TÊ LIỆT</span>}
+                      </div>
+                      <div className="resupply-actions">
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${inStasis && have > 0 ? 'btn-primary' : ''}`}
+                          disabled={have < 1 || isFull || busyKey === singleKey || busyKey === bulkKey || busyKey === 'quick-resupply'}
+                          onClick={() =>
+                            void onAction(
+                              singleKey,
+                              '/api/actions/station/resupply',
+                              { itemId: entry.itemId, quantity: 1 },
+                              `Đã nạp ${itemName(entry.itemId)} (+${Math.min(missingToMax, gain)} ${entry.resLabel}) cho Trạm 09.`
+                            )
+                          }
+                        >
+                          {isFull ? `${entry.resLabel} đã đầy` : `Nạp +${gain} ${entry.resLabel}`}
+                        </button>
+                        {quickQty >= 2 && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            disabled={busyKey === singleKey || busyKey === bulkKey || busyKey === 'quick-resupply'}
+                            onClick={() =>
+                              void onAction(
+                                bulkKey,
+                                '/api/actions/station/resupply',
+                                { itemId: entry.itemId, quantity: quickQty },
+                                `Đã nạp nhanh ${itemName(entry.itemId)} ×${quickQty} (+${Math.min(missingToMax, gain * quickQty)} ${entry.resLabel}).`
+                              )
+                            }
+                          >
+                            Nạp ×{quickQty} (+{Math.min(missingToMax, gain * quickQty)})
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </header>

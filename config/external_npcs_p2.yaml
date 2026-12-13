@@ -42,3 +42,39 @@ npcs:
     offers:
       - { id: "crow_cell", label: "Đổi 3 Đồ hộp -> 2 Cell pin", give: { canned_food: 3 }, receive: { battery_cell: 2 }, trust_gain: 8 }
       - { id: "crow_tape", label: "Đổi 2 Thép hợp kim -> 1 Băng ghi âm", give: { alloy_plate: 2 }, receive: { story_tape: 1 }, trust_gain: 6 }
+
+  ba_bay_hat:
+    name: "Bà Bảy Hạt Giống"
+    role: "Người giữ giống thực vật"
+    initial_trust: 8
+    zones: ["abandoned_market", "flooded_metro"]
+    offers:
+      - { id: "bay_herb", label: "Đổi 2 Nước sạch + 2 Vải -> 2 Thảo dược đột biến", give: { clean_water: 2, cloth: 2 }, receive: { mutant_herb: 2 }, trust_gain: 6 }
+      - { id: "bay_food", label: "Đổi 3 Phế liệu -> 2 Đồ hộp dự trữ", give: { scrap_metal: 3 }, receive: { canned_food: 2 }, trust_gain: 5 }
+
+  thay_minh_xa:
+    name: "Thầy Minh Khảo Cổ"
+    role: "Kẻ sưu tầm băng từ & bản đồ"
+    initial_trust: 5
+    zones: ["research_lab", "broadcast_tower", "old_tenement"]
+    offers:
+      - { id: "minh_map", label: "Đổi 2 Cell pin -> 2 Mảnh bản đồ", give: { battery_cell: 2 }, receive: { map_fragment: 2 }, trust_gain: 5 }
+      - { id: "minh_tape", label: "Đổi 4 Linh kiện điện tử -> 1 Băng ghi âm", give: { electronic_parts: 4 }, receive: { story_tape: 1 }, trust_gain: 7 }
+
+  co_vy_shipper:
+    name: "Cô Vy Đưa Thư"
+    role: "Kẻ chạy hàng tốc hành xuyên bão"
+    initial_trust: 6
+    zones: ["old_tenement", "field_hospital", "power_substation"]
+    offers:
+      - { id: "vy_water", label: "Đổi 3 Vải bạt -> 2 Nước sạch đóng chai", give: { cloth: 3 }, receive: { clean_water: 2 }, trust_gain: 5 }
+      - { id: "vy_coffee", label: "Đổi 3 Phế liệu -> 2 Cà phê đặc dã chiến", give: { scrap_metal: 3 }, receive: { stim_coffee: 2 }, trust_gain: 5 }
+
+  ong_tu_ren:
+    name: "Ông Tư Thợ Rèn"
+    role: "Thợ rèn lưu động vùng cảng"
+    initial_trust: 2
+    zones: ["container_port", "power_substation", "abandoned_market"]
+    offers:
+      - { id: "tu_alloy", label: "Đổi 5 Phế liệu -> 2 Thép hợp kim", give: { scrap_metal: 5 }, receive: { alloy_plate: 2 }, trust_gain: 5 }
+      - { id: "tu_core", label: "Đổi 3 Mô biến dị + 2 Cell pin -> 1 Lõi năng lượng", give: { mutant_tissue: 3, battery_cell: 2 }, receive: { energy_core: 1 }, trust_gain: 8 }

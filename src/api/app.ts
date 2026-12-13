@@ -13,7 +13,7 @@ import { resolveCrisis, addThreatPressure, escalateDueCrises, mitigateThreat, ge
 import { assignResidentRole, BROADCAST_CALL_POWER_COST, broadcastSurvivorCall, ensureStarterResidents, getCommunityState, resolveWandererArrival, spawnWandererArrival } from '../engine/residents.js';
 import { evaluateAndTriggerInternalConflict, listConflictHistory, listPendingConflicts, resolveInternalConflict } from '../engine/conflicts.js';
 import { expireOverdueCrimeCases, generateCrimeCase, inspectCaseEvidence, listClosedCrimeCases, listOpenCrimeCases, questionWitness, submitCaseVerdict } from '../engine/investigation.js';
-import { computeStationIdentity, getBroadcastTowerEndingsState, triggerBroadcastEnding } from '../engine/identity.js';
+import { computeStationIdentity, getBroadcastTowerEndingsState, getWorldResetFloorSeq, triggerBroadcastEnding } from '../engine/identity.js';
 import { buildOrUpgrade, repairBuilding, fortifyBase, craftItem, completeStationJobs, applyPassiveBaseRecovery, getScavengerPassiveRecoveryInfo, getStationRecoveryBonuses, getMaxLivingScavengers, getAwakeningPreview, awakenScavenger, parsePerks, syncDefenseMax, syncStationCaps, equipGear, unequipGear, healScavenger, resupplyStation, resupplyStationBatch, repairGear, repairAllGear, restScavenger, recruitScavenger, dischargeScavenger, ensureRecruitPool, getBuildingUpgradePreview, FORTIFY_COST, MAX_LIVING_SCAVENGERS } from '../engine/station.js';
 import { advanceExternalWorld, dailyWorldTick, tradeWithNpc, claimBlindVault, decodeStoryTape, getDeterministicWeather, getBlindVaultAdminStats, getStoryTapesCatalog } from '../engine/world.js';
 import { ingestRealWeather, overrideWeatherAndTime } from '../services/weatherIngest.js';
@@ -38,8 +38,8 @@ export function bootstrapWorld(db:GameDatabase,now=Date.now(),id='station-09'){
  const initFeeds=process.env.RSS_FEEDS?process.env.RSS_FEEDS.split(',').map(s=>s.trim()).filter(Boolean):DEFAULT_RSS_FEEDS;
  db.db.prepare('UPDATE worlds SET rss_enabled=?,llm_enabled=?,rss_feeds_json=?,weather_lat=?,weather_lon=?,weather_location=? WHERE id=?').run(process.env.RSS_ENABLED==='1'?1:0,process.env.LLM_ENABLED==='1'?1:0,JSON.stringify(initFeeds),Number(process.env.WEATHER_LAT??21.0285),Number(process.env.WEATHER_LON??105.8542),String(process.env.WEATHER_LOCATION||'Thành phố Cảng (VN)'),id);
  const people:any[][]=[
-  ['scav-cautious','Mai An','female','field_medic',['CAUTIOUS'],'SR',96,108,0,19,6,['field_triage']],
-  ['scav-pragmatic','Trọng','male','mechanic',['PRAGMATIC'],'SR',114,102,4,25,8,['scrap_mastery']],
+  ['scav-cautious','Mai An','female','field_medic',['CAUTIOUS'],'R',96,108,0,19,6,['field_triage']],
+  ['scav-pragmatic','Trọng','male','mechanic',['PRAGMATIC'],'R',114,102,4,25,8,['scrap_mastery']],
   ['scav-reckless','Hải Đăng','male','night_guard',['RECKLESS'],'R',108,95,0,26,4,['predator_instinct']],
   ['scav-loyal','Bình','male','courier',['LOYAL'],'R',92,112,-8,18,10,['swift_runner']],
  ];
@@ -83,8 +83,9 @@ export function getWorldState(db:GameDatabase,worldId:string,now=Date.now()){
  const decodedIds=new Set(decodedTapeRows.map((t:any)=>t.tape_id));
  const nextTape=tapeCatalog.tapes.find((t:any)=>!decodedIds.has(t.id))??null;
  const story_tapes_summary={decoded_count:decodedTapeRows.length,total:tapeCatalog.tapes.length,decode_cost:tapeCatalog.decode_cost,next_chapter:nextTape?{id:nextTape.id,chapter:nextTape.chapter,title:nextTape.title,zone_hint:nextTape.zone_hint}:null,tapes:decodedTapeRows};
- const latest=db.db.prepare("SELECT outcome_json FROM event_ledger WHERE world_id=? AND outcome_json LIKE '%telegraph_esp32%' ORDER BY seq DESC LIMIT 1").get(worldId) as any;
- const ledger=one('SELECT * FROM event_ledger WHERE world_id=?');
+ const resetFloorSeq=getWorldResetFloorSeq(db,worldId);
+ const latest=db.db.prepare("SELECT outcome_json FROM event_ledger WHERE world_id=? AND seq>? AND outcome_json LIKE '%telegraph_esp32%' ORDER BY seq DESC LIMIT 1").get(worldId,resetFloorSeq) as any;
+ const ledger=db.db.prepare('SELECT * FROM event_ledger WHERE world_id=? AND seq>?').all(worldId,resetFloorSeq) as any[];
  const leadership=Object.fromEntries(LEADERSHIP.map(t=>[t,ledger.reduce((n:number,e:any)=>n+json(e.leadership_tags_json,[]).filter((x:string)=>x===t).length,0)]));
  const station_identity=computeStationIdentity(db,worldId,leadership);
  const broadcast_endings=getBroadcastTowerEndingsState(db,worldId);
@@ -118,6 +119,8 @@ export function getWorldState(db:GameDatabase,worldId:string,now=Date.now()){
   return {threat_system:sysId,name:sysDef.name,state:st,pressure,max_pressure:Number(cfg.threats_p2.rules.max_pressure),prepared_mitigation_pct:preparedPct,can_mitigate:canMitigate,mitigate_cost:sysDef.mitigate_cost,mitigate_pressure_reduction:sysDef.mitigate_pressure_reduction,mitigate_pct_gain:sysDef.mitigate_pct_gain,clues};
  });
  const active_foreshadowing=threats.filter((t:any)=>t.can_mitigate);
+ const externalNpcRows=one('SELECT * FROM external_npcs WHERE world_id=?');
+ if(externalNpcRows.length<Object.keys(cfg.external_npcs_p2.npcs).length){advanceExternalWorld(db,worldId,simNow);}
  const daily_economy=getDailyEconomyForecast(db,worldId,weather.modifiers);
    return {world:{id:row.id,seed:row.world_seed,simulatedClockUtcMs:simNow,sim_now_utc_ms:simNow,sim_hour:Number(simHourFloat.toFixed(2)),day_period:dayPeriod,realClockUtcMs:now,time_scale:Number(row.time_scale||1),rss_enabled:Boolean(row.rss_enabled),llm_enabled:Boolean(row.llm_enabled),rss_feeds:json<string[]>(row.rss_feeds_json,DEFAULT_RSS_FEEDS),weather_lat:Number(row.weather_lat??21.0285),weather_lon:Number(row.weather_lon??105.8542),weather_location:String(row.weather_location||'Thành phố Cảng (VN)')},recruitment,recruit_pool,station:{resources,buildings,active_upgrade,active_craft,weather,defense_preview,daily_economy,telegraph_esp32:cleanTelegraph},threats,priority_queue:{crises,waiting_orders,pending_debriefs,return_reports,world_news_signals,world_news_reports,wanderer_arrivals:community.wanderer_arrivals,internal_conflicts,crime_cases,foreshadowing_alerts:active_foreshadowing,external_npc_offers:one("SELECT * FROM npc_offers WHERE world_id=? AND status='ACTIVE'").filter((o:any)=>o.expires_at_utc_ms>simNow)},roster:{scavengers},community,gear:one('SELECT * FROM gear_items WHERE world_id=?'),zones,expeditions,corpse_beacons,fallen,external_npcs:one('SELECT * FROM external_npcs WHERE world_id=?'),inventory:one('SELECT * FROM inventory_items WHERE world_id=?'),blind_vault:blind_vault_rows.filter((v:any)=>v.status!=='SEALED').map((v:any)=>({...v,payload:json(v.payload_json,{})})),story_tapes:decodedTapeRows,story_tapes_summary,world_news_history,supply_history,leadership_profile:leadership,station_identity,broadcast_endings,catalogs};
 }
@@ -238,7 +241,48 @@ export function buildServer(options:AppOptions={}):FastifyInstance {
  routeApp.post('/api/admin/add-threat-pressure',async(req)=>{const b=z.object({threat:z.enum(['roaming_raiders','mutant_beast','mutant_flora']).default('mutant_beast'),amount:z.number().int().min(10).max(95).default(45)}).parse(req.body??{});return addThreatPressure(db,worldId,b.threat,b.amount,simClock());});
  routeApp.post('/api/admin/spawn-conflict',async(req)=>{const b=z.object({category:z.enum(['RESOURCE','INTEREST','RELATIONSHIP','IDEOLOGY','POWER']).optional()}).parse(req.body??{});const c=evaluateAndTriggerInternalConflict(db,worldId,simClock(),{force:true,forceCategory:b.category});if(!c)throw new Error('Hiện đã có xung đột nội bộ đang chờ xử lý.');return c;});
  routeApp.post('/api/admin/spawn-case',async(req)=>{const b=z.object({crimeType:z.enum(['THEFT','SABOTAGE','BRAWL','ESPIONAGE']).optional()}).parse(req.body??{});const c=generateCrimeCase(db,worldId,simClock(),{force:true,crimeType:b.crimeType});if(!c)throw new Error('Hiện đã có vụ án đang mở hoặc chưa đủ cư dân.');return c;});
- routeApp.get('/api/admin/ledger',async(req)=>{const q=z.object({eventType:z.string().optional(),entity:z.string().optional(),tag:z.enum(LEADERSHIP).optional(),limit:z.coerce.number().int().min(1).max(500).default(100)}).parse((req as any).query);let rows=db.db.prepare('SELECT * FROM event_ledger WHERE world_id=? ORDER BY seq DESC LIMIT ?').all(worldId,q.limit) as any[];if(q.eventType)rows=rows.filter(x=>x.event_type===q.eventType!);if(q.entity)rows=rows.filter(x=>JSON.stringify(x.facts_json).includes(q.entity!));if(q.tag)rows=rows.filter(x=>(json<string[]>(x.leadership_tags_json,[])).includes(q.tag!));const stats=Object.fromEntries(LEADERSHIP.map(t=>[t,rows.reduce((n,x)=>n+json(x.leadership_tags_json,[]).filter((v:string)=>v===t).length,0)]));return {events:rows.map(x=>({...x,facts:json(x.facts_json,{}),outcome:json(x.outcome_json,{}),leadership_tags:json(x.leadership_tags_json,[])})),leadership_tags:stats}});
+ routeApp.get('/api/admin/ledger',async(req)=>{const q=z.object({eventType:z.string().optional(),entity:z.string().optional(),tag:z.enum(LEADERSHIP).optional(),limit:z.coerce.number().int().min(1).max(500).default(100)}).parse((req as any).query);const floorSeq=getWorldResetFloorSeq(db,worldId);let rows=db.db.prepare('SELECT * FROM event_ledger WHERE world_id=? AND seq>? ORDER BY seq DESC LIMIT ?').all(worldId,floorSeq,q.limit) as any[];if(q.eventType)rows=rows.filter(x=>x.event_type===q.eventType!);if(q.entity)rows=rows.filter(x=>JSON.stringify(x.facts_json).includes(q.entity!));if(q.tag)rows=rows.filter(x=>(json<string[]>(x.leadership_tags_json,[])).includes(q.tag!));const stats=Object.fromEntries(LEADERSHIP.map(t=>[t,rows.reduce((n,x)=>n+json(x.leadership_tags_json,[]).filter((v:string)=>v===t).length,0)]));return {events:rows.map(x=>({...x,facts:json(x.facts_json,{}),outcome:json(x.outcome_json,{}),leadership_tags:json(x.leadership_tags_json,[])})),leadership_tags:stats}});
+ routeApp.get('/api/admin/telemetry',async()=>{
+  const state=getWorldState(db,worldId,clock()) as any;
+  const cfg=loadAndValidateAllConfigs() as any;
+  const livingScavs=(state.roster?.scavengers??[]).filter((s:any)=>!['DEAD','DISCHARGED'].includes(s.status)&&Number(s.hp)>0);
+  const rarityCounts={R:0,SR:0,SSR:0} as Record<string,number>;
+  for(const s of livingScavs) rarityCounts[String(s.rarity||'R')]=(rarityCounts[String(s.rarity||'R')]??0)+1;
+  const totalPower=livingScavs.reduce((sum:number,s:any)=>sum+Number(s.effective_stats?.combat_power??s.base_combat_power??20),0);
+  const completedExp=Number((db.db.prepare("SELECT COUNT(*) n FROM expeditions WHERE world_id=? AND phase='COMPLETED'").get(worldId) as any)?.n??0);
+  const deadExp=Number((db.db.prepare("SELECT COUNT(*) n FROM expeditions WHERE world_id=? AND phase='FAILED_DEAD'").get(worldId) as any)?.n??0);
+  const rarities=cfg.backgrounds?.rarities??{};
+  const totalWeight=Object.values(rarities).reduce((s:number,r:any)=>s+Number(r.weight??0),0)||100;
+  return {
+   live:{
+    world_seed:state.world?.seed,
+    sim_now_utc_ms:state.world?.sim_now_utc_ms,
+    time_scale:state.world?.time_scale,
+    scavengers_living:livingScavs.length,
+    scavengers_cap:state.recruitment?.unlimited?'unlimited':state.recruitment?.max_living,
+    scavengers_by_rarity:rarityCounts,
+    total_combat_power:totalPower,
+    residents_living:state.community?.living_count??0,
+    residents_cap:state.community?.unlimited_capacity?'unlimited':state.community?.capacity,
+    avg_resident_trust:state.station_identity?.average_resident_trust??60,
+    buildings_built:(state.station?.buildings??[]).filter((b:any)=>Number(b.level)>0).length,
+    buildings_total:(state.station?.buildings??[]).length,
+    external_npcs_count:(state.external_npcs??[]).length,
+    expeditions_completed:completedExp,
+    expeditions_fallen:deadExp,
+    daily_economy:state.station?.daily_economy,
+    threats:(state.threats??[]).map((t:any)=>({id:t.threat_system,name:t.name,pressure:t.pressure,state:t.state})),
+   },
+   balance:{
+    recruit_rates:Object.fromEntries(Object.entries(rarities).map(([k,v]:any)=>[k,Number(((Number(v.weight)/totalWeight)*100).toFixed(1))])),
+    crystal_drop_pct:{tier_1:18,tier_2:38,tier_3:60,tier_4:80,shortwave_signal:12},
+    combat_tier_mult:{tier_1:1.0,tier_2:1.4,tier_3:1.8,tier_4:2.2},
+    gear_wear:cfg.gear?.durability_wear??{normal_trip:[3,5],combat_extra:[5,9]},
+    economy_formula:{water_food_per_person:1.2,base_water_food_drain:4,base_power_drain:4,realchill_floor:10,wake_threshold:20},
+    event_rates:{wanderer_base_pct:Number(cfg.residents_p3?.rules?.wanderer_daily_chance_pct??45),conflict_pct:Number(cfg.internal_conflicts_p3?.rules?.daily_trigger_chance_pct??25),crime_pct:25,crime_deadline_hours:72,blind_vault_pct:Math.round(Number(cfg.blind_vault_fallback?.discovery?.base_chance??0.2)*100)},
+   },
+  };
+ });
  routeApp.post('/api/admin/world-feeds',async(req)=>{const b=z.object({rss_enabled:z.boolean().optional(),llm_enabled:z.boolean().optional(),rss_feeds:z.array(z.string().url().max(400)).max(5).optional(),weather_lat:z.number().min(-90).max(90).optional(),weather_lon:z.number().min(-180).max(180).optional(),weather_location:z.string().trim().min(1).max(80).optional()}).parse(req.body??{});const row=db.db.prepare('SELECT * FROM worlds WHERE id=?').get(worldId) as any;const nextRss=b.rss_enabled!==undefined?(b.rss_enabled?1:0):Number(row.rss_enabled??0);const nextLlm=b.llm_enabled!==undefined?(b.llm_enabled?1:0):Number(row.llm_enabled??0);const nextFeeds=b.rss_feeds!==undefined?JSON.stringify(b.rss_feeds):String(row.rss_feeds_json||JSON.stringify(DEFAULT_RSS_FEEDS));const nextLat=b.weather_lat!==undefined?b.weather_lat:Number(row.weather_lat??21.0285);const nextLon=b.weather_lon!==undefined?b.weather_lon:Number(row.weather_lon??105.8542);const nextLoc=b.weather_location!==undefined?b.weather_location:String(row.weather_location||'Thành phố Cảng (VN)');db.db.prepare('UPDATE worlds SET rss_enabled=?,llm_enabled=?,rss_feeds_json=?,weather_lat=?,weather_lon=?,weather_location=? WHERE id=?').run(nextRss,nextLlm,nextFeeds,nextLat,nextLon,nextLoc,worldId);return {rss_enabled:Boolean(nextRss),llm_enabled:Boolean(nextLlm),rss_feeds:json<string[]>(nextFeeds,DEFAULT_RSS_FEEDS),weather_lat:nextLat,weather_lon:nextLon,weather_location:nextLoc};});
  routeApp.post('/api/admin/weather/refresh',async(req)=>{const b=z.object({includeNews:z.boolean().default(true)}).parse(req.body??{});const now=simClock();const weather=await ingestRealWeather(db,worldId,now,{force:true});const signal=b.includeNews?await ingestNewsRssSignal(db,worldId,now,{force:true}):null;return {weather:{...weather,modifiers:json(weather.modifiers_json,{}),headline_raw:json(weather.headline_raw_json,{})},signal};});
  routeApp.post('/api/admin/weather/override',async(req)=>{const b=z.object({weather_code:z.string().trim().min(1).max(60).optional(),day_period:z.enum(['DAWN','DAY','DUSK','NIGHT']).optional()}).refine(x=>Boolean(x.weather_code||x.day_period),'Cần chọn thời tiết hoặc buổi trong ngày.').parse(req.body??{});const real=clock();const curSim=simClock();const result=overrideWeatherAndTime(db,worldId,real,curSim,{weatherCode:b.weather_code,dayPeriod:b.day_period});return {weather:{...result.weather,modifiers:json(result.weather.modifiers_json,{}),headline_raw:json(result.weather.headline_raw_json,{})},sim_now_utc_ms:result.sim_now_utc_ms,day_period:result.day_period};});
@@ -250,16 +294,18 @@ export function buildServer(options:AppOptions={}):FastifyInstance {
  app.addHook('onClose',async()=>{stopBackgroundTicker();await pushService.flush();if(!options.db)db.close()});return app;
 }
 export function resetWorld(db:GameDatabase,worldId:string,now=Date.now()){
- const seed=seedId();db.transaction(()=>{
+ const seed=seedId();
+ const dayKey=new Date(now+3_600_000).toISOString().slice(0,10);
+ db.transaction(()=>{
   for(const table of ['return_reports','debrief_reports','npc_offers','blind_vault_entries','expeditions','corpse_beacons','gear_items','scavenger_candidates','decoded_tapes','daily_weather','external_npcs','inventory_items','buildings','scavengers','threat_cooldowns','foreshadowing_clues','crises','threat_states','narration_cache','command_idempotency','recruit_pool_candidates','recruit_pool_state','station_jobs','push_dispatched_keys','world_news_signals','supply_ledger','resident_relationships','residents','wanderer_arrivals','internal_conflicts','crime_cases']) db.db.prepare(`DELETE FROM ${table} WHERE world_id=?`).run(worldId);
   db.db.prepare('DELETE FROM app_settings WHERE key=?').run(`ending_broadcast:${worldId}`);
-  db.db.prepare('UPDATE base_resources SET water=50,food=50,power=55,defense=25,defense_max=55,water_stasis=0,power_stasis=0,food_stasis=0,is_hibernating=0 WHERE world_id=?').run(worldId);
-  db.db.prepare('UPDATE worlds SET world_seed=?,last_advanced_at_utc_ms=?,last_heartbeat_day_key=NULL,state_rev=state_rev+1 WHERE id=?').run(seed,now,worldId);
+  db.db.prepare('UPDATE base_resources SET water=50,food=50,power=55,defense=25,water_max=100,food_max=100,power_max=100,defense_max=55,water_stasis=0,power_stasis=0,food_stasis=0,is_hibernating=0 WHERE world_id=?').run(worldId);
+  db.db.prepare('UPDATE worlds SET world_seed=?,time_scale=1,clock_anchor_real_utc_ms=?,clock_anchor_sim_utc_ms=?,last_advanced_at_utc_ms=?,last_heartbeat_day_key=?,state_rev=state_rev+1 WHERE id=?').run(seed,now,now,now,dayKey,worldId);
   for(const building of ['radio_station','water_purifier','hydroponic_garden','workbench','solar_grid']) db.db.prepare('INSERT INTO buildings(world_id,building_id,level) VALUES(?,?,1)').run(worldId,building);
   for(const [item,qty] of Object.entries({clean_water:2,canned_food:2,herbal_medkit:1,scrap_metal:6,cloth:4,repair_kit:1})) db.db.prepare('INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,?,?)').run(worldId,item,qty);
   const people:any[][]=[
-   ['scav-cautious','Mai An','female','field_medic',['CAUTIOUS'],'SR',96,108,0,19,6,['field_triage']],
-   ['scav-pragmatic','Trọng','male','mechanic',['PRAGMATIC'],'SR',114,102,4,25,8,['scrap_mastery']],
+   ['scav-cautious','Mai An','female','field_medic',['CAUTIOUS'],'R',96,108,0,19,6,['field_triage']],
+   ['scav-pragmatic','Trọng','male','mechanic',['PRAGMATIC'],'R',114,102,4,25,8,['scrap_mastery']],
    ['scav-reckless','Hải Đăng','male','night_guard',['RECKLESS'],'R',108,95,0,26,4,['predator_instinct']],
    ['scav-loyal','Bình','male','courier',['LOYAL'],'R',92,112,-8,18,10,['swift_runner']],
   ];
@@ -267,5 +313,10 @@ export function resetWorld(db:GameDatabase,worldId:string,now=Date.now()){
   const gear:any[][]=[['gear-knife','weapon','Dao dã chiến','COMMON',28,'{"combat_power":8}'],['gear-coat','armor','Áo khoác sáp','COMMON',28,'{"evasion":5}'],['gear-radio','accessory','Bộ đàm cầm tay','COMMON',28,'{"rad_resist":6}']];
   for(const [gid,slot,name,rarity,dur,affix] of gear) db.db.prepare('INSERT INTO gear_items(id,world_id,slot,name,rarity,durability,max_durability,affixes_json) VALUES(?,?,?,?,?,?,?,?)').run(gid,worldId,slot,name,rarity,dur,dur,affix);
   db.db.prepare('UPDATE gear_items SET is_equipped_by=? WHERE id=?').run('scav-pragmatic','gear-knife');db.db.prepare('UPDATE gear_items SET is_equipped_by=? WHERE id=?').run('scav-cautious','gear-coat');
- });ensureStarterResidents(db,worldId,now);dailyWorldTick(db,worldId,now);new EventLedger(db).append({worldId,eventType:'WORLD_RESET',actorType:'COMMANDER',occurredAtUtcMs:now,seed,summaryShort:'World reset with new deterministic seed',facts:{},outcome:{},consequences:{}});return worldId;
+  new EventLedger(db).append({worldId,eventType:'WORLD_RESET',actorType:'COMMANDER',occurredAtUtcMs:now,seed,summaryShort:'World reset with new deterministic seed',facts:{},outcome:{},consequences:{}});
+ });
+ ensureStarterResidents(db,worldId,now);
+ syncStationCaps(db,worldId);
+ advanceExternalWorld(db,worldId,now);
+ return worldId;
 }

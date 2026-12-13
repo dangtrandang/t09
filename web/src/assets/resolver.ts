@@ -41,7 +41,16 @@ const KNOWN_SKETCHES: Record<SketchCategory, ReadonlySet<string>> = {
     'diverse_09',
     'diverse_10',
   ]),
-  npcs: new Set(['old_hung', 'dr_mai', 'tuan_spark', 'red_crow']),
+  npcs: new Set([
+    'old_hung',
+    'dr_mai',
+    'tuan_spark',
+    'red_crow',
+    'ba_bay_hat',
+    'thay_minh_xa',
+    'co_vy_shipper',
+    'ong_tu_ren',
+  ]),
   threats: new Set(['mutant_beast', 'mutant_flora', 'roaming_raiders']),
   buildings: new Set([
     'radio_station',

@@ -21,6 +21,17 @@ export interface DailyEconomyForecast {
   breakdown: {
     livingScavengers: number;
     livingResidents: number;
+    waterBuildingOut: number;
+    foodBuildingOut: number;
+    powerBuildingOut: number;
+    waterResidentOut: number;
+    foodResidentOut: number;
+    powerResidentOut: number;
+    baseWaterDrain: number;
+    baseFoodDrain: number;
+    peopleWaterDrain: number;
+    peopleFoodDrain: number;
+    basePowerDrain: number;
     buildingPowerLoad: number;
     bunkerDefenseOut: number;
     residentBonuses: ResidentRoleBonuses;
@@ -50,19 +61,29 @@ export function getDailyEconomyForecast(database:GameDatabase,worldId:string,wea
   if(lvDef.defense_per_day && !oldFlags.power_stasis) bunkerDefenseOut+=Math.floor(Number(lvDef.defense_per_day)*mult);
   if(lvDef.power_upkeep_per_day) buildingPowerLoad+=Number(lvDef.power_upkeep_per_day);
  }
+ const waterBuildingOut=waterOut, foodBuildingOut=foodOut, powerBuildingOut=powerOut;
  const resBonuses=getResidentRoleBonuses(database,worldId);
+ let waterResidentOut=0, foodResidentOut=0, powerResidentOut=0;
  if(resBonuses.livingCount>0){
-  if(!oldFlags.water_stasis&&!oldFlags.power_stasis) waterOut+=resBonuses.farmWaterBonus;
-  if(!oldFlags.food_stasis&&!oldFlags.power_stasis) foodOut+=resBonuses.farmFoodBonus;
-  waterOut+=resBonuses.logisticsWaterSave;
-  foodOut+=resBonuses.logisticsFoodSave;
-  powerOut+=resBonuses.maintenancePowerBonus;
+  if(!oldFlags.water_stasis&&!oldFlags.power_stasis) waterResidentOut+=resBonuses.farmWaterBonus;
+  if(!oldFlags.food_stasis&&!oldFlags.power_stasis) foodResidentOut+=resBonuses.farmFoodBonus;
+  waterResidentOut+=resBonuses.logisticsWaterSave;
+  foodResidentOut+=resBonuses.logisticsFoodSave;
+  powerResidentOut+=resBonuses.maintenancePowerBonus;
+  waterOut+=waterResidentOut;
+  foodOut+=foodResidentOut;
+  powerOut+=powerResidentOut;
  }
  const livingScavengers=Number((database.db.prepare("SELECT COUNT(*) n FROM scavengers WHERE world_id=? AND status NOT IN ('DEAD','DISCHARGED') AND hp>0").get(worldId) as any)?.n??0);
  const hasPopulation=livingScavengers>0||resBonuses.livingCount>0;
- const waterDrain=hasPopulation ? 4+Math.round(livingScavengers*1.2+resBonuses.livingCount*1.2) : 10;
- const foodDrain=hasPopulation ? 4+Math.round(livingScavengers*1.2+resBonuses.livingCount*1.2) : 10;
- const powerDrain=hasPopulation ? 4+buildingPowerLoad : 8;
+ const baseWaterDrain=hasPopulation?4:10;
+ const baseFoodDrain=hasPopulation?4:10;
+ const peopleWaterDrain=hasPopulation?Math.round(livingScavengers*1.2+resBonuses.livingCount*1.2):0;
+ const peopleFoodDrain=hasPopulation?Math.round(livingScavengers*1.2+resBonuses.livingCount*1.2):0;
+ const waterDrain=baseWaterDrain+peopleWaterDrain;
+ const foodDrain=baseFoodDrain+peopleFoodDrain;
+ const basePowerDrain=hasPopulation?4:8;
+ const powerDrain=basePowerDrain+(hasPopulation?buildingPowerLoad:0);
  const wDelta=Number(weather.water_delta??0),fDelta=Number(weather.food_delta??0),pDelta=Number(weather.power_delta??0);
  const defMax=Number(current?.defense_max??55);
  const curDef=Number(current?.defense??0);
@@ -75,7 +96,24 @@ export function getDailyEconomyForecast(database:GameDatabase,worldId:string,wea
   food:{prod:foodOut+Math.max(0,fDelta),drain:foodDrain+Math.max(0,-fDelta),net:foodOut+fDelta-foodDrain},
   power:{prod:powerOut+Math.max(0,pDelta),drain:powerDrain+Math.max(0,-pDelta),net:powerOut+pDelta-powerDrain},
   defense:{prod:dailyDef},
-  breakdown:{livingScavengers,livingResidents:resBonuses.livingCount,buildingPowerLoad,bunkerDefenseOut,residentBonuses:resBonuses},
+  breakdown:{
+   livingScavengers,
+   livingResidents:resBonuses.livingCount,
+   waterBuildingOut,
+   foodBuildingOut,
+   powerBuildingOut,
+   waterResidentOut,
+   foodResidentOut,
+   powerResidentOut,
+   baseWaterDrain,
+   baseFoodDrain,
+   peopleWaterDrain,
+   peopleFoodDrain,
+   basePowerDrain,
+   buildingPowerLoad,
+   bunkerDefenseOut,
+   residentBonuses:resBonuses,
+  },
  };
 }
 export function applyHeartbeat(database:GameDatabase,worldId:string,nowUtcMs:number,weather:WeatherDelta={}):HeartbeatResult {

@@ -91,17 +91,25 @@ export function advanceExternalWorld(db: GameDatabase, worldId: string, nowUtcMs
         .run(updateMemory(state?.memory_summary_json ?? '[]', `Offer ${offer.offer_id} expired`), nowUtcMs, worldId, offer.npc_id);
       result.expiredOffers++;
     }
-    for (const [npcId, npc] of Object.entries(npcConfig) as [string, any][]) {
+    const dayIndex = Math.floor((nowUtcMs + 3_600_000) / DAY);
+    const npcEntries = Object.entries(npcConfig) as [string, any][];
+    for (const [npcId, npc] of npcEntries) {
       const priorRotation = db.db.prepare('SELECT rotation_day_key FROM external_npcs WHERE world_id=? AND npc_id=?').get(worldId, npcId) as any;
       if (priorRotation?.rotation_day_key && priorRotation.rotation_day_key !== key) {
         db.db.prepare("UPDATE npc_offers SET status='EXPIRED' WHERE world_id=? AND npc_id=? AND status='ACTIVE'").run(worldId, npcId);
       }
-      const dayIndex = Math.floor((nowUtcMs + 3_600_000) / DAY);
       const zone = npc.zones[dayIndex % npc.zones.length];
       db.db
         .prepare("INSERT INTO external_npcs(world_id,npc_id,trust_score,attitude,current_zone_id,rotation_day_key,flags_json,memory_summary_json,updated_at_utc_ms) VALUES(?,?,?,'NEUTRAL',?,?,'{}','[]',?) ON CONFLICT(world_id,npc_id) DO UPDATE SET current_zone_id=excluded.current_zone_id,rotation_day_key=excluded.rotation_day_key,updated_at_utc_ms=excluded.updated_at_utc_ms")
         .run(worldId, npcId, npc.initial_trust, zone, key, nowUtcMs);
       result.rotatedNpcs++;
+    }
+    let totalActiveOffers = Number(
+      (db.db.prepare("SELECT COUNT(*) AS n FROM npc_offers WHERE world_id=? AND status='ACTIVE' AND expires_at_utc_ms>?").get(worldId, nowUtcMs) as any)?.n ?? 0,
+    );
+    const startOffset = npcEntries.length > 0 ? dayIndex % npcEntries.length : 0;
+    for (let i = 0; i < npcEntries.length && totalActiveOffers < 4; i++) {
+      const [npcId, npc] = npcEntries[(startOffset + i) % npcEntries.length]!;
       const activeCount = (
         db.db
           .prepare("SELECT COUNT(*) AS n FROM npc_offers WHERE world_id=? AND npc_id=? AND status='ACTIVE' AND expires_at_utc_ms>?")
@@ -111,9 +119,10 @@ export function advanceExternalWorld(db: GameDatabase, worldId: string, nowUtcMs
         const offer = npc.offers[dayIndex % npc.offers.length];
         const id = `${npcId}:${offer.id}:${key}`;
         const offerHours = dayIndex % 2 === 0 ? 24 : 12;
-        db.db
+        const inserted = db.db
           .prepare('INSERT OR IGNORE INTO npc_offers(id,world_id,npc_id,offer_id,expires_at_utc_ms,created_at_utc_ms) VALUES(?,?,?,?,?,?)')
           .run(id, worldId, npcId, offer.id, nowUtcMs + offerHours * 3_600_000, nowUtcMs);
+        if (inserted.changes) totalActiveOffers++;
       }
     }
     getDeterministicWeather(db, worldId, nowUtcMs);

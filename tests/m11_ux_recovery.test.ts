@@ -29,17 +29,19 @@ describe('M11 UX, WebP assets, HTTP compression/cache, solar_grid defense_max & 
     db = undefined as any;
   });
 
-  it('stores all 45 sketches as WebP under 2.5 MB and eliminates 404 cascade in resolver', () => {
+  it('stores all 49 sketches as WebP under 3.0 MB and eliminates 404 cascade in resolver', () => {
     const dir = path.resolve('web/public/assets/sketches');
     const images = walkFiles(dir).filter(f => !f.endsWith('.gitkeep'));
-    expect(images.length).toBe(45);
+    expect(images.length).toBe(49);
     expect(images.every(f => f.endsWith('.webp'))).toBe(true);
     const totalBytes = images.reduce((sum, f) => sum + fs.statSync(f).size, 0);
-    expect(totalBytes).toBeLessThan(2.5 * 1024 * 1024);
+    expect(totalBytes).toBeLessThan(3.0 * 1024 * 1024);
 
     expect(getSketchCandidates('buildings', 'solar_grid')).toEqual(['/assets/sketches/buildings/solar_grid.webp']);
     expect(getSketchCandidates('buildings', 'living_quarters')).toEqual(['/assets/sketches/buildings/living_quarters.webp']);
     expect(getSketchCandidates('buildings', 'bunker_fortification')).toEqual(['/assets/sketches/buildings/bunker_fortification.webp']);
+    expect(getSketchCandidates('npcs', 'ba_bay_hat')).toEqual(['/assets/sketches/npcs/ba_bay_hat.webp']);
+    expect(getSketchCandidates('npcs', 'ong_tu_ren')).toEqual(['/assets/sketches/npcs/ong_tu_ren.webp']);
     expect(getSketchCandidates('scavengers', 'candidate-abc', 'electrician')).toEqual(['/assets/sketches/scavengers/electrician.webp']);
     expect(getSketchCandidates('scavengers', 'candidate-xyz', 'mechanic')).toEqual(['/assets/sketches/scavengers/mechanic.webp']);
     expect(getSketchCandidates('scavengers', 'diverse_07')).toEqual(['/assets/sketches/scavengers/diverse_07.webp']);

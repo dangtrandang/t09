@@ -131,6 +131,13 @@ function jsonParse<T>(raw: string | null | undefined, fallback: T): T {
   }
 }
 
+export function getWorldResetFloorSeq(db: GameDatabase, worldId: string): number {
+  const row = db.db
+    .prepare("SELECT MAX(seq) AS seq FROM event_ledger WHERE world_id=? AND event_type='WORLD_RESET'")
+    .get(worldId) as { seq: number | null } | undefined;
+  return Number(row?.seq ?? 0);
+}
+
 export function computeStationIdentity(
   db: GameDatabase,
   worldId: string,
@@ -146,9 +153,10 @@ export function computeStationIdentity(
   };
 
   if (!precomputedCounts) {
+    const floorSeq = getWorldResetFloorSeq(db, worldId);
     const rows = db.db
-      .prepare('SELECT leadership_tags_json FROM event_ledger WHERE world_id=?')
-      .all(worldId) as Array<{ leadership_tags_json: string }>;
+      .prepare('SELECT leadership_tags_json FROM event_ledger WHERE world_id=? AND seq>?')
+      .all(worldId, floorSeq) as Array<{ leadership_tags_json: string }>;
     for (const row of rows) {
       for (const tag of jsonParse<string[]>(row.leadership_tags_json, [])) {
         if (tag in counts) counts[tag as LeadershipTag]++;

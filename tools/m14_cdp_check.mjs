@@ -204,7 +204,7 @@ try {
       overflowXWorld: document.documentElement.scrollWidth > innerWidth
     }))()`);
 
-    // Check Station 09 tab: 0 passive-recovery-strip, unified 4-resource bar with fortify & collapsed manual drawer, 10 buildings
+    // Check unified TopCommandBar + Station 09 tab: 0 passive-recovery-strip, unified 4-resource bar with daily net & fortify & collapsed manual drawer, 10 buildings
     if (width < 600) {
       await evalPage(`Array.from(document.querySelectorAll('.mobile-bottom-nav button')).find(b => b.textContent.includes('Trạm 09'))?.click()`);
     } else {
@@ -213,10 +213,10 @@ try {
     await pause(250);
     const stationBeforeDrawer = await evalPage(`(() => ({
       passiveStripCount: document.querySelectorAll('.passive-recovery-strip').length,
-      controlPanel: !!document.querySelector('.station-control-panel'),
-      economyPills: document.querySelectorAll('.economy-forecast-strip .eco-pill').length,
-      fortifyInControlPanel: !!(Array.from(document.querySelectorAll('.station-control-panel button')).find(b => b.textContent.includes('Gia cố phòng thủ'))),
-      broadcastBtn: !!(Array.from(document.querySelectorAll('.station-control-panel button')).find(b => b.textContent.includes('Phát sóng gọi dân'))),
+      controlPanel: !!document.querySelector('.unified-ops-bar'),
+      unifiedResourceCards: document.querySelectorAll('.unified-resource-grid .res-daily-net').length,
+      fortifyInControlPanel: !!(Array.from(document.querySelectorAll('.unified-ops-bar button')).find(b => b.textContent.includes('Gia cố phòng thủ'))),
+      broadcastBtn: !!(Array.from(document.querySelectorAll('.unified-ops-bar button')).find(b => b.textContent.includes('Phát sóng gọi dân'))),
       drawerCollapsedByDefault: !document.querySelector('.resupply-drawer'),
       buildingCards: document.querySelectorAll('.building-card').length,
       overflowXStation: document.documentElement.scrollWidth > innerWidth
@@ -262,7 +262,7 @@ try {
         r.worldView.overflowXWorld ||
         r.stationView.passiveStripCount !== 0 ||
         !r.stationView.controlPanel ||
-        r.stationView.economyPills !== 4 ||
+        r.stationView.unifiedResourceCards !== 4 ||
         !r.stationView.fortifyInControlPanel ||
         !r.stationView.broadcastBtn ||
         !r.stationView.drawerCollapsedByDefault ||

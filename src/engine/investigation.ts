@@ -170,80 +170,81 @@ export function generateCrimeCase(
       if (rng.int(1, 100, 'crime_roll', dayKey, 0) > 25) return null;
     }
 
+    const lastType = (
+      db.db
+        .prepare('SELECT crime_type FROM crime_cases WHERE world_id=? ORDER BY created_at_utc_ms DESC LIMIT 1')
+        .get(worldId) as { crime_type: CrimeType } | undefined
+    )?.crime_type;
+    const allTypes: CrimeType[] = ['THEFT', 'SABOTAGE', 'ESPIONAGE', 'BRAWL'];
+    const typePool = lastType ? allTypes.filter((t) => t !== lastType) : allTypes;
+    const caseSeq = Number((db.db.prepare('SELECT COUNT(*) AS n FROM crime_cases WHERE world_id=?').get(worldId) as any)?.n ?? 0);
     const crimeType: CrimeType =
       options.crimeType ??
-      rng.pick(['THEFT', 'SABOTAGE', 'ESPIONAGE', 'BRAWL'] as CrimeType[], 'crime_type', dayKey, options.force ? Math.floor(nowUtcMs / 1000) : 0);
+      rng.pick(typePool, 'crime_type', dayKey, caseSeq + (options.force ? Math.floor(nowUtcMs / 1000) : 0));
     const meta = CRIME_META[crimeType];
 
-    // Pick culprit deterministically: prefer residents with secrets or lowest trust/loyalty
+    // Pick culprit deterministically, rotating across residents when multiple cases occur
     const scored = [...residents].sort((a, b) => {
-      const aSec = jsonParse<string[]>(a.secrets_json, []).length > 0 ? -18 : 0;
-      const bSec = jsonParse<string[]>(b.secrets_json, []).length > 0 ? -18 : 0;
+      const aSec = jsonParse<string[]>(a.secrets_json, []).length > 0 ? -12 : 0;
+      const bSec = jsonParse<string[]>(b.secrets_json, []).length > 0 ? -12 : 0;
       return Number(a.trust) + aSec - (Number(b.trust) + bSec);
     });
-    const culprit = scored[0]!;
+    const culprit = scored[caseSeq % Math.min(scored.length, 3)] ?? scored[0]!;
     const others = residents.filter((r) => r.id !== culprit.id);
     const victim = crimeType === 'BRAWL' ? others[0]! : null;
     const keyWitness = others.find((r) => r.id !== victim?.id) ?? others[0]!;
-    const distantWitnesses = others.filter((r) => r.id !== keyWitness.id);
+    const alibiWitness = others.find((r) => r.id !== keyWitness.id) ?? others[0]!;
+    const distantWitnesses = alibiWitness && alibiWitness.id !== keyWitness.id ? [alibiWitness] : [];
 
     const culpritRoleLabel = ROLE_VI[culprit.job_role] || culprit.job_role;
-    const caseId = `case-${rng.uint32('case_id', `${dayKey}:${crimeType}:${culprit.id}`, options.force ? nowUtcMs : 0).toString(16)}`;
+    const caseId = `case-${rng.uint32('case_id', `${dayKey}:${crimeType}:${culprit.id}:${caseSeq}`, options.force ? nowUtcMs : 0).toString(16)}`;
 
     const ev1Id = `${caseId}-ev1`;
     const ev2Id = `${caseId}-ev2`;
-    const ev3Id = `${caseId}-ev3`;
 
     const evidence: CaseEvidence[] = [
       {
         id: ev1Id,
         title: meta.ev1Title,
         location: meta.location,
-        detail: `Dấu vết tại ${meta.location} cho thấy người thực hiện thông thạo quy trình của nhóm ${culpritRoleLabel} và hành động vào khung 23:05–23:15.`,
+        detail: `Dấu vết tại ${meta.location} lúc 23:10 gắn trực tiếp với đồ nghề của nhóm ${culpritRoleLabel}.`,
       },
       {
         id: ev2Id,
         title: meta.ev2Title,
         location: 'Bảng trực hành lang',
-        detail: `Bảng ghi giờ ra vào cho thấy ${culprit.name} rời phòng ngủ lúc 23:00 và chỉ quay lại sau 23:20 — trái ngược hoàn toàn nếu người này khai ở yên trong phòng.`,
-      },
-      {
-        id: ev3Id,
-        title: meta.ev3Title,
-        location: meta.location,
-        detail: `Đồ vật sót lại mang dấu hiệu quen thuộc của công việc ${culpritRoleLabel}; các nhân chứng ở khu khác đều có xác nhận ngoại phạm rõ ràng.`,
+        detail: `Sổ trực ghi nhận ${culprit.name} rời phòng ngủ lúc 23:00–23:20 (phủ nhận lời khai ở yên trong phòng).`,
       },
     ];
 
     const witnessKnowledge: WitnessKnowledgeRecord[] = [];
-    // Culprit gives deceptive alibi that contradicts ev2 & keyWitness
+    // Culprit gives crisp deceptive alibi that contradicts ev2 & keyWitness
     witnessKnowledge.push({
       resident_id: culprit.id,
       resident_name: culprit.name,
       role: culpritRoleLabel,
       was_present: true,
-      knows_facts: [`Khoảng 23:00 hành lang mất điện thoáng qua, tôi không thấy ai ở ${meta.location}.`],
-      alibi_claim: 'Từ 22:30 tới sáng tôi ngủ liền mạch trong khoang nghỉ, không hề bước ra hành lang.',
+      knows_facts: [`Khoảng 23:00 hành lang tối, tôi không thấy ai ở ${meta.location}.`],
+      alibi_claim: 'Tôi ngủ liền mạch trong khoang từ 22:30 tới sáng, không bước ra ngoài.',
       is_deceptive: true,
-      motivation: 'Che giấu hành vi và đánh lạc hướng điều tra.',
+      motivation: 'Che giấu hành vi.',
     });
 
-    // Key witness actually saw movement near the location around 23:10
+    // Key witness saw the culprit's role gear leaving the scene at 23:10
     witnessKnowledge.push({
       resident_id: keyWitness.id,
       resident_name: keyWitness.name,
       role: ROLE_VI[keyWitness.job_role] || keyWitness.job_role,
       was_present: true,
       knows_facts: [
-        `Lúc 23:10 tôi đi kiểm tra van nước và thấy bóng người mang đồ nghề của nhóm ${culpritRoleLabel} vội rẽ từ ${meta.location} ra.`,
-        `Người đó chắc chắn không ở trong khoang nghỉ vào khung 23:00–23:20 như lời khai ngoại phạm.`,
+        `Lúc 23:10 tôi thấy người mặc đồ nhóm ${culpritRoleLabel} vội rời ${meta.location} — chắc chắn không ngủ trong phòng.`,
       ],
-      alibi_claim: 'Tôi đang đi kiểm tra đường ống cuối ca tối, có ghi giờ trên bảng trực.',
+      alibi_claim: 'Tôi kiểm tra đường ống cuối ca tối, có ký sổ trực.',
       is_deceptive: false,
-      motivation: 'Muốn làm rõ sự thật để Trạm 09 ổn định.',
+      motivation: 'Làm rõ sự thật.',
     });
 
-    // Distant witnesses were NOT present — strictly cannot invent facts they didn't witness!
+    // 1 Alibi witness (not present — strictly bounded by witness_knowledge[])
     for (const dw of distantWitnesses) {
       witnessKnowledge.push({
         resident_id: dw.id,
@@ -253,10 +254,10 @@ export function generateCrimeCase(
         knows_facts: [],
         alibi_claim:
           victim && dw.id === victim.id
-            ? 'Tôi bị đẩy từ phía sau trong lúc hành lang tối nên không kịp nhìn rõ mặt người tấn công.'
-            : 'Tôi trực ở khoang phía đối diện suốt ca đêm cùng đồng đội nên không chứng kiến sự việc.',
+            ? 'Tôi bị đẩy từ phía sau trong hành lang tối nên không thấy rõ mặt.'
+            : 'Tôi trực ca đêm ở khoang đối diện suốt tối qua.',
         is_deceptive: false,
-        motivation: 'Khai báo trung thực phần mình biết.',
+        motivation: 'Khai báo trung thực.',
       });
     }
 

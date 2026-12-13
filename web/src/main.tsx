@@ -217,6 +217,7 @@ function App() {
         authEnabled={commanderAuth.required}
         onLockStation={lockStation}
         busyKey={busyKey}
+        onAction={handleAction}
         onQuickResupply={() => {
           const plan = computeSuggestedResupply(data, true);
           if (!plan.items.length) return;

@@ -37,7 +37,8 @@ describe('M14.4 Crime Cases, Immutable Case Facts, Witness Knowledge & Wrongful 
     // Client projection MUST NOT leak culprit_id or is_deceptive while OPEN
     expect(clientCase.culprit_id).toBeUndefined();
     expect(clientCase.suspects.every((s: any) => s.is_deceptive === undefined)).toBe(true);
-    expect(clientCase.evidence).toHaveLength(3);
+    expect(clientCase.evidence).toHaveLength(2);
+    expect(clientCase.suspects).toHaveLength(3);
     expect(clientCase.evidence.every((e: any) => e.inspected === false && e.detail === null)).toBe(true);
 
     // Inspect an evidence item via HTTP

@@ -11,11 +11,11 @@ interface InvestigationPanelProps {
 }
 
 const SENTENCE_OPTIONS = [
-  { id: 'WARNING', label: 'Cảnh cáo công khai', hint: 'Giữ nguyên nhân lực lao động tại Trạm.' },
-  { id: 'RESTITUTION', label: 'Bồi thường & Lao động công ích', hint: 'Yêu cầu khắc phục hậu quả và phục vụ cộng đồng.' },
-  { id: 'DETAIN', label: 'Giam giữ tại khoang biệt giam', hint: 'Tạm đình chỉ mọi công việc của người bị kết án.' },
-  { id: 'EXILE', label: 'Trục xuất khỏi Trạm 09', hint: 'Rời khỏi Trạm vĩnh viễn.' },
-  { id: 'DISMISS_CASE', label: 'Khép hồ sơ (Thiếu chứng cứ)', hint: 'Không buộc tội ai khi chưa chắc chắn.' },
+  { id: 'WARNING', label: 'Cảnh cáo', hint: 'Nhắc nhở công khai, giữ nguyên nhân lực.' },
+  { id: 'RESTITUTION', label: 'Bồi thường', hint: 'Khắc phục hậu quả và lao động công ích.' },
+  { id: 'DETAIN', label: 'Giam giữ', hint: 'Đình chỉ công việc tại khoang biệt giam.' },
+  { id: 'EXILE', label: 'Trục xuất', hint: 'Rời khỏi Trạm 09 vĩnh viễn.' },
+  { id: 'DISMISS_CASE', label: 'Khép án', hint: 'Chưa đủ chứng cứ, không buộc tội ai.' },
 ] as const;
 
 export function InvestigationPanel({
@@ -40,38 +40,42 @@ export function InvestigationPanel({
   }, [activeCase?.id, suspects.length]);
 
   const isDismiss = sentence === 'DISMISS_CASE';
+  const inspectedCount = evidence.filter((e) => e.inspected).length;
+  const mainEvent = (activeCase?.timeline ?? [])[1];
 
   return (
     <div className="tab-section justice-tab">
       <div className="section-toolbar">
         <div>
-          <h2>Hồ sơ Điều tra &amp; Tư pháp Trạm 09</h2>
+          <h2>Tư pháp Trạm 09</h2>
           <p className="meta-line">
-            Mỗi thời điểm chỉ mở tối đa 1 hồ sơ. Nếu quá hạn <strong>72 giờ mô phỏng</strong> chưa kịp xét xử, vụ việc sẽ tự chuyển thành <strong>Án treo</strong> (không làm tắc hay phá Trạm, nhưng niềm tin cộng đồng sẽ sụt giảm).
+            Mở tối đa 1 vụ/lần · Hạn xử lý <strong>72 giờ</strong> (quá hạn tự chuyển Án treo).
           </p>
         </div>
         <span className={`stamp ${activeCase ? 'stamp-danger' : 'stamp-ok'}`}>
-          {activeCase ? `${openCases.length} VỤ ÁN ĐANG MỞ` : 'KHÔNG CÓ ÁN TỒN'}
+          {activeCase ? '1 VỤ ĐANG MỞ' : 'KHÔNG CÓ ÁN'}
         </span>
       </div>
 
       {!activeCase ? (
         <section className="dossier-sheet justice-empty">
-          <p>Hiện không có vụ án hay sự cố nội bộ nghiêm trọng nào cần điều tra.</p>
-          <p className="muted">
-            Khi căng thẳng cộng đồng dâng cao hoặc xuất hiện dấu hiệu phá hoại/tuồn tin, hồ sơ điều tra sẽ được lập tại đây kèm vật chứng và danh sách nhân chứng để Trạm trưởng tự đối chiếu.
-          </p>
+          <p>Trạm 09 hiện ổn định, không có vụ án cần xét xử.</p>
         </section>
       ) : (
         <article className="dossier-sheet justice-active-case">
           <div className="justice-case-header">
             <div>
-              <span className="stamp stamp-danger">HỒ SƠ TƯ PHÁP · {activeCase.crime_label}</span>
+              <span className="stamp stamp-danger">{activeCase.crime_label}</span>
               <h3>{activeCase.title}</h3>
               <p className="card-desc">{activeCase.summary}</p>
+              {mainEvent && (
+                <p className="meta-line">
+                  <strong>Thời điểm:</strong> {mainEvent.time} — {mainEvent.event}
+                </p>
+              )}
             </div>
             <div className="justice-deadline-box">
-              <span className="scav-kpi-label">Thời hiệu điều tra (72h)</span>
+              <span className="scav-kpi-label">Thời hiệu (72h)</span>
               <strong>
                 {activeCase.deadline_utc_ms
                   ? `Còn ${formatCountdown(activeCase.deadline_utc_ms, nowMs)}`
@@ -86,20 +90,7 @@ export function InvestigationPanel({
           </div>
 
           <section className="inv-block">
-            <h4>1. Mốc thời gian hiện trường</h4>
-            <ol className="inv-timeline">
-              {(activeCase.timeline ?? []).map((t: any, idx: number) => (
-                <li key={idx}>
-                  <strong>{t.time}</strong> — {t.event}
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          <section className="inv-block">
-            <h4>
-              2. Giám định bằng chứng hiện trường ({evidence.filter((e) => e.inspected).length}/{evidence.length})
-            </h4>
+            <h4>1. Vật chứng ({inspectedCount}/{evidence.length})</h4>
             <div className="inv-evidence-list is-wide">
               {evidence.map((ev: any) => {
                 const bKey = `inspect-${ev.id}`;
@@ -121,11 +112,11 @@ export function InvestigationPanel({
                             bKey,
                             `/api/actions/cases/${activeCase.id}/inspect`,
                             { evidenceId: ev.id },
-                            `Đã giám định vật chứng: ${ev.title}.`,
+                            `Đã giám định: ${ev.title}.`,
                           )
                         }
                       >
-                        {busyKey === bKey ? 'Đang giám định...' : 'Giám định vật chứng'}
+                        {busyKey === bKey ? 'Đang giám định...' : 'Giám định'}
                       </button>
                     )}
                   </div>
@@ -135,12 +126,7 @@ export function InvestigationPanel({
           </section>
 
           <section className="inv-block">
-            <h4>
-              3. Lấy lời khai &amp; Đối chất nhân chứng ({interviews.length}/{suspects.length})
-            </h4>
-            <p className="meta-line">
-              Lời khai chỉ phản ánh điều nhân chứng thực sự chứng kiến — hãy so sánh lời khai với bảng giờ và vật chứng để phát hiện mâu thuẫn.
-            </p>
+            <h4>2. Đối chất nhanh ({interviews.length}/{suspects.length} người liên quan)</h4>
             <div className="inv-witness-grid is-wide">
               {suspects.map((s: any) => {
                 const statement = interviews.find((i) => i.resident_id === s.resident_id);
@@ -154,9 +140,9 @@ export function InvestigationPanel({
                     {statement ? (
                       <>
                         <p className="inv-quote">{statement.statement_text}</p>
-                        <small className="meta-line">
-                          {statement.was_present ? 'Có mặt gần khu vực lúc xảy ra sự việc' : 'Không có mặt tại hiện trường'}
-                        </small>
+                        <span className={`stamp ${statement.was_present ? 'stamp-warn' : 'stamp-ok'}`}>
+                          {statement.was_present ? 'Gần hiện trường' : 'Ngoại phạm'}
+                        </span>
                       </>
                     ) : (
                       <button
@@ -168,11 +154,11 @@ export function InvestigationPanel({
                             bKey,
                             `/api/actions/cases/${activeCase.id}/question`,
                             { residentId: s.resident_id },
-                            `Đã ghi nhận lời khai của ${s.resident_name}.`,
+                            `Đã lấy lời khai của ${s.resident_name}.`,
                           )
                         }
                       >
-                        {busyKey === bKey ? 'Đang hỏi cung...' : 'Gọi lấy lời khai'}
+                        {busyKey === bKey ? 'Đang hỏi...' : 'Lấy lời khai'}
                       </button>
                     )}
                   </div>
@@ -182,39 +168,41 @@ export function InvestigationPanel({
           </section>
 
           <section className="inv-block inv-verdict-box">
-            <h4>4. Tuyên án của Trạm trưởng</h4>
-            <p className="meta-line">
-              Trạm trưởng tự chịu trách nhiệm với phán quyết cuối cùng: phá đúng án sẽ củng cố trật tự; kết án oan sẽ làm rạn nứt niềm tin cộng đồng và để hung thủ thật tiếp tục lẩn trốn.
-            </p>
-            <div className="inv-verdict-controls">
-              <label>
-                <span>Nghi phạm bị buộc tội</span>
-                <select
-                  className="field-select"
-                  value={accusedId}
-                  disabled={isDismiss}
-                  onChange={(e) => setAccusedId(e.target.value)}
-                >
+            <h4>3. Phán quyết của Trạm trưởng</h4>
+            {!isDismiss && (
+              <div className="inv-pill-group">
+                <span className="inv-pill-label">Chọn nghi phạm:</span>
+                <div className="resident-area-pills">
                   {suspects.map((s: any) => (
-                    <option key={s.resident_id} value={s.resident_id}>
+                    <button
+                      key={s.resident_id}
+                      type="button"
+                      className={`btn btn-sm ${accusedId === s.resident_id ? 'btn-primary' : ''}`}
+                      onClick={() => setAccusedId(s.resident_id)}
+                    >
                       {s.resident_name} ({s.role})
-                    </option>
+                    </button>
                   ))}
-                </select>
-              </label>
-              <label>
-                <span>Mức án / Hướng xử lý</span>
-                <select className="field-select" value={sentence} onChange={(e) => setSentence(e.target.value)}>
-                  {SENTENCE_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                </div>
+              </div>
+            )}
+            <div className="inv-pill-group">
+              <span className="inv-pill-label">Mức án:</span>
+              <div className="resident-area-pills">
+                {SENTENCE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`btn btn-sm ${sentence === opt.id ? 'btn-primary' : ''}`}
+                    onClick={() => setSentence(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <small className="meta-line">{SENTENCE_OPTIONS.find((o) => o.id === sentence)?.hint}</small>
             </div>
-            <small className="meta-line">{SENTENCE_OPTIONS.find((o) => o.id === sentence)?.hint}</small>
-            <div className="inline-actions" style={{ marginTop: 10 }}>
+            <div className="inline-actions" style={{ marginTop: 8 }}>
               <button
                 type="button"
                 className="btn btn-primary"
@@ -224,11 +212,11 @@ export function InvestigationPanel({
                     `verdict-${activeCase.id}`,
                     `/api/actions/cases/${activeCase.id}/verdict`,
                     { accusedResidentId: isDismiss ? null : accusedId, sentence },
-                    'Đã tuyên án và lưu hồ sơ vào Sổ Tư Pháp.',
+                    'Đã tuyên án và lưu Sổ Tư Pháp.',
                   )
                 }
               >
-                {busyKey === `verdict-${activeCase.id}` ? 'Đang thi hành phán quyết...' : 'Tuyên án chính thức'}
+                {busyKey === `verdict-${activeCase.id}` ? 'Đang thi hành...' : 'Tuyên án'}
               </button>
             </div>
           </section>
@@ -237,7 +225,7 @@ export function InvestigationPanel({
 
       {closedCases.length > 0 && (
         <section className="dossier-sheet justice-archive">
-          <h3>Lưu trữ Án đã khép &amp; Án treo ({closedCases.length})</h3>
+          <h3>Án đã khép ({closedCases.length})</h3>
           <div className="justice-archive-list">
             {closedCases.map((cc: any) => {
               const stampCls =
@@ -252,8 +240,8 @@ export function InvestigationPanel({
                   : cc.status === 'CLOSED_WRONGFUL'
                     ? 'KẾT ÁN OAN'
                     : cc.verdict?.expired_cold_case
-                      ? 'ÁN TREO (QUÁ 72H)'
-                      : 'KHÉP HỒ SƠ';
+                      ? 'ÁN TREO (72H)'
+                      : 'KHÉP ÁN';
               return (
                 <article className="inv-card" key={cc.id}>
                   <div className="card-head">
