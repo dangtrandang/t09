@@ -4,6 +4,18 @@ Tất cả các thay đổi đáng chú ý qua từng phiên bản / cột mốc
 
 ---
 
+## [M15.3] — 2026-12-13
+### Đã thay đổi
+- **Đồng bộ hình ảnh & ngữ cảnh cho toàn bộ Khay Việc Cần Ký (`web/src/components/PriorityDesk.tsx`):**
+  - **Tín hiệu Đài 09 · Kỳ ngộ:** gắn ảnh bối cảnh địa điểm khớp nội dung bản tin (`zones/*` hoặc `buildings/radio_station`), thêm nhãn `Tín hiệu Radio ngoài vùng · Kỳ ngộ tùy chọn` và dòng giải thích ngắn gọn vai trò.
+  - **Hồ sơ Điều tra & Tư pháp trên Khay Việc Cần Ký:** gắn ảnh hiện trường vụ án theo địa điểm/loại án và thu gọn nút `Mở hồ sơ xét xử →` (`btn-sm`) đặt cùng hàng với dòng tiến độ.
+  - **Thẻ `CHỜ CHỈ THỊ`:** bổ sung mô tả ngắn giải thích bản chất chiến thuật của từng phương án (**Giao tranh**, **Dùng đối sách**, **Rút lui**, **Thương lượng**) ngay dưới tên nút mà không spoil con số kết quả.
+- **Thay Sơ đồ Trang bị 5 ô chữ thập bằng Danh sách Kiểm kê Quân nhu 5 dòng (`web/src/components/ActivityDossier.tsx`, `web/src/style.css`):**
+  - Bỏ hình người que SVG và 4 khung hộp nét đứt trống trải; thay bằng 5 dòng sổ cái ngăn bằng đường chấm mảnh (`Vũ khí`, `Mũ / Mặt nạ`, `Giáp / Áo`, `Giày / Ủng`, `Phụ kiện`) với icon không nền vuông, tên món, độ bền, chỉ số và thao tác gọn.
+- **Thêm tranh minh họa Xưởng chế tạo (`buildings/workbench.webp`)** ở đầu Tab **Chế tạo** kèm trạng thái vận hành và công năng nâng cấp Bàn chế tạo.
+
+---
+
 ## [M15.2] — 2026-12-13
 ### Đã thay đổi
 - **Sửa triệt để lỗi font tiếng Việt (`web/src/style.css`, `web/index.html`):**

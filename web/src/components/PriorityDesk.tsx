@@ -387,13 +387,49 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
               );
             }
 
+            const sigBlob = `${sig.encounter_title || ''} ${sig.radio_headline || ''} ${sig.encounter_body || ''}`.toLowerCase();
+            const sigArt: { category: 'zones' | 'buildings'; id: string; label: string } =
+              sigBlob.includes('bệnh viện') || sigBlob.includes('y tế') || sigBlob.includes('thuốc')
+                ? { category: 'zones', id: 'field_hospital', label: 'Tín hiệu · Khu y tế' }
+                : sigBlob.includes('biến áp') || sigBlob.includes('lưới điện') || sigBlob.includes('trạm điện')
+                  ? { category: 'zones', id: 'power_substation', label: 'Tín hiệu · Trạm điện' }
+                  : sigBlob.includes('cảng') || sigBlob.includes('container') || sigBlob.includes('bờ kênh') || sigBlob.includes('tàu')
+                    ? { category: 'zones', id: 'container_port', label: 'Tín hiệu · Khu cảng & kênh' }
+                    : sigBlob.includes('metro') || sigBlob.includes('đường hầm')
+                      ? { category: 'zones', id: 'flooded_metro', label: 'Tín hiệu · Hầm ngầm' }
+                      : sigBlob.includes('thí nghiệm') || sigBlob.includes('nghiên cứu') || sigBlob.includes('máy chủ')
+                        ? { category: 'zones', id: 'research_lab', label: 'Tín hiệu · Khu nghiên cứu' }
+                        : sigBlob.includes('tháp') || sigBlob.includes('ăng-ten') || sigBlob.includes('tần số')
+                          ? { category: 'zones', id: 'broadcast_tower', label: 'Tín hiệu · Tháp phát sóng' }
+                          : sigBlob.includes('chợ') || sigBlob.includes('ngân hàng') || sigBlob.includes('tài chính') || sigBlob.includes('kho')
+                            ? { category: 'zones', id: 'abandoned_market', label: 'Tín hiệu · Khu thương mại cũ' }
+                            : sigBlob.includes('tập thể') || sigBlob.includes('khu dân cư')
+                              ? { category: 'zones', id: 'old_tenement', label: 'Tín hiệu · Khu dân cư cũ' }
+                              : { category: 'buildings', id: 'radio_station', label: 'Tín hiệu · Đài Radio 09' };
+
             return (
               <article className="desk-slip news-signal-card" key={sig.id}>
-                <div className="card-head">
-                  <h3>{sig.encounter_title || sig.radio_headline}</h3>
-                  <span className="meta-note">{NEWS_SOURCE_LABELS[sig.source] || 'Sóng Đài 09'}</span>
+                <div className="foreshadow-media-layout">
+                  <SketchFrame
+                    category={sigArt.category}
+                    id={sigArt.id}
+                    fallbackId="radio_station"
+                    title={sig.encounter_title || sig.radio_headline}
+                    subtitle={sigArt.label}
+                    compact
+                  />
+                  <div className="foreshadow-media-body">
+                    <span className="foreshadow-kicker">Tín hiệu Radio ngoài vùng · Kỳ ngộ tùy chọn</span>
+                    <div className="card-head">
+                      <h3>{sig.encounter_title || sig.radio_headline}</h3>
+                      <span className="meta-note">{NEWS_SOURCE_LABELS[sig.source] || 'Sóng Đài 09'}</span>
+                    </div>
+                    <p className="desk-pitch">{sig.encounter_body}</p>
+                    <p className="foreshadow-role-note">
+                      Đài 09 bắt được tọa độ sự kiện ngoài vùng — chọn phương án bên dưới để xử lý (có thể tốn Điện &amp; thời gian, đổi lấy vật tư/manh mối) hoặc bỏ qua.
+                    </p>
+                  </div>
                 </div>
-                <p className="card-desc">{sig.encounter_body}</p>
                 <div className="action-stack">
                   {(sig.choices ?? []).map((c: any) => {
                     const reqKey = `news-${sig.id}-${c.id}`;
@@ -560,19 +596,48 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
             const caseRemaining = cc.deadline_utc_ms
               ? `Còn ${formatCountdown(cc.deadline_utc_ms, nowMs)}${realRemainingLabel(Number(cc.deadline_utc_ms))}`
               : '72 giờ';
+            const caseBlob = `${cc.title || ''} ${cc.summary || ''} ${cc.crime_type || ''} ${(cc.evidence ?? []).map((ev: any) => ev.location).join(' ')}`.toLowerCase();
+            const caseSceneId =
+              caseBlob.includes('radio') || caseBlob.includes('tần số') || caseBlob.includes('tuồn tin') || cc.crime_type === 'ESPIONAGE'
+                ? 'radio_station'
+                : caseBlob.includes('kho') || caseBlob.includes('vật tư') || caseBlob.includes('trộm') || cc.crime_type === 'THEFT'
+                  ? 'storage_depot'
+                  : caseBlob.includes('vườn') || caseBlob.includes('thủy canh')
+                    ? 'hydroponic_garden'
+                    : caseBlob.includes('lọc nước')
+                      ? 'water_purifier'
+                      : caseBlob.includes('trạm xá') || caseBlob.includes('y tế')
+                        ? 'medical_bay'
+                        : caseBlob.includes('pin') || caseBlob.includes('điện') || caseBlob.includes('phá hoại') || cc.crime_type === 'SABOTAGE'
+                          ? 'solar_grid'
+                          : 'living_quarters';
             return (
               <article className="desk-slip crime-case-card" key={cc.id}>
-                <div className="card-head">
-                  <h3>{cc.title}</h3>
-                  <span className="stamp stamp-danger">{cc.crime_label || cc.crime_type}</span>
+                <div className="conflict-media-layout">
+                  <SketchFrame
+                    category="buildings"
+                    id={caseSceneId}
+                    fallbackId="living_quarters"
+                    title={cc.title}
+                    subtitle="Hiện trường vụ án tại Trạm 09"
+                    compact
+                  />
+                  <div className="conflict-media-body">
+                    <div className="card-head">
+                      <h3>{cc.title}</h3>
+                      <span className="stamp stamp-danger">{cc.crime_label || cc.crime_type}</span>
+                    </div>
+                    <p className="desk-pitch">{cc.summary}</p>
+                    <div className="crime-case-foot">
+                      <p className="meta-line">
+                        Vật chứng <strong>{inspected}/{totalEv}</strong> · Lời khai <strong>{questioned}/{totalSus}</strong> · Còn <strong>{caseRemaining.replace(/^Còn\s+/i, '')}</strong>
+                      </p>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpenJustice?.()}>
+                        Mở hồ sơ xét xử →
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                <p className="card-desc">{cc.summary}</p>
-                <p className="meta-line">
-                  Tiến độ: Vật chứng <strong>{inspected}/{totalEv}</strong> · Lời khai <strong>{questioned}/{totalSus}</strong> · Thời hiệu: <strong>{caseRemaining}</strong>
-                </p>
-                <button type="button" className="btn btn-primary" onClick={() => onOpenJustice?.()}>
-                  Mở Tab Điều tra &amp; Xét xử →
-                </button>
               </article>
             );
           })}
@@ -1020,6 +1085,14 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                     const actPreview = enc?.actions?.[act] ?? null;
                     const disabled = busyKey === reqKey || (actPreview ? !actPreview.available : false);
                     const showUpfrontCost = act === 'COUNTERMEASURE' || act === 'NEGOTIATE';
+                    const tacticHint =
+                      act === 'FIGHT'
+                        ? 'Đánh trực diện: giữ trọn tuyến thu gom & cơ hội rơi mẫu vật/Tinh thạch cao nhất, rủi ro HP & hao trang bị lớn.'
+                        : act === 'COUNTERMEASURE'
+                          ? 'Khai thác điểm yếu (đánh lạc hướng/đẩy lùi) để vượt qua an toàn và tiếp tục thu gom; tốn vật tư tại chỗ.'
+                          : act === 'RETREAT'
+                            ? 'Chủ động né giao tranh để bảo toàn tính mạng & trang bị, đổi lại bỏ qua chiến lợi phẩm tại điểm này.'
+                            : 'Đổi vật tư lấy đường đi an toàn với Phiến Quân mà không cần nổ súng.';
                     return (
                       <button
                         key={act}
@@ -1039,6 +1112,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                           <strong>{busyKey === reqKey ? 'Đang gửi lệnh...' : TACTIC_LABELS[act]}</strong>
                           {actPreview?.disabledReason && <span className="tactic-disabled-tag">{actPreview.disabledReason}</span>}
                         </span>
+                        <small className="tactic-desc">{tacticHint}</small>
                         {showUpfrontCost && actPreview?.costRiskSummary && (
                           <small className="tactic-cost">{actPreview.costRiskSummary}</small>
                         )}
