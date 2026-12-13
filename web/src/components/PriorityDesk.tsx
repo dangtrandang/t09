@@ -84,6 +84,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
   const worldNewsSignals: any[] = pending.world_news_signals ?? [];
   const worldNewsReports: any[] = (pending.world_news_reports ?? []).filter((r: any) => !r.acknowledged);
   const wandererArrivals: any[] = pending.wanderer_arrivals ?? [];
+  const foreshadowingAlerts: any[] = pending.foreshadowing_alerts ?? [];
   const returnReports: any[] = (pending.return_reports ?? []).filter((r:any) => !r.acknowledged);
   const telegraph: string | null = data.station.telegraph_esp32 ?? null;
   const itemCat = data.catalogs?.items ?? {};
@@ -114,7 +115,8 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
     returnReports.length > 0 ||
     worldNewsSignals.length > 0 ||
     worldNewsReports.length > 0 ||
-    wandererArrivals.length > 0;
+    wandererArrivals.length > 0 ||
+    foreshadowingAlerts.length > 0;
 
   return (
     <aside className="priority-desk" aria-label="Khay việc cần ký">
@@ -128,7 +130,8 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
             returnReports.length +
             worldNewsSignals.length +
             worldNewsReports.length +
-            wandererArrivals.length}
+            wandererArrivals.length +
+            foreshadowingAlerts.length}
         </span>
       </div>
 
@@ -403,6 +406,53 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
         </section>
       )}
 
+      {foreshadowingAlerts.length > 0 && (
+        <section className="priority-group foreshadowing-alerts">
+          <div className="group-title">Cảnh báo sớm · Phòng ngừa trước ({foreshadowingAlerts.length})</div>
+          {foreshadowingAlerts.map((t: any) => {
+            const latestClue = t.clues?.[0];
+            const costParts: string[] = [];
+            for (const [itemId, qty] of Object.entries(t.mitigate_cost?.items ?? {})) {
+              costParts.push(`${itemLabel(itemId)} ×${qty}`);
+            }
+            if (Number(t.mitigate_cost?.power ?? 0) > 0) costParts.push(`Điện ×${t.mitigate_cost.power}`);
+            const busyId = `mitigate-${t.threat_system}`;
+            return (
+              <article className="desk-slip foreshadow-card" key={t.threat_system}>
+                <div className="card-head">
+                  <h3>{latestClue?.title || `Dấu hiệu ${t.name}`}</h3>
+                  <span className="stamp stamp-warn">ÁP LỰC {t.pressure}/{t.max_pressure}</span>
+                </div>
+                <p className="card-desc">
+                  {latestClue?.detail || `Áp lực từ ${t.name} đang tăng dần quanh Trạm 09.`}
+                </p>
+                <p className="meta-line">
+                  Phòng ngừa đã chuẩn bị: <strong>{t.prepared_mitigation_pct}%</strong> · Giảm áp lực{' '}
+                  <strong>-{t.mitigate_pressure_reduction}</strong> &amp; thêm <strong>+{t.mitigate_pct_gain}%</strong> giảm chấn
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busyKey === busyId}
+                  onClick={() =>
+                    onAction(
+                      busyId,
+                      `/api/actions/threat/${t.threat_system}/mitigate`,
+                      {},
+                      `Đã triển khai phòng ngừa sớm trước ${t.name}.`,
+                    )
+                  }
+                >
+                  {busyKey === busyId
+                    ? 'Đang triển khai...'
+                    : `Phòng ngừa sớm (${costParts.join(' · ') || 'Miễn phí'})`}
+                </button>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
       {crises.length > 0 && (
         <section className="priority-group">
           <div className="group-title">2. Khủng hoảng ({crises.length})</div>
@@ -432,6 +482,20 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                 <p className="meta-line">
                   Hạn xử lý: <strong>{remaining}</strong>
                 </p>
+                {data.station?.defense_preview && (
+                  <div className="defense-layers-box">
+                    <span>
+                      <strong>Lớp 1 (Vòng ngoài):</strong> Phòng thủ {data.station.defense_preview.baseDefense}/{data.station.defense_preview.defenseMax}
+                      {(() => {
+                        const th = (data.threats ?? []).find((x: any) => x.threat_system === c.threat_system);
+                        return th?.prepared_mitigation_pct ? ` · Giảm chấn ${th.prepared_mitigation_pct}%` : '';
+                      })()}
+                    </span>
+                    <span>
+                      <strong>Lớp 2 (Nội tuyến):</strong> {data.station.defense_preview.eligibleScavengerCount} Scavenger ở Trạm + {data.station.defense_preview.assignedGuardCount} Bảo vệ dân cư (Lực {data.station.defense_preview.activeForceBase} · Sàn an toàn ≥15 HP)
+                    </span>
+                  </div>
+                )}
 
                 {isEscalated && stage1Opts.length > 0 && (
                   <div className="expired-box">

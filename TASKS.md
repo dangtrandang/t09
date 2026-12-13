@@ -25,10 +25,10 @@
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
 - **Ngày cập nhật:** 2026-12-13
-- **Trạng thái hiện tại:** **Hoàn tất `M14.1` (Cư dân Boong-ke, Phân công 5 vai trò & Người xin trú `WANDERER_ARRIVAL`)** — Migration `016_m14_1_residents.sql`, `config/residents_p3.yaml`, `src/engine/residents.ts`, tích hợp hiệu ứng thật vào `heartbeat.ts` & `world.ts` (giữ bất biến `Realchill` 30 ngày offline không giết cư dân), sức chứa mở rộng `4 → 8` theo cấp Máy Lọc Nước & Vườn Thủy Canh, UI sub-tab `Cư dân Trạm` trong Tab Đội ngũ + thẻ `Người xin trú` trên Khay Việc Cần Ký + nút test `/admin`.
+- **Trạng thái hiện tại:** **Hoàn tất `M14.2` (`CombatResolver` 2 lớp Thủ Trạm & lệnh `MITIGATE_THREAT`)** — tạo `src/engine/combatResolver.ts` tách bạch Lớp 1 Vòng ngoài (`defense` vs `effectiveThreatScore` sau `prepared_mitigation_pct`, có thể gây `DAMAGED`/`CONTAMINATED` công trình không hạ level) và Lớp 2 Nội tuyến (Scavenger `IDLE` `hp > 30` + `assignedGuardCount` cư dân Bảo vệ, tuân thủ sàn an toàn `hp >= 15` và tài nguyên `>= 10`), bổ sung `mitigateThreat()` + route `POST /api/actions/threat/:system/mitigate`, UI Cảnh báo sớm + bảng Tương quan 2 lớp trên `PriorityDesk`.
 - **Trạng thái `ASSETS-FINAL`:** **HOÀN TẤT (`1/1`)** — Đã sinh và nén `.webp` (540×720) thành công cả `mechanic.webp` (52.6 KB), `night_guard.webp` (58.2 KB) và bộ 10 chân dung đa dạng `diverse_01.webp` → `diverse_10.webp` (40–52 KB/ảnh).
-- **Mốc / Task ID đang mở:** Chuyển tiếp sang **`M14.2`** (`CombatResolver` 2 lớp cho Thủ Trạm & lệnh `MITIGATE_THREAT`).
-- **Test / Build gần nhất:** `validate:config` PASS (16 YAML) · `typecheck` PASS · `npm test` PASS (23/23 files, **89/89 tests**) · `npm run build` PASS.
+- **Mốc / Task ID đang mở:** Chuyển tiếp sang **`M14.3`** (5 nhóm Xung đột Nội bộ & Liên kết Xung đột Ngoài trạm).
+- **Test / Build gần nhất:** `validate:config` PASS (16 YAML) · `typecheck` PASS · `npm test` PASS (24/24 files, **92/92 tests**) · `npm run build` PASS.
 
 ---
 
@@ -251,7 +251,7 @@
   - **File dự kiến:** `src/db/migrations/011_*.sql`, `config/residents_p3.yaml`, `src/engine/residents.ts`, `src/engine/heartbeat.ts`, `src/api/app.ts`, `web/src/components/ActivityDossier.tsx`.
   - **Tiêu chí hoàn thành (DoD):** Khởi đầu 3–4 cư dân, phát triển tối đa 8; phân công việc tạo hiệu quả thật lên Trạm 09; offline 30 ngày không giết cư dân.
 
-- [ ] **`M14.2` — Hiện thực hóa `CombatResolver` 2 lớp cho Thủ Trạm (`Defense` + `assignedGuardCount`)**
+- [x] **`M14.2` — Hiện thực hóa `CombatResolver` 2 lớp cho Thủ Trạm (`Defense` + `assignedGuardCount`)**
   - **Nội dung:**
     - Nâng cấp `resolveCrisis()` (`src/engine/crisis.ts`) tách thành `src/engine/combatResolver.ts` chuẩn 2 lớp theo `01-world-design.md` & `GAME_BUILD_SPEC.md`:
       - **Lớp 1 (`Perimeter`):** `base_resources.defense` vs `threat_score` (đã trừ `prepared_mitigation_pct`) quyết định mức hao `defense` và xác suất hư hại công trình (`buildings.condition = 'DAMAGED'` từ Thú hoặc `'CONTAMINATED'` từ Thực vật → giảm 50% sản lượng, không hạ level).
@@ -308,5 +308,5 @@
 | **`M11`** | **Giai đoạn A** | UX Boong-ke, Dọn Wall-of-text, Tối ưu Ảnh & Tự hồi phục | Hoàn tất | `6 / 6` |
 | **`M12`** | **Giai đoạn B** | Scavenger `R/SR/SSR`, Thức Tỉnh & Cân bằng Chiến đấu | Hoàn tất | `6 / 6` |
 | **`M13` + `M13.9–11`** | **Giai đoạn C** | RSS/LLM Web Config, Sóng ngắn đếm ngược, Sổ Kiểm Kê Vật Tư, Story Tapes, Blind Vault, 10 Chân dung đa dạng & FX Thời tiết 2 lớp | Hoàn tất | `100%` |
-| **`M14`** | **Giai đoạn D** | Dân cư, Thủ Trạm 2 lớp, Xung đột & Station Identity | Đang triển khai | `1 / 6` |
+| **`M14`** | **Giai đoạn D** | Dân cư, Thủ Trạm 2 lớp, Xung đột & Station Identity | Đang triển khai | `2 / 6` |
 | **`ASSETS-FINAL`** | Bổ sung | `mechanic` & `night_guard` (`30/30` gốc) + 10 ảnh đa dạng (`40` `.webp`) | Hoàn tất | `1 / 1` |

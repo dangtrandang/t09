@@ -154,7 +154,9 @@ Nhân sự có thể hy sinh ngoài thực địa khi HP cạn. Trạm, kho, b�
   - **Rút lui (`RETREAT`):** bảo toàn lực lượng và độ bền trang bị, nhưng **không còn rút ngắn thời gian về** — phải trả giá bằng **mất ~75% chiến lợi phẩm khu vực** (giữ 50% với nội tại *Bóng ma đô thị*), `0` Tinh thạch/Đồ hiếm, `-10` Thể lực và `+3` Threat đuổi bám (Thú/Phiến quân).
   - **Thương lượng (`NEGOTIATE`):** chỉ hiển thị khi gặp *Phiến quân*, tiêu hao thật `Đồ hộp + Nước sạch` (giảm khi Quạ Đỏ thân thiện), `0` HP mất, **tăng thật `+3` tin cậy Quạ Đỏ** và **trừ `-8` áp lực Phiến quân**.
 - **Ba hệ đe dọa:** Thú Biến Dị, Thực Vật Biến Dị và Phiến Quân Lang Thang. Áp lực tích tụ có thể tạo các manh mối báo trước, sau đó mở Crisis; hàng đợi Crisis được giới hạn và có thời gian hồi riêng.
-- **Khủng hoảng:** người chơi lựa chọn phương án xử lý và trả chi phí. Khủng hoảng Phiến Quân có cửa sổ mềm dài hơn; hết hạn có thể chuyển giai đoạn, không đồng nghĩa tự động xử thua.
+- **Khủng hoảng & Thủ Trạm 2 lớp (`M14.2`):**
+  - Khi áp lực chạm ngưỡng cảnh báo (`FORESHADOW_1/2`), người chơi có thể bấm **Phòng ngừa sớm (`MITIGATE_THREAT`)** ngay trên Khay Việc Cần Ký để giảm áp lực và tích lũy **giảm chấn phòng ngừa (`prepared_mitigation_pct`, tối đa 60%)**.
+  - Khi Khủng hoảng bùng phát, `CombatResolver` xử lý tuần tự **2 lớp tách bạch** (không cộng thẳng `defense + combat_power`): **Lớp 1 (Vòng ngoài)** dùng `defense` và giảm chấn để cản phá, quyết định hao Phòng thủ và xác suất làm công trình bị `DAMAGED` (Thú/Phiến quân) hoặc `CONTAMINATED` (Thực vật, giảm 50% sản lượng, không hạ cấp); **Lớp 2 (Nội tuyến)** huy động Scavenger `IDLE` (`hp > 30`, có trang bị còn độ bền) cùng cư dân Bảo vệ (`assignedGuardCount`) và Y tế giảm thương tích — tuân thủ bất biến *Base Defender Safety* (`hp >= 15`, không chết khi thủ nhà) và sàn tài nguyên `>= 10`. Khủng hoảng Phiến Quân có cửa sổ mềm 36h; quá hạn trượt lên Giai đoạn 2, không tự động xử thua.
 - **Thời tiết động (M13):** modifier thời tiết tác động thực tế lên thời lượng, loot, thể lực, nhiễm xạ, chiến đấu và áp lực đe dọa; bảng Lợi/Hại được hiển thị ở thanh chỉ huy và modal lập lệnh. RSS thời tiết/Open-Meteo, RSS tin tức và LLM là side-channel tùy chọn, mặc định tắt; mọi fetch ngoài transaction, có timeout/cache và fallback YAML xác định.
 - **RSS News + LLM Facts-first:** khi bật cấu hình, tin RSS có thể tạo bản tin radio và lựa chọn kỳ ngộ Trạm 09 theo archetype đã kiểm soát; LLM chỉ viết nội dung trong giới hạn, còn engine quyết định hiệu ứng. RSS/LLM lỗi hoặc tắt thì dùng template/fallback, không làm gián đoạn game loop.
 - **Story Tapes:** kho 8 chương tuyến truyện “Ngày Tắt Lưới”, giải mã tuần tự bằng băng ghi âm và Điện; không nhập lore thủ công.
@@ -224,7 +226,7 @@ Các lệnh thường dùng:
 | `npm run simulate:balance` | Chạy mô phỏng audit cân bằng. |
 | `npm start` | Chạy server đã build. |
 
-Trước khi đẩy thay đổi, quy trình chuẩn chạy `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`). Test bao phủ migration, state/engine, timeline, API, xác thực, M11/M12, M13–M13.11 và **M14.1** (cư dân boong-ke 4→8, phân công 5 vai trò, người xin trú `WANDERER_ARRIVAL`, bất biến `Realchill` 30 ngày offline), cùng PWA/Web Push; hiện có **89 tests trên 23 file**. Migrations hiện tại từ `001_init.sql` đến `016_m14_1_residents.sql`; migration tiếp theo bắt đầu `017_`. Không sửa migration đã chạy trên production.
+Trước khi đẩy thay đổi, quy trình chuẩn chạy `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`). Test bao phủ migration, state/engine, timeline, API, xác thực, M11/M12, M13–M13.11 và **M14.1–M14.2** (cư dân boong-ke 4→8, phân công 5 vai trò, người xin trú `WANDERER_ARRIVAL`, bất biến `Realchill` 30 ngày offline, `CombatResolver` 2 lớp thủ Trạm & phòng ngừa sớm `MITIGATE_THREAT`), cùng PWA/Web Push; hiện có **92 tests trên 24 file**. Migrations hiện tại từ `001_init.sql` đến `016_m14_1_residents.sql`; migration tiếp theo bắt đầu `017_`. Không sửa migration đã chạy trên production.
 
 ## Docker, Dockge và GHCR
 
@@ -264,7 +266,7 @@ Các route hiện hành nằm trong `src/api/app.ts` (không nhầm với API ve
 | `POST /api/actions/heartbeat` | Chạy nhịp sinh tồn thủ công. |
 | `POST /api/actions/station/*` | Công trình (`building`), tiếp tế khẩn 1 chạm/lẻ (`resupply`), sửa độ bền trang bị (`repair-gear`), chế tạo (`craft`), trang bị (`equip`), hồi phục (`heal`, `rest`), đột phá Người Thức Tỉnh (`awaken`), chiêu mộ (`recruit`) và giải ngũ (`discharge`). |
 | `POST /api/actions/residents/:id/assign`, `POST /api/actions/wanderers/:id/resolve` | Phân công 5 vai trò (+ Nghỉ ngơi) cho cư dân boong-ke và duyệt hồ sơ người xin trú (`ACCEPT` / `AID_AND_DECLINE` / `REJECT`). |
-| `POST /api/actions/crisis/:id/resolve` | Chọn phương án giải quyết Crisis. |
+| `POST /api/actions/crisis/:id/resolve`, `POST /api/actions/threat/:system/mitigate` | Giải quyết Khủng hoảng qua `CombatResolver` 2 lớp và triển khai phòng ngừa sớm (`MITIGATE_THREAT`) khi có dấu hiệu cảnh báo. |
 | `/api/admin/ingest-settings` (GET/POST), `/api/admin/llm/models` (POST), `/api/admin/llm/test` (POST), `/api/admin/rss/test` (POST) | Đọc/lưu RSS + LLM bền vững trong SQLite, tải danh sách model từ Google Gemini / OpenAI / OpenAI-Compatible, kiểm thử kết nối LLM và nguồn RSS/Atom; GET không trả API key nguyên văn, key rỗng giữ key cũ, chỉ `clear_api_key: true` mới xóa. Bảo vệ bằng `ADMIN_TOKEN` (nếu cấu hình) và Commander auth. |
 | `/api/admin/*` | Điều khiển mô phỏng, cấu hình, thống kê Blind Vault; `/api/admin/world-feeds` tương thích cấu hình RSS/LLM/địa điểm cũ và `/api/admin/weather/refresh` làm mới tín hiệu. Cần token nếu máy chủ cấu hình `ADMIN_TOKEN`. |
 

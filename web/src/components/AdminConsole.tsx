@@ -463,6 +463,15 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
               type="button"
               className="btn"
               onClick={() =>
+                callAdmin('add-threat', '/api/admin/add-threat-pressure', { threat, amount: 45 }, 'Đã tăng +45 áp lực mối đe dọa (mở cảnh báo sớm).')
+              }
+            >
+              Tăng áp lực cảnh báo (+45)
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
                 callAdmin('spawn-wanderer', '/api/admin/spawn-wanderer', {}, 'Đã gọi 1 người xin trú tới cửa hầm Trạm 09.')
               }
             >

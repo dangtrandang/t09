@@ -4163,6 +4163,23 @@ pre {
   gap: 2px;
 }
 
+.defense-layers-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  margin: 8px 0;
+  background: rgba(58, 102, 72, 0.08);
+  border: 1px solid var(--rule-strong);
+  border-left: 3px solid var(--green);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.foreshadow-card {
+  border-left: 3px solid var(--amber, #9a6b2b);
+}
+
 @media (max-width: 600px) {
   .residents-grid {
     grid-template-columns: 1fr;
