@@ -96,7 +96,10 @@ describe('M14.10 Clean World Reset, Starter R-Only Roster, Streamlined Justice, 
     expect(body.live.external_npcs_count).toBe(8);
     expect(body.live.buildings_total).toBe(10);
     expect(body.balance.recruit_rates.R).toBe(84);
-    expect(body.balance.crystal_drop_pct.tier_4).toBe(80);
-    expect(body.balance.combat_tier_mult.tier_4).toBe(2.2);
+    expect(body.balance.enemy_mutation_ranks.COMMON.crystal_fight_pct).toBe(15);
+    expect(body.balance.enemy_mutation_ranks.ELITE.crystal_fight_pct).toBe(45);
+    expect(body.balance.enemy_mutation_ranks.ALPHA.crystal_fight_pct).toBe(85);
+    expect(body.balance.awakening_rates.stage_1_pct).toBe(70);
+    expect(body.balance.awakening_rates.stage_3_pct).toBe(30);
   });
 });

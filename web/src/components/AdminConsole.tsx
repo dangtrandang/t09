@@ -392,25 +392,32 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
               </ul>
             </div>
             <div className="telemetry-card">
-              <h4>Tỷ lệ Drop &amp; Chiêu mộ</h4>
+              <h4>Tỷ lệ Drop Tinh thạch &amp; Chiêu mộ</h4>
               <ul>
                 <li>Chiêu mộ 12h: <strong>R {telemetry.balance.recruit_rates?.R ?? 84}% · SR {telemetry.balance.recruit_rates?.SR ?? 13.5}% · SSR {telemetry.balance.recruit_rates?.SSR ?? 2.5}%</strong></li>
                 <li>
-                  Rớt Tinh thạch dị biến (theo <strong>Cấp Khu vực</strong> khi giao tranh Thú/Thực vật):{' '}
-                  <strong>Khu Cấp 1: {telemetry.balance.crystal_drop_pct.tier_1}% · Cấp 2: {telemetry.balance.crystal_drop_pct.tier_2}% · Cấp 3: {telemetry.balance.crystal_drop_pct.tier_3}% · Cấp 4: {telemetry.balance.crystal_drop_pct.tier_4}%</strong> · Sóng ngắn: <strong>{telemetry.balance.crystal_drop_pct.shortwave_signal}%</strong>
+                  Rớt Tinh thạch theo <strong>Bậc Đột Biến của Quái/Thực vật</strong> (Phiến quân 0%):{' '}
+                  <strong>Thường {telemetry.balance.enemy_mutation_ranks?.COMMON?.crystal_fight_pct ?? 15}% · Biến dị nặng {telemetry.balance.enemy_mutation_ranks?.ELITE?.crystal_fight_pct ?? 45}% · Đầu đàn {telemetry.balance.enemy_mutation_ranks?.ALPHA?.crystal_fight_pct ?? 85}%</strong> (Dùng đối sách giảm một nửa; Sóng ngắn {telemetry.balance.shortwave_crystal_pct ?? 12}%).
                 </li>
-                <li>Đột phá Thức Tỉnh (100% thành công, không hên xui): <strong>Bậc I: 3 Tinh thạch · Bậc II: 6 · Bậc III: 10</strong></li>
+                <li>
+                  Tỉ lệ gặp Đột biến theo mức ô nhiễm vùng: Vùng nhẹ <strong>72/23/5%</strong> · Vừa <strong>50/36/14%</strong> · Nặng <strong>28/44/28%</strong> · Tâm xạ <strong>15/38/47%</strong> (ngay vùng gần vẫn có thể gặp Đầu đàn!).
+                </li>
                 <li>Kho Bí Mật (Blind Vault): <strong>{telemetry.balance.event_rates.blind_vault_pct}%</strong> cơ hội nền/chuyến</li>
                 <li>Sự kiện ngày: Người xin trú <strong>{telemetry.balance.event_rates.wanderer_base_pct}%</strong> (+Radio) · Xung đột <strong>{telemetry.balance.event_rates.conflict_pct}%</strong> · Vụ án <strong>{telemetry.balance.event_rates.crime_pct}%</strong> (hạn {telemetry.balance.event_rates.crime_deadline_hours}h)</li>
               </ul>
             </div>
             <div className="telemetry-card">
-              <h4>Độ khó Chiến đấu &amp; Áp lực Sinh tồn</h4>
+              <h4>Đột phá Thức Tỉnh &amp; Áp lực Sinh tồn</h4>
               <ul>
-                <li>Sức mạnh địch theo <strong>Cấp Khu vực</strong>: <strong>Khu Cấp 1 ×{telemetry.balance.combat_tier_mult.tier_1} · Cấp 2 ×{telemetry.balance.combat_tier_mult.tier_2} · Cấp 3 ×{telemetry.balance.combat_tier_mult.tier_3} · Cấp 4 ×{telemetry.balance.combat_tier_mult.tier_4}</strong></li>
+                <li>
+                  Tỉ lệ thành công Thức Tỉnh: <strong>Bậc I {telemetry.balance.awakening_rates?.stage_1_pct ?? 70}% (3 viên) · Bậc II {telemetry.balance.awakening_rates?.stage_2_pct ?? 50}% (6 viên) · Bậc III {telemetry.balance.awakening_rates?.stage_3_pct ?? 30}% (10 viên)</strong>
+                </li>
+                <li>
+                  Cộng dồn an toàn (trần {telemetry.balance.awakening_rates?.max_pct ?? 95}%): <strong>+{telemetry.balance.awakening_rates?.medical_bay_per_lv_pct ?? 5}%/cấp Trạm Xá</strong> · <strong>+5%/+10% SR/SSR</strong> · <strong>+{telemetry.balance.awakening_rates?.pity_per_fail_pct ?? 10}% mỗi lần thất bại</strong>. Thất bại chịu phản phệ -18 HP (sàn 15), +12 Xạ, -6 Tinh thần.
+                </li>
+                <li>Sức mạnh Địch theo Bậc Đột Biến: <strong>Thường ×{telemetry.balance.enemy_mutation_ranks?.COMMON?.power_mult ?? 1.0} · Biến dị nặng ×{telemetry.balance.enemy_mutation_ranks?.ELITE?.power_mult ?? 1.45} · Đầu đàn ×{telemetry.balance.enemy_mutation_ranks?.ALPHA?.power_mult ?? 1.95}</strong></li>
                 <li>Hao mòn trang bị: Chuyến thường <strong>{telemetry.balance.gear_wear.normal_trip?.join('–')}</strong> (+Tier) · Giao tranh <strong>+{telemetry.balance.gear_wear.combat_extra?.join('–')}</strong> (+Tier)</li>
                 <li>Tiêu thụ/ngày: Nước/Lương = <strong>{telemetry.balance.economy_formula.base_water_food_drain} + round((Scav+Dân) × {telemetry.balance.economy_formula.water_food_per_person})</strong> · Điện = <strong>{telemetry.balance.economy_formula.base_power_drain} + tải công trình</strong></li>
-                <li>Realchill: Sàn tài nguyên <strong>{telemetry.balance.economy_formula.realchill_floor}</strong> · Gỡ Tê liệt <strong>{telemetry.balance.economy_formula.wake_threshold}</strong> · Thủ nhà an toàn HP ≥ 15</li>
               </ul>
             </div>
           </div>

@@ -106,16 +106,19 @@ awakening:
   stages:
     1:
       title: "Thức Tỉnh Bậc I · Khơi mở Giác quan"
+      base_success_pct: 70
       cost: { items: { mutant_crystal: 3, mutant_tissue: 2 }, power: 8 }
       bonuses: { max_hp: 12, max_stamina: 10, base_combat_power: 6, loot_bonus_pct: 6, speed_pct: -4 }
       unlock_perk: "crystal_resonance"
     2:
       title: "Thức Tỉnh Bậc II · Biến đổi Sinh học"
+      base_success_pct: 50
       cost: { items: { mutant_crystal: 6, mutant_herb: 3 }, power: 12 }
       bonuses: { max_hp: 16, max_stamina: 14, base_combat_power: 8, loot_bonus_pct: 8, speed_pct: -4 }
       unlock_perk: "iron_will"
     3:
       title: "Thức Tỉnh Bậc III · Người Dẫn Sóng"
+      base_success_pct: 30
       cost: { items: { mutant_crystal: 10, energy_core: 1 }, power: 18 }
       bonuses: { max_hp: 22, max_stamina: 18, base_combat_power: 12, loot_bonus_pct: 12, speed_pct: -6 }
       unlock_perk: "predator_instinct"

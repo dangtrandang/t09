@@ -130,6 +130,7 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   SCAVENGER_RECRUITED: 'Tuyển nhân sự mới',
   SCAVENGER_DISCHARGED: 'Giải ngũ nhân sự',
   SCAVENGER_AWAKENED: 'Đột phá Người Thức Tỉnh',
+  SCAVENGER_AWAKEN_FAILED: 'Đột phá Thức Tỉnh thất bại (phản phệ)',
   CORPSE_BEACON_RECOVERED: 'Thu hồi tín hiệu thi thể',
   BLIND_VAULT_DISCOVERED: 'Phát hiện kho bí mật',
   BLIND_VAULT_CLAIMED: 'Mở kho bí mật',

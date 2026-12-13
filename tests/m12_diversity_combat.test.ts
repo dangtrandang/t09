@@ -93,6 +93,9 @@ describe('M12 Scavenger R/SR/SSR diversity, background perks, Awakening & balanc
   it('awakens a Scavenger with mutant_crystal, boosting max stats, power and unlocking a perk', async () => {
     db = new GameDatabase(':memory:');
     app = buildServer({ db, clock: () => START, logger: false });
+    db.db.prepare("UPDATE worlds SET world_seed='m12-awaken-success-seed' WHERE id='station-09'").run();
+    // Build medical_bay Lv4 (+20% -> 90% chance) so breakthrough succeeds deterministically on this seed
+    db.db.prepare("INSERT INTO buildings(world_id,building_id,level,status,condition) VALUES('station-09','medical_bay',4,'ACTIVE','INTACT')").run();
 
     // Without crystals -> blocked
     const failRes = await app.inject({ method: 'POST', url: '/api/actions/station/awaken', payload: { scavengerId: 'scav-reckless' } });

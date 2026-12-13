@@ -430,6 +430,22 @@ export function ActivityDossier({
                       )}
                     </div>
                     <div className="scav-awaken-costs">
+                      <span className="scav-cost-title">
+                        Tỉ lệ thành công: <strong>{awaken.success_chance_pct ?? 70}%</strong>
+                        {awaken.chance_breakdown && (
+                          <span className="muted">
+                            {' '}(Nền {awaken.chance_breakdown.basePct}%
+                            {awaken.chance_breakdown.medicalBayBonusPct > 0 ? ` + Trạm Xá ${awaken.chance_breakdown.medicalBayBonusPct}%` : ''}
+                            {awaken.chance_breakdown.rarityBonusPct > 0 ? ` + Phẩm chất ${awaken.chance_breakdown.rarityBonusPct}%` : ''}
+                            {awaken.chance_breakdown.pityBonusPct > 0 ? ` + Tích lũy ${awaken.chance_breakdown.pityBonusPct}%` : ''})
+                          </span>
+                        )}
+                      </span>
+                      <small className="muted">
+                        Nếu thất bại: tiêu hao toàn bộ nguyên liệu, chịu phản phệ (-18 HP, +12 Xạ, -6 Tinh thần) nhưng tích lũy +10% cho lần thử sau. Xây/nâng Trạm Xá Boong-ke (+5%/cấp) để tăng độ an toàn.
+                      </small>
+                    </div>
+                    <div className="scav-awaken-costs">
                       <span className="scav-cost-title">Chi phí đột phá:</span>
                       <div className="scav-chip-row">
                         {Object.entries(awaken.cost?.items ?? {}).map(([id, qty]: any) => {

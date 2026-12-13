@@ -25,10 +25,10 @@
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
 - **Ngày cập nhật:** 2026-12-13
-- **Trạng thái hiện tại:** **HOÀN TẤT `M14` + `M14.10` (Fix triệt để Reset Thế giới sạch 100%, 4 Scavenger khởi đầu đều hạng `R`, Rút gọn Tư pháp 2 vật chứng / 3 nhân chứng + xoay vòng 4 loại án, Hợp nhất thanh 4 Tài nguyên & Chi tiết áp lực lên TopCommandBar, Dải hướng dẫn sức chứa Tab Đội ngũ, Bảng Telemetry & Tỷ lệ Drop trong Admin, và Mở rộng lên 8 NPC lang thang kèm 4 ảnh chân dung Sepia mới)**.
+- **Trạng thái hiện tại:** **HOÀN TẤT `M14` + `M14.11` (Tỷ lệ Đột phá Thức Tỉnh có rủi ro thất bại + Phản phệ + Pity & Hệ thống Bậc Đột Biến Quái/Thực vật `Thường / Biến dị nặng / Đầu đàn` quyết định rớt Tinh thạch)**.
 - **Trạng thái `ASSETS-FINAL`:** **HOÀN TẤT (`1/1`)** — Tổng `49` ảnh `.webp` (`2.56 MB`), `0` lỗi 404, 100% khớp phong cách mực nước Sepia & giới tính.
-- **Mốc / Task ID đang mở:** Toàn bộ lộ trình `M1` → `M14.10` & `ASSETS-FINAL` đã hoàn tất `100%`.
-- **Test / Build gần nhất:** `validate:config` PASS (17 YAML) · `typecheck` PASS · `npm test` PASS (31/31 files, **113/113 tests**) · `npm run build` PASS · `npm run simulate:balance` PASS · Headless Chrome CDP (`tools/m14_cdp_check.mjs`) PASS 100% ở `1440px` & `375px` (`0` lỗi 404/runtime, `overflowX: false`).
+- **Mốc / Task ID đang mở:** Toàn bộ lộ trình `M1` → `M14.11` & `ASSETS-FINAL` đã hoàn tất `100%`.
+- **Test / Build gần nhất:** `validate:config` PASS (17 YAML) · `typecheck` PASS · `npm test` PASS (32/32 files, **115/115 tests**) · `npm run build` PASS · `npm run simulate:balance` PASS · Headless Chrome CDP (`tools/m14_cdp_check.mjs`) PASS 100% ở `1440px` & `375px` (`0` lỗi 404/runtime, `overflowX: false`).
 
 ---
 
@@ -293,6 +293,7 @@
 - [x] **`M14.8` — Tab Tư pháp toàn chiều rộng + Án treo 72h, 19 icon vật tư, Sơ đồ 5 ô trực quan, Điều trị 1 chạm & Đồng bộ giới tính 100%**
 - [x] **`M14.9` — 10 Công trình mở rộng không giới hạn Dân cư & Scavenger, Áp lực tài nguyên thực theo đầu người/tải điện, Phát sóng gọi dân & Hợp nhất bảng 4 tài nguyên Tab Trạm 09**
 - [x] **`M14.10` — Fix triệt để Reset Thế giới sạch 100% (gỡ leak Sổ cái/Bản sắc/Điện tín/Clock cũ), 4 Scavenger khởi đầu `R`, Tư pháp tinh gọn 2 vật chứng/3 nhân chứng xoay vòng 4 loại án, Hợp nhất TopCommandBar 4 Tài nguyên + Áp lực, Bảng Telemetry/Tỷ lệ Drop Admin & 8 NPC lang thang kèm ảnh Sepia**
+- [x] **`M14.11` — Tỷ lệ Đột phá Thức Tỉnh có rủi ro thất bại + Phản phệ + Pity (`70%/50%/30%`, `+5%/cấp Trạm Xá`) & Hệ thống Bậc Đột Biến Quái/Thực vật (`Thường 15% / Biến dị nặng 45% / Đầu đàn 85%`)**
 
 ---
 

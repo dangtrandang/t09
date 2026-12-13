@@ -64,8 +64,31 @@ const GEAR_NAMES: Record<string, Record<string, string[]>> = {
   },
 };
 
-const TIER_THREAT_MULT: Record<number, number> = { 1: 1.0, 2: 1.35, 3: 1.75, 4: 2.2 };
-const TIER_CRYSTAL_CHANCE: Record<number, number> = { 1: 0.18, 2: 0.32, 3: 0.55, 4: 0.80 };
+export type EnemyMutationRank = 'COMMON' | 'ELITE' | 'ALPHA';
+export const ENEMY_MUTATION_RANKS: Record<EnemyMutationRank, { label: string; raiderLabel: string; powerMult: number; crystalChance: number; bonusSecondCrystalChance: number }> = {
+  COMMON: { label: 'Cá thể Thường', raiderLabel: 'Toán tuần tra', powerMult: 1.0, crystalChance: 0.15, bonusSecondCrystalChance: 0 },
+  ELITE: { label: 'Biến dị nặng', raiderLabel: 'Đội tinh nhuệ', powerMult: 1.45, crystalChance: 0.45, bonusSecondCrystalChance: 0 },
+  ALPHA: { label: 'Đầu đàn dị biến', raiderLabel: 'Đội xung kích đầu sỏ', powerMult: 1.95, crystalChance: 0.85, bonusSecondCrystalChance: 0.35 },
+};
+export const ZONE_POLLUTION_RANK_WEIGHTS: Record<number, { common: number; elite: number; alpha: number }> = {
+  1: { common: 72, elite: 23, alpha: 5 },
+  2: { common: 50, elite: 36, alpha: 14 },
+  3: { common: 28, elite: 44, alpha: 28 },
+  4: { common: 15, elite: 38, alpha: 47 },
+};
+const ZONE_HAZARD_MULT: Record<number, number> = { 1: 1.0, 2: 1.1, 3: 1.2, 4: 1.3 };
+
+export function rollEnemyMutationRank(zoneTier: number, rng: DeterministicRng, expId: string): EnemyMutationRank {
+  const w = ZONE_POLLUTION_RANK_WEIGHTS[Math.max(1, Math.min(4, Math.round(zoneTier || 1)))] ?? ZONE_POLLUTION_RANK_WEIGHTS[1];
+  const roll = rng.int(1, 100, 'enemy-mutation-rank', expId, 0);
+  if (roll <= w.common) return 'COMMON';
+  if (roll <= w.common + w.elite) return 'ELITE';
+  return 'ALPHA';
+}
+function getEnemyRankLabel(rank: EnemyMutationRank, threatId: string): string {
+  const def = ENEMY_MUTATION_RANKS[rank] ?? ENEMY_MUTATION_RANKS.COMMON;
+  return threatId === 'roaming_raiders' ? def.raiderLabel : def.label;
+}
 
 function parsed<T>(s: string | null | undefined, fallback: T): T {
   try { return s ? JSON.parse(s) : fallback; } catch { return fallback; }
@@ -214,10 +237,11 @@ function getNegotiateCost(db: GameDatabase, worldId: string) {
   return { items: itemsCost, power: Number(base.power ?? 0), crowTrust };
 }
 
-function scaledEnemyRating(threatId: string, zoneTier: number, weatherCombatPct: number): number {
+function scaledEnemyRating(threatId: string, zoneTier: number, weatherCombatPct: number, enemyRank: EnemyMutationRank = 'COMMON'): number {
   const baseRating = Number(combat.threat_ratings[threatId] ?? 36);
-  const tierMult = TIER_THREAT_MULT[Math.max(1, Math.min(4, Math.round(zoneTier || 1)))] ?? 1.0;
-  return Math.max(12, Math.round(baseRating * tierMult * (1 + weatherCombatPct / 100)));
+  const rankMult = ENEMY_MUTATION_RANKS[enemyRank]?.powerMult ?? 1.0;
+  const hazardMult = ZONE_HAZARD_MULT[Math.max(1, Math.min(4, Math.round(zoneTier || 1)))] ?? 1.0;
+  return Math.max(12, Math.round(baseRating * rankMult * hazardMult * (1 + weatherCombatPct / 100)));
 }
 
 function estimateFightDamage(rating: number, profile: ReturnType<typeof calcScavengerProfile>, zoneTier = 1): number {
@@ -259,8 +283,17 @@ export function getEncounterPreview(db: GameDatabase, worldId: string, exp: any)
         ? Number(cm.raiderAggroPct ?? 0)
         : 0;
   const zoneTier = Number(zone.tier ?? 1);
-  const rating = scaledEnemyRating(threatId, zoneTier, weatherCombatPct);
+  const enemyRank: EnemyMutationRank =
+    pending.enemyRank && pending.enemyRank in ENEMY_MUTATION_RANKS
+      ? pending.enemyRank
+      : rollEnemyMutationRank(zoneTier, new DeterministicRng(exp.seed || exp.id), exp.id);
+  const enemyRankLabel = getEnemyRankLabel(enemyRank, threatId);
+  const rating = scaledEnemyRating(threatId, zoneTier, weatherCombatPct, enemyRank);
   const profile = calcScavengerProfile(db, worldId, scav, zone, threatId);
+  const enemyCrystalChancePct =
+    threatId === 'mutant_beast' || threatId === 'mutant_flora'
+      ? Math.min(95, Math.round((ENEMY_MUTATION_RANKS[enemyRank].crystalChance * 100) * (1 + profile.crystalDropBonusPct / 100)))
+      : 0;
   const floraWeatherRad =
     threatId === 'mutant_flora' && Number(cm.floraRadPct ?? 0) > 0
       ? Math.max(0, Math.round(Number(cm.floraRadPct) * 0.25 * (1 - profile.radResist / 100)))
@@ -301,6 +334,9 @@ export function getEncounterPreview(db: GameDatabase, worldId: string, exp: any)
   return {
     threatId,
     threatName,
+    enemyRank,
+    enemyRankLabel,
+    enemyCrystalChancePct,
     threatRating: rating,
     scavengerPower: effectivePower,
     powerRatioLabel,
@@ -510,6 +546,7 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
     const rng = new DeterministicRng(e.seed);
     if (rng.next('encounter', e.id, 0) < zone.encounter_chance) {
       const threatId = rollWeightedThreat(zone, rng, e.id);
+      const enemyRank = rollEnemyMutationRank(Number(zone.tier ?? 1), rng, e.id);
       const deadline = encounterAt + 12 * HOUR;
       const remaining = Math.max(0, eta - encounterAt);
       db.db
@@ -519,8 +556,8 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
           deadline,
           remaining,
           0,
-          JSON.stringify({ kind: 'ENCOUNTER', zoneId: e.zone_id, threatId, threatExposure: zone.threat_exposure }),
-          JSON.stringify([...log, { at: encounterAt, type: 'ENCOUNTER_TRIGGERED', threatId }]),
+          JSON.stringify({ kind: 'ENCOUNTER', zoneId: e.zone_id, threatId, enemyRank, threatExposure: zone.threat_exposure }),
+          JSON.stringify([...log, { at: encounterAt, type: 'ENCOUNTER_TRIGGERED', threatId, enemyRank }]),
           e.id
         );
       new EventLedger(db).append({
@@ -621,7 +658,12 @@ export function resolveEncounter(
           ? Number(cm.raiderAggroPct ?? 0)
           : 0;
     const zoneTier = Number(zone.tier ?? 1);
-    const rating = scaledEnemyRating(threat, zoneTier, weatherCombatPct);
+    const enemyRank: EnemyMutationRank =
+      pending.enemyRank && pending.enemyRank in ENEMY_MUTATION_RANKS
+        ? pending.enemyRank
+        : rollEnemyMutationRank(zoneTier, rng, e.id);
+    const rankDef = ENEMY_MUTATION_RANKS[enemyRank];
+    const rating = scaledEnemyRating(threat, zoneTier, weatherCombatPct, enemyRank);
     const floraWeatherRad =
       threat === 'mutant_flora' && action !== 'NEGOTIATE' && Number(cm.floraRadPct ?? 0) > 0
         ? Math.max(0, Math.round(Number(cm.floraRadPct) * 0.25 * (1 - profile.radResist / 100)))
@@ -629,6 +671,8 @@ export function resolveEncounter(
     const result: any = {
       action,
       threat,
+      enemyRank,
+      enemyRankLabel: getEnemyRankLabel(enemyRank, threat),
       hpDelta: 0,
       staminaDelta: 0,
       radiationDelta: floraWeatherRad,
@@ -657,12 +701,12 @@ export function resolveEncounter(
           const qty = rng.int(minQty, maxQty, `victory-item-${itemId}`, e.id, 0);
           if (qty > 0) result.bonusLoot.push({ item_id: itemId, qty, source: 'victory' });
         }
-        // Scarce tier-scaled mutant_crystal drop from mutant enemies (boosted by crystal_resonance / predator_instinct)
+        // Mutant crystal drops strictly depend on the enemy's Mutation Rank (COMMON 15% / ELITE 45% / ALPHA 85%), never Raiders
         if (threat === 'mutant_beast' || threat === 'mutant_flora') {
-          const baseCrystalChance = TIER_CRYSTAL_CHANCE[Math.max(1, Math.min(4, zoneTier))] ?? 0.18;
-          const totalChance = Math.min(0.95, baseCrystalChance * (1 + profile.crystalDropBonusPct / 100));
+          const totalChance = Math.min(0.95, rankDef.crystalChance * (1 + profile.crystalDropBonusPct / 100));
           if (rng.next('victory-crystal-roll', e.id, 4) < totalChance) {
-            result.bonusLoot.push({ item_id: 'mutant_crystal', qty: 1, source: 'victory' });
+            const extraQty = rankDef.bonusSecondCrystalChance > 0 && rng.next('victory-crystal-extra', e.id, 5) < rankDef.bonusSecondCrystalChance ? 1 : 0;
+            result.bonusLoot.push({ item_id: 'mutant_crystal', qty: 1 + extraQty, source: 'victory' });
           }
         }
         if (Number(rew.gear_drop_chance ?? 0) > 0 && rng.next('victory-gear', e.id, 2) < Number(rew.gear_drop_chance)) {
@@ -704,7 +748,7 @@ export function resolveEncounter(
 
       const primaryItem = threat === 'mutant_beast' ? 'mutant_tissue' : threat === 'mutant_flora' ? 'mutant_herb' : 'battery_cell';
       result.bonusLoot.push({ item_id: primaryItem, qty: 1, source: 'countermeasure' });
-      const cmCrystalChance = ((TIER_CRYSTAL_CHANCE[Math.max(1, Math.min(4, zoneTier))] ?? 0.18) * 0.5) * (1 + profile.crystalDropBonusPct / 100);
+      const cmCrystalChance = Math.min(0.85, (rankDef.crystalChance * 0.5) * (1 + profile.crystalDropBonusPct / 100));
       if (threat !== 'roaming_raiders' && rng.next('cm-crystal', e.id, 1) < cmCrystalChance) {
         result.bonusLoot.push({ item_id: 'mutant_crystal', qty: 1, source: 'countermeasure' });
       }

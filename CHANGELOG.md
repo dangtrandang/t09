@@ -4,6 +4,24 @@ Tất cả các thay đổi đáng chú ý qua từng phiên bản / cột mốc
 
 ---
 
+## [M14.11] — 2026-12-13
+### Đã thêm
+- **Tỷ lệ Đột phá Thức Tỉnh có rủi ro thất bại + Phản phệ + Pity (`config/backgrounds.yaml`, `src/engine/station.ts`):**
+  - Tỉ lệ thành công nền theo bậc: **Bậc I `70%` · Bậc II `50%` · Bậc III `30%`** (không còn mặc định 100%).
+  - Cộng dồn tăng an toàn (trần `95%`): **`+5%` mỗi cấp `Trạm Xá Boong-ke`**, **`+5%` (SR) / `+10%` (SSR)**, và **`+10%` tích lũy sau mỗi lần thất bại** của chính Scavenger đó.
+  - Khi thất bại (`SCAVENGER_AWAKEN_FAILED`): tiêu hao toàn bộ nguyên liệu/Điện đã chi và chịu **phản phệ sinh học** (`-18 HP` kẹp sàn an toàn `>= 15`, `+12 Nhiễm xạ`, `-6 Tinh thần`). Hiển thị trực tiếp tỉ lệ thành công & chi tiết cộng dồn trong hồ sơ Scavenger.
+- **Hệ thống Bậc Đột Biến của Quái vật / Thực vật (`COMMON` / `ELITE` / `ALPHA`, `src/engine/expedition.ts`):**
+  - Tỉ lệ rớt **Tinh thạch dị biến** gắn chặt với **bản chất cá thể địch** chứ không còn phụ thuộc máy móc vào "vùng xa":
+    - **Cá thể Thường (`COMMON`, lực `×1.0`):** `15%` khi Giao tranh (`7.5%` khi Đối sách).
+    - **Biến dị nặng (`ELITE`, lực `×1.45`):** `45%` khi Giao tranh (`22.5%` khi Đối sách).
+    - **Đầu đàn dị biến (`ALPHA`, lực `×1.95`):** `85%` khi Giao tranh (có `35%` rớt `2` viên; `42.5%` khi Đối sách).
+    - **Phiến quân lang thang:** `0%` rớt Tinh thạch (chỉ rơi vật tư & trang bị).
+  - Mức ô nhiễm khu vực chỉ ảnh hưởng **xác suất bắt gặp** từng bậc (`72/23/5%` → `15/38/47%`) — ngay cả vùng gần vẫn có thể đụng `Biến dị nặng` hoặc `Đầu đàn`.
+  - Hiển thị tem bậc đột biến ngay trên thẻ kỳ ngộ `CHỜ CHỈ THỊ` (`PriorityDesk.tsx`) và cập nhật bảng Telemetry `/admin`.
+- Bộ kiểm thử đạt **32 files / 115 tests** (`tests/m14_11_awakening_risk_mutation_ranks.test.ts`).
+
+---
+
 ## [M14.10] — 2026-12-13 (`e3d1186`)
 ### Đã thêm
 - **4 NPC lang thang mới kèm chân dung mực nước Sepia (`540×720` `.webp`)**, nâng tổng số NPC bên ngoài từ `4` lên **8 NPC** (xoay vòng tối đa 4 đề nghị giao dịch/ngày, tự đồng bộ vào DB hiện có):

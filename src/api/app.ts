@@ -7,7 +7,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { GameDatabase } from '../db/connection.js';
 import { applyHeartbeat, getDailyEconomyForecast } from '../engine/heartbeat.js';
-import { dispatchExpedition, advanceExpedition, resolveEncounter, claimExpedition, previewExpedition, getEncounterPreview, calcScavengerProfile } from '../engine/expedition.js';
+import { dispatchExpedition, advanceExpedition, resolveEncounter, claimExpedition, previewExpedition, getEncounterPreview, calcScavengerProfile, ENEMY_MUTATION_RANKS, ZONE_POLLUTION_RANK_WEIGHTS } from '../engine/expedition.js';
 import { runAutonomyForExpired, reviewDebrief } from '../engine/autonomy.js';
 import { resolveCrisis, addThreatPressure, escalateDueCrises, mitigateThreat, getBaseDefensePreview } from '../engine/crisis.js';
 import { assignResidentRole, BROADCAST_CALL_POWER_COST, broadcastSurvivorCall, ensureStarterResidents, getCommunityState, resolveWandererArrival, spawnWandererArrival } from '../engine/residents.js';
@@ -275,8 +275,23 @@ export function buildServer(options:AppOptions={}):FastifyInstance {
    },
    balance:{
     recruit_rates:Object.fromEntries(Object.entries(rarities).map(([k,v]:any)=>[k,Number(((Number(v.weight)/totalWeight)*100).toFixed(1))])),
-    crystal_drop_pct:{tier_1:18,tier_2:38,tier_3:60,tier_4:80,shortwave_signal:12},
-    combat_tier_mult:{tier_1:1.0,tier_2:1.4,tier_3:1.8,tier_4:2.2},
+    enemy_mutation_ranks:{
+     COMMON:{label:ENEMY_MUTATION_RANKS.COMMON.label,power_mult:ENEMY_MUTATION_RANKS.COMMON.powerMult,crystal_fight_pct:Math.round(ENEMY_MUTATION_RANKS.COMMON.crystalChance*100),crystal_cm_pct:Math.round(ENEMY_MUTATION_RANKS.COMMON.crystalChance*50)},
+     ELITE:{label:ENEMY_MUTATION_RANKS.ELITE.label,power_mult:ENEMY_MUTATION_RANKS.ELITE.powerMult,crystal_fight_pct:Math.round(ENEMY_MUTATION_RANKS.ELITE.crystalChance*100),crystal_cm_pct:Math.round(ENEMY_MUTATION_RANKS.ELITE.crystalChance*50)},
+     ALPHA:{label:ENEMY_MUTATION_RANKS.ALPHA.label,power_mult:ENEMY_MUTATION_RANKS.ALPHA.powerMult,crystal_fight_pct:Math.round(ENEMY_MUTATION_RANKS.ALPHA.crystalChance*100),crystal_cm_pct:Math.round(ENEMY_MUTATION_RANKS.ALPHA.crystalChance*50)},
+    },
+    zone_pollution_rank_weights:ZONE_POLLUTION_RANK_WEIGHTS,
+    shortwave_crystal_pct:12,
+    awakening_rates:{
+     stage_1_pct:Number(cfg.backgrounds?.awakening?.stages?.['1']?.base_success_pct??70),
+     stage_2_pct:Number(cfg.backgrounds?.awakening?.stages?.['2']?.base_success_pct??50),
+     stage_3_pct:Number(cfg.backgrounds?.awakening?.stages?.['3']?.base_success_pct??30),
+     medical_bay_per_lv_pct:5,
+     rarity_sr_pct:5,
+     rarity_ssr_pct:10,
+     pity_per_fail_pct:10,
+     max_pct:95,
+    },
     gear_wear:cfg.gear?.durability_wear??{normal_trip:[3,5],combat_extra:[5,9]},
     economy_formula:{water_food_per_person:1.2,base_water_food_drain:4,base_power_drain:4,realchill_floor:10,wake_threshold:20},
     event_rates:{wanderer_base_pct:Number(cfg.residents_p3?.rules?.wanderer_daily_chance_pct??45),conflict_pct:Number(cfg.internal_conflicts_p3?.rules?.daily_trigger_chance_pct??25),crime_pct:25,crime_deadline_hours:72,blind_vault_pct:Math.round(Number(cfg.blind_vault_fallback?.discovery?.base_chance??0.2)*100)},

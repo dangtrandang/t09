@@ -52,6 +52,33 @@ export const PORTRAIT_POOL_MALE: readonly PortraitEntry[] = [
 const INTRO=['Đã đi qua nhiều mùa thiếu nước nhưng vẫn giữ bình tĩnh.','Mang theo bộ đồ nghề cũ và lời hứa sẽ không bỏ ai lại phía sau.','Từng sống bằng những chuyến hàng liều lĩnh giữa vùng hoang.','Nói ít, quan sát kỹ và luôn để dành một lối rút.','Tìm đến Trạm 09 sau khi nhóm cũ tan tác.'];
 export function parsePerks(raw:string|string[]|null|undefined):string[]{if(Array.isArray(raw))return raw;if(!raw)return [];try{const arr=JSON.parse(raw);return Array.isArray(arr)?arr:[];}catch{return [];}}
 export function getPerkEffectSum(perks:string[],key:string):number{return perks.reduce((sum,id)=>sum+Number(perkConfig?.[id]?.effects?.[key]??0),0);}
+export function getAwakeningFailStreak(db:GameDatabase,worldId:string,scavengerId:string):number{
+ const resetFloor=Number((db.db.prepare("SELECT MAX(seq) AS seq FROM event_ledger WHERE world_id=? AND event_type='WORLD_RESET'").get(worldId) as any)?.seq??0);
+ const rows=db.db.prepare("SELECT event_type,facts_json FROM event_ledger WHERE world_id=? AND seq>? AND event_type IN ('SCAVENGER_AWAKENED','SCAVENGER_AWAKEN_FAILED') ORDER BY seq DESC").all(worldId,resetFloor) as any[];
+ let streak=0;
+ for(const r of rows){
+  try{
+   const f=JSON.parse(r.facts_json||'{}');
+   if(f.scavengerId!==scavengerId)continue;
+   if(r.event_type==='SCAVENGER_AWAKENED')break;
+   if(r.event_type==='SCAVENGER_AWAKEN_FAILED')streak++;
+  }catch{}
+ }
+ return streak;
+}
+export function computeAwakeningSuccessChance(db:GameDatabase,worldId:string,scav:any,nextStage:number){
+ const def=awakeningConfig.stages[String(nextStage)];
+ const basePct=Number(def?.base_success_pct??(nextStage===1?70:nextStage===2?50:30));
+ const med=getStationBuildingRow(db,worldId,'medical_bay');
+ const medMult=med&&med.status==='ACTIVE'&&med.level>0?(med.condition==='INTACT'?1:0.5):0;
+ const medicalBayBonusPct=Math.floor((med?.level??0)*5*medMult);
+ const rarity=String(scav.rarity||'R');
+ const rarityBonusPct=rarity==='SSR'?10:rarity==='SR'?5:0;
+ const failStreak=getAwakeningFailStreak(db,worldId,scav.id);
+ const pityBonusPct=Math.min(40,failStreak*10);
+ const totalPct=Math.max(10,Math.min(95,basePct+medicalBayBonusPct+rarityBonusPct+pityBonusPct));
+ return {totalPct,basePct,medicalBayBonusPct,rarityBonusPct,pityBonusPct,failStreak};
+}
 export function getAwakeningPreview(db:GameDatabase,worldId:string,scav:any){
  const stage=Number(scav.awakening_stage??0);
  const maxStage=Number(awakeningConfig?.max_stage??3);
@@ -68,7 +95,8 @@ export function getAwakeningPreview(db:GameDatabase,worldId:string,scav:any){
   const have=inventory(db,worldId,itemId);
   if(have<qty)missing.push(`Thiếu ${itemConfig[itemId]?.name||itemId} (${have}/${qty}).`);
  }
- return {stage,max_stage:maxStage,next_stage:nextStage,title:def.title,cost:def.cost,bonuses:def.bonuses,unlock_perk:def.unlock_perk,unlock_perk_name:perkConfig?.[def.unlock_perk]?.name||def.unlock_perk,can_awaken:missing.length===0,reason:missing[0]??null,missing};
+ const chance=computeAwakeningSuccessChance(db,worldId,scav,nextStage);
+ return {stage,max_stage:maxStage,next_stage:nextStage,title:def.title,cost:def.cost,bonuses:def.bonuses,unlock_perk:def.unlock_perk,unlock_perk_name:perkConfig?.[def.unlock_perk]?.name||def.unlock_perk,success_chance_pct:chance.totalPct,chance_breakdown:chance,can_awaken:missing.length===0,reason:missing[0]??null,missing};
 }
 function candidateCost(backgroundId:string,index:number,rarity:'R'|'SR'|'SSR'='R'){
  const byBackground:Record<string,Record<string,number>>={electrician:{battery_cell:1},field_medic:{herbal_medkit:1},courier:{canned_food:1},mechanic:{scrap_metal:2},night_guard:{cloth:2}};
@@ -417,9 +445,25 @@ export function awakenScavenger(db:GameDatabase,worldId:string,scavengerId:strin
   const nextStage=currentStage+1;
   const def=awakeningConfig.stages[String(nextStage)];
   if(!def)throw new Error('Awakening stage is not configured');
+  const chance=computeAwakeningSuccessChance(db,worldId,scav,nextStage);
   const spent=chargeItemsLogged(db,worldId,def.cost.items);
   const pDelta=costPower(db,worldId,Number(def.cost.power??0));
   if(pDelta)spent.push(pDelta);
+  const worldSeed=String((db.db.prepare('SELECT world_seed FROM worlds WHERE id=?').get(worldId) as any)?.world_seed||'seed');
+  const rng=new DeterministicRng(worldSeed);
+  const roll=rng.int(1,100,'awaken-roll',`${scavengerId}:s${nextStage}`,chance.failStreak);
+  const succeeded=roll<=chance.totalPct;
+  if(!succeeded){
+   const nextHp=Math.max(15,Number(scav.hp)-18);
+   const nextRad=Math.min(100,Number(scav.radiation)+12);
+   const nextMorale=Math.max(10,Number(scav.morale)-6);
+   db.db.prepare('UPDATE scavengers SET hp=?,radiation=?,morale=?,updated_at_utc_ms=? WHERE id=?').run(nextHp,nextRad,nextMorale,nowUtcMs,scavengerId);
+   const nextChance=Math.min(95,chance.totalPct+10);
+   const message=`Đột phá ${def.title} của ${scav.name} THẤT BẠI (tỉ lệ ${chance.totalPct}%)! Chịu phản phệ sinh học (-18 HP, +12 Xạ, -6 Tinh thần) · lần sau tăng lên ${nextChance}%.`;
+   recordSupplyLedger(db,{worldId,simTimestamp:nowUtcMs,sourceType:'STATION',sourceId:`awaken-fail-${scavengerId}-${nextStage}-${nowUtcMs}`,sourceTitle:`Thức Tỉnh thất bại · ${scav.name} (${def.title})`,spent,note:`Tỉ lệ ${chance.totalPct}% · Phản phệ HP/Xạ`});
+   log(db,worldId,'SCAVENGER_AWAKEN_FAILED',nowUtcMs,message.slice(0,140),{scavengerId,stage:nextStage,cost:def.cost,chancePct:chance.totalPct,roll,failStreak:chance.failStreak+1},{succeeded:false,hp:nextHp,radiation:nextRad,morale:nextMorale,next_chance_pct:nextChance,telegraph_esp32:message},['PRAGMATIC']);
+   return {succeeded:false,scavengerId,name:scav.name,awakening_stage:currentStage,attempted_stage:nextStage,title:def.title,chance_pct:chance.totalPct,roll,next_chance_pct:nextChance,hp:nextHp,radiation:nextRad,morale:nextMorale,banner_message:message};
+  }
   const b=def.bonuses;
   const nextMaxHp=Number(scav.max_hp??100)+Number(b.max_hp??0);
   const nextMaxStamina=Number(scav.max_stamina??100)+Number(b.max_stamina??0);
@@ -433,10 +477,10 @@ export function awakenScavenger(db:GameDatabase,worldId:string,scavengerId:strin
   const preferred=[def.unlock_perk,...Object.keys(perkConfig??{})];
   for(const p of preferred){if(p&&perkConfig?.[p]&&!perks.includes(p)){perks.push(p);unlockedPerk=p;break;}}
   db.db.prepare('UPDATE scavengers SET awakening_stage=?,max_hp=?,max_stamina=?,hp=?,stamina=?,base_combat_power=?,loot_bonus_pct=?,speed_pct=?,passive_perks_json=?,updated_at_utc_ms=? WHERE id=?').run(nextStage,nextMaxHp,nextMaxStamina,nextHp,nextStamina,nextPower,nextLoot,nextSpeed,JSON.stringify(perks),nowUtcMs,scavengerId);
-  const message=`${scav.name} đã đột phá ${def.title}${unlockedPerk?` · mở nội tại ${perkConfig[unlockedPerk]?.name}`:''}.`;
+  const message=`${scav.name} đã đột phá THÀNH CÔNG ${def.title} (tỉ lệ ${chance.totalPct}%)${unlockedPerk?` · mở nội tại ${perkConfig[unlockedPerk]?.name}`:''}.`;
   recordSupplyLedger(db,{worldId,simTimestamp:nowUtcMs,sourceType:'STATION',sourceId:`awaken-${scavengerId}-${nextStage}`,sourceTitle:`Thức Tỉnh · ${scav.name} (${def.title})`,spent});
-  log(db,worldId,'SCAVENGER_AWAKENED',nowUtcMs,message.slice(0,140),{scavengerId,stage:nextStage,cost:def.cost,unlockedPerk},{max_hp:nextMaxHp,max_stamina:nextMaxStamina,base_combat_power:nextPower,loot_bonus_pct:nextLoot,speed_pct:nextSpeed,perks,telegraph_esp32:message},['PRAGMATIC']);
-  return {scavengerId,name:scav.name,awakening_stage:nextStage,title:def.title,max_hp:nextMaxHp,max_stamina:nextMaxStamina,base_combat_power:nextPower,loot_bonus_pct:nextLoot,speed_pct:nextSpeed,perks,unlockedPerk};
+  log(db,worldId,'SCAVENGER_AWAKENED',nowUtcMs,message.slice(0,140),{scavengerId,stage:nextStage,cost:def.cost,chancePct:chance.totalPct,roll,unlockedPerk},{succeeded:true,max_hp:nextMaxHp,max_stamina:nextMaxStamina,base_combat_power:nextPower,loot_bonus_pct:nextLoot,speed_pct:nextSpeed,perks,telegraph_esp32:message},['PRAGMATIC']);
+  return {succeeded:true,scavengerId,name:scav.name,awakening_stage:nextStage,title:def.title,chance_pct:chance.totalPct,roll,max_hp:nextMaxHp,max_stamina:nextMaxStamina,base_combat_power:nextPower,loot_bonus_pct:nextLoot,speed_pct:nextSpeed,perks,unlockedPerk,banner_message:message};
  });
 }
 export function dischargeScavenger(db:GameDatabase,worldId:string,scavengerId:string,nowUtcMs:number){return db.transaction(()=>{const scav=db.db.prepare('SELECT id,name,status,hp FROM scavengers WHERE id=? AND world_id=?').get(scavengerId,worldId) as any;if(!scav)throw new Error('Unknown Scavenger');if(scav.status==='DEAD'||Number(scav.hp)<=0)throw new Error('Cannot discharge a deceased Scavenger');if(scav.status==='DISCHARGED')throw new Error('Scavenger already discharged');if(scav.status!=='IDLE')throw new Error('Scavenger must be IDLE to discharge');const alive=Number((db.db.prepare("SELECT COUNT(*) n FROM scavengers WHERE world_id=? AND status NOT IN ('DEAD','DISCHARGED') AND hp>0").get(worldId) as any).n);if(alive<=1)throw new Error('Cannot discharge the last living Scavenger');const gear=db.db.prepare('SELECT id,name FROM gear_items WHERE world_id=? AND is_equipped_by=?').all(worldId,scavengerId) as any[];db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE world_id=? AND is_equipped_by=?').run(worldId,scavengerId);db.db.prepare("UPDATE scavengers SET status='DISCHARGED',updated_at_utc_ms=? WHERE id=? AND world_id=? AND status='IDLE'").run(nowUtcMs,scavengerId,worldId);const message=`${scav.name} đã rời Trạm 09; trang bị được trả về kho.`;log(db,worldId,'SCAVENGER_DISCHARGED',nowUtcMs,message,{scavengerId,name:scav.name,returnedGear:gear.map(g=>g.id)},{telegraph_esp32:message},['PRAGMATIC']);return {scavengerId,name:scav.name,status:'DISCHARGED',returnedGear:gear};});}

@@ -729,6 +729,11 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                 </p>
                 <p className="encounter-detail">
                   {encounterTitle}
+                  {enc?.enemyRankLabel && (
+                    <span className={`stamp ${enc.enemyRank === 'ALPHA' ? 'stamp-danger' : enc.enemyRank === 'ELITE' ? 'stamp-warn' : 'stamp-steel'}`}>
+                      {enc.enemyRankLabel}
+                    </span>
+                  )}
                   {enc && (
                     <span className={`matchup-pill ${enc.powerRatioLabel === 'Áp đảo' ? 'is-ok' : enc.powerRatioLabel === 'Bất lợi' ? 'is-danger' : 'is-warn'}`}>
                       Chiến lực {enc.scavengerPower} vs {enc.threatRating} · {enc.powerRatioLabel}
