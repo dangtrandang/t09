@@ -1,0 +1,133 @@
+# Changelog — Tần Số Cuối (Trạm 09)
+
+Tất cả các thay đổi đáng chú ý qua từng phiên bản / cột mốc của **Trạm 09** được ghi nhận theo trình tự thời gian ngược (mới nhất ở trên cùng).
+
+---
+
+## [M14.10] — 2026-12-13 (`e3d1186`)
+### Đã thêm
+- **4 NPC lang thang mới kèm chân dung mực nước Sepia (`540×720` `.webp`)**, nâng tổng số NPC bên ngoài từ `4` lên **8 NPC** (xoay vòng tối đa 4 đề nghị giao dịch/ngày, tự đồng bộ vào DB hiện có):
+  - *Bà Bảy Hạt Giống* (`ba_bay_hat`), *Thầy Minh Khảo Cổ* (`thay_minh_xa`), *Cô Vy Đưa Thư* (`co_vy_shipper`), *Ông Tư Thợ Rèn* (`ong_tu_ren`).
+- **Bảng Tổng quan Vận hành & Tỷ lệ Cân bằng Game** trong `/admin` (`GET /api/admin/telemetry`): hiển thị chỉ số thế giới đang chạy (quân số `R/SR/SSR`, tổng chiến lực, cư dân, công trình, cân bằng/ngày) cùng tỉ lệ chiêu mộ, tỉ lệ rớt Tinh thạch `T1–T4`, độ khó chiến đấu, hao mòn trang bị & công thức áp lực tài nguyên.
+- **Dải hướng dẫn sức chứa & mở rộng** ngay đầu Tab **Đội ngũ** (hiển thị rõ trần mặc định Scavenger `6`, Cư dân `4` và lộ trình nâng cấp lên `∞` ở Cấp 4).
+- Bộ chọn loại án (xoay vòng ngẫu nhiên hoặc chỉ định) trong `/admin`.
+
+### Đã thay đổi
+- **Hợp nhất thanh Tài nguyên & Áp lực trên `TopCommandBar`:** gộp 4 thẻ tài nguyên với biến động ròng/ngày (`+Trạm · +Dân · -Tiêu thụ`), pill sức chứa `Scavenger / Cư dân`, ngăn **Chi tiết áp lực ▾**, nút thao tác 1 chạm (`Tiếp tế nhanh`, `Gia cố phòng thủ`, `Phát sóng gọi dân`) và ngăn **Nạp lẻ từng món ▾** thu gọn mặc định; xóa khối trùng lặp ở Tab `Trạm 09`.
+- **Tinh gọn quy trình Tư pháp:** rút xuống **2 vật chứng súc tích** + **3 người liên quan** (lời khai 1 câu ngắn đúng `witness_knowledge[]`) + chọn nghi phạm/mức án bằng nút pill 1 chạm; tự xoay vòng tránh trùng loại án liên tiếp.
+- **Cân bằng khởi đầu công bằng:** toàn bộ 4 Scavenger khởi đầu (*Mai An, Trọng, Hải Đăng, Bình*) chuyển về hạng **`R`** (thay vì tặng sẵn 2 `SR`).
+- Bộ ảnh `web/public/assets/sketches/` đạt **49 file `.webp` (`2.56 MB`)**; bộ kiểm thử đạt **31 files / 113 tests**.
+
+### Đã sửa
+- **Fix triệt để lỗi `Đặt lại thế giới` (`/api/admin/reset`):** bổ sung mốc lọc `getWorldResetFloorSeq()` (`seq > last WORLD_RESET`) cho `Sổ Kiểm Kê Vật Tư`, `Bản sắc Trạm 09`, `Điện tín mới nhất` và `/api/admin/ledger`; reset sạch `clock_anchor_sim_utc_ms`, `time_scale=1`, `water_max/food_max/power_max=100` và ngăn chạy đúp Heartbeat ngày đầu (tài nguyên khởi tạo chuẩn `50 / 50 / 55 / 25`, 0 dòng sổ cái cũ, 0 quyết định cũ).
+
+---
+
+## [M14.9] — 2026-12-13 (`cfc8586`, `1a91a54`)
+### Đã thêm
+- **5 công trình mới xây từ Cấp 0 → 4** (nâng tổng công trình lên **10/10**), kèm **5 ảnh minh họa mực nước Sepia (`720×540` `.webp`)** đồng bộ hoàn toàn:
+  - *Khu Trú Ẩn Dân Cư* (`living_quarters` — mở chỗ ở Cư dân `+4/+8/+14` → **Cấp 4 không giới hạn `∞`**, `+1/+2/+3` Niềm tin/ngày).
+  - *Doanh Trại Thực Địa* (`barracks` — mở quân số Scavenger `+3/+6/+12` → **Cấp 4 không giới hạn `∞`**, `+2/+4/+6/+8` Thể lực/giờ).
+  - *Trạm Xá Boong-ke* (`medical_bay` — `+1/+2/+3/+5` Máu/giờ, `+10/+20/+30/+45%` hiệu quả thuốc & khử xạ).
+  - *Kho Dự Trữ Trung Tâm* (`storage_depot` — mở trần kho Nước/Lương/Điện `130 / 160 / 200 / 250`).
+  - *Pháo Đài Cửa Hầm* (`bunker_fortification` — `+15/+30/+50/+75` trần Phòng thủ, tự hồi `+2/+4/+6/+9` Phòng thủ/ngày).
+- **Phát sóng gọi người sống sót (`POST /api/actions/station/broadcast-call`):** tốn 6 Điện để chủ động gọi người xin trú tới cửa hầm; bổ sung bộ sinh người sống sót procedural vô hạn khớp giới tính/chân dung sau khi dùng hết 8 hồ sơ cốt truyện.
+- **Kinh tế & Áp lực tài nguyên thực (`getDailyEconomyForecast`):** Nước & Lương thực tiêu hao theo tổng `Scavenger + Cư dân` (`4 + round(số người × 1.2)`), Điện tiêu hao theo tổng tải công trình (`4 + tổng power_upkeep_per_day`), vẫn giữ sàn `Realchill = 10`.
+
+### Đã thay đổi
+- Gỡ dải text hồi phục thụ động dư thừa khỏi Tab `Trạm 09` (giữ riêng trong từng hồ sơ Tab `Đội ngũ`).
+- Đưa `Gia cố phòng thủ (+8)` đi chung với 3 tài nguyên còn lại và thu gọn nhóm nạp lẻ từng vật phẩm vào nút sổ ra.
+- Bỏ viền nét đứt (`border-style: dashed`) trên thẻ công trình chưa xây để thống nhất khung viền toàn bộ 10 công trình.
+
+---
+
+## [M14.8] — 2026-12-13 (`1084f00`)
+### Đã thêm
+- Migration `020_m14_8_gender_and_case_deadline.sql`: thêm cột `gender` (`male | female`) cho `scavengers`, `recruit_pool_candidates`, `residents`, `wanderer_arrivals`, thêm `deadline_utc_ms` (72h) cho `crime_cases` và tự sửa khớp chân dung cho dữ liệu cũ.
+- **Tab `Tư pháp` chuyên biệt toàn chiều rộng** (`InvestigationPanel.tsx`) kèm **thời hiệu 72 giờ** tự chuyển thành **Án treo** theo luật `Realchill`.
+- **19 icon SVG riêng biệt** cho toàn bộ vật tư/nguyên liệu (`CraftOutputIcon.tsx`), **Sơ đồ Trang bị 5 ô trực quan + hình bóng nhân vật (`TacticalSilhouette`)**, và **thanh Điều trị 1 chạm có icon** thay cho dropdown.
+
+### Đã sửa
+- Rà soát thị giác toàn bộ 19 ảnh chân dung để tách chuẩn 100% thư viện ảnh Nam / Nữ (khắc phục lỗi *Cô Lan Y Tá* hiện ảnh nam, *Minh Khôi* / *Vĩnh Khang* hiện ảnh nữ).
+
+---
+
+## [M14.7] — 2026-12-13 (`6be3ed0`)
+### Đã thêm
+- Migration `019_m14_7_gear_slots.sql`: chuẩn hóa **5 ô trang bị cố định** (`weapon`, `helmet`, `armor`, `boots`, `accessory` — tối đa 1 món/ô).
+- Nút **`Sửa tất cả trang bị`** (`POST /api/actions/station/repair-all-gear`) và **4 bộ lọc Kho Trang bị** (`Trong kho` / `Đang mang` / `Cần sửa` / `Tất cả`).
+- Chân dung cho thẻ Người xin trú (`WANDERER_ARRIVAL`) và hiển thị **Chiến lực thực chiến tổng (`Nền + Nội tại + Đồ`)** xác minh 100% nội tại hoạt động thực tế.
+
+### Đã thay đổi
+- **Đại tu cân bằng độ khắc nghiệt mạt thế:** chiêu mộ `R 84% · SR 13.5% · SSR 2.5%`; Tinh thạch dị biến rớt hiếm theo Tier (`18% → 80%`, Sóng ngắn `12%`); địch scale mạnh theo Tier (`×1.0 → ×2.2`, có nguy cơ tử vong thật); hao mòn trang bị tăng lên `3–5` (thường) / `5–9` (giao tranh); giao tranh Phiến quân rơi vật tư + 35% trang bị.
+- Chuyển phân công Cư dân sang **5 nút Khu vực làm việc tại Trạm 09** (bỏ lựa chọn "Nghỉ ngơi" thủ công, chỉ tự điều dưỡng khi bị thương).
+- **Zero-Spoiler UI:** gỡ toàn bộ spoiler hệ quả ẩn trên mọi nút lựa chọn để Trạm trưởng tự đọc và cân nhắc.
+
+---
+
+## [M14.1 → M14.6] — 2026-12-13 (`4b897bd` → `d95d651`)
+### Đã thêm
+- **M14.1 (`016_m14_1_residents.sql`):** Hệ thống **Cư dân Boong-ke** tách biệt với Scavenger, 5 vai trò lao động tác động thật lên sản xuất/phòng thủ, quan hệ nội bộ, `WANDERER_ARRIVAL` và bất biến Realchill 30 ngày offline không chết dân.
+- **M14.2:** **`CombatResolver` 2 lớp** cho Thủ Trạm (Lớp 1 Vòng ngoài `defense` + hỏng/nhiễm bẩn công trình `DAMAGED`/`CONTAMINATED`; Lớp 2 Nội tuyến Scavenger `IDLE` + `assignedGuardCount`, an toàn `HP >= 15`) và hành động phòng ngừa sớm **`MITIGATE_THREAT`** (`POST /api/actions/threat/:system/mitigate`).
+- **M14.3 (`017_m14_3_internal_conflicts.sql`):** **5 nhóm Xung đột Nội bộ** (Tài nguyên, Lợi ích, Quan hệ, Tư tưởng, Quyền lực) liên kết áp lực Phiến quân & Quạ Đỏ.
+- **M14.4 (`018_m14_4_crime_cases.sql`):** Engine **Điều tra `Case Facts` bất biến** (`witness_knowledge[]` chống bịa đặt) & hệ quả kết án đúng / kết án oan.
+- **M14.5:** **Bản sắc Trạm 09 (`Station Identity`)** tổng hợp từ 6 `leadership_tags` + **3 hồi kết mở "Ngày Tắt Lưới"** tại Tháp Phát Sóng (`POST /api/actions/station/ending-broadcast`).
+- **M14.6:** Script kiểm định tự động **Headless Chrome CDP** (`tools/m14_cdp_check.mjs`) tại `1440px` & `375px`.
+
+---
+
+## [M13.9 → M13.11 & UI Polish] — 2026-12-12 (`d842675` → `d1bd685`)
+### Đã thêm
+- **M13.9:** Phiếu kết quả xử lý Sóng ngắn có biến động `+/-` kèm `Trước → Sau`, Việt hóa sạch bản tin.
+- **M13.10 (`014_`):** Bộ **12 chân dung `.webp`** (`mechanic`, `night_guard` + `diverse_01` → `diverse_10`) ghép `portrait_key` tránh trùng mặt; lớp khí quyển thời tiết & Ngày/Đêm trên `TopCommandBar`.
+- **M13.11 (`015_`):** **Sổ Kiểm Kê Vật Tư & Tài Nguyên (`supply_ledger`)**, nhiệm vụ Sóng ngắn có **thời lượng & đếm ngược sống `MM:SS`**, hiệu ứng hạt thời tiết 2 tầng không blur sắc nét.
+- **UI & Art:** Banner Bàn chỉ huy Trạm 09 chuẩn `16:9` (`1280×720`), nền giấy Sepia toàn màn hình liền mạch, mặc định mở Tab `Trạm 09` trên Mobile với thanh điều hướng đáy gọn mới.
+
+---
+
+## [M13] — 2026-12-12 (`5dca5b1` → `3fc1bb6`)
+### Đã thêm
+- **Thế giới sống RSS + LLM Facts-First (`012_`, `013_`):** thời tiết thật (Open-Meteo), RSS tin tức (RSS 2.0 & Atom), cấu hình trực tiếp trên Web `/admin` lưu SQLite (`Google Gemini`, `OpenAI`, `OpenAI-Compatible`), tải danh sách model, test kết nối, sửa System Prompt; luôn có YAML fallback.
+- **Kho 8 chương Story Tapes ("Ngày Tắt Lưới")** giải mã tuần tự và **Blind Vault** nhiều trang có lựa chọn.
+- Thiết kế lại Tab **Đội ngũ** theo bố cục hồ sơ 2 tầng rộng rãi.
+
+---
+
+## [M12] — 2026-12-12 (`40c4cf1`, `6c05178`)
+### Đã thêm
+- Migration `011_m12_scavenger_diversity.sql`: **Đa dạng Scavenger (`R / SR / SSR`)**, chỉ số trần riêng, **8 Nội tại riêng (`Perks`)**, đầy đủ modifier của 5 nghề nghiệp, **Tinh thạch dị biến (`mutant_crystal`)** và hệ thống **Đột phá Người Thức Tỉnh (Bậc I → III)**.
+- Cân bằng phần thưởng giao tranh (chiến lợi phẩm sinh học & tỉ lệ rơi đồ).
+
+---
+
+## [M11] — 2026-12-12 (`1512ed0`)
+### Đã thêm
+- Migration `010_m11_passive_recovery.sql`: **Tự hồi phục thụ động tại Trạm (`Passive Base Recovery`)** cho Scavenger `IDLE` không mất phần lẻ ở tốc độ `1x–100x`.
+- Nén HTTP toàn cục (`@fastify/compress`) và `Cache-Control` 7 ngày cho ảnh.
+
+### Đã thay đổi
+- Chuyển đổi toàn bộ bộ ảnh sang `.webp` (giảm từ `16.99 MB` xuống `< 2 MB`), loại bỏ chuỗi 404 cascade trong `resolver.ts`.
+- Dọn wall-of-text, đưa `PwaPushPanel` vào ngăn `⚙ Thiết bị`, chuyển nút dev `Chạy nhịp sinh tồn` sang `/admin` và sửa lỗi đồng bộ `defense_max` khi nâng `solar_grid`.
+
+---
+
+## [M10 → M10.1] — 2026-12-12 (`eae2dc7` → `8aa08c9`)
+### Đã thêm
+- Migration `009_m10_push.sql`: **PWA cài đặt lên Android/iOS** (`manifest.webmanifest`, `sw.js`), **Web Push VAPID** tự sinh khóa bền vững và **Background Simulation Ticker**.
+- **M10.1:** Cơ chế **Tiếp tế khẩn Trạm 09** từ kho vật tư (chống soft-lock khi Tê liệt `10/10/10`, kèm thanh **Tiếp tế nhanh 1 chạm**) và sửa độ bền trang bị bằng `repair_kit`.
+
+---
+
+## [M7 → M9] — 2026-12-12 (`624b5f9` → `9b7bda2`)
+### Đã thêm
+- **M7 (`007_`):** Hiển thị rõ chi phí nâng cấp công trình, điều kiện mở khu vực & **bể ứng viên chiêu mộ xoay vòng 12 giờ**.
+- **M8 (`008_`):** Hàng đợi thi công nâng cấp công trình & chế tạo theo thời gian mô phỏng (`station_jobs`).
+- **M9:** **Xác thực Chỉ huy (`COMMANDER_PASSWORD` + cookie `HttpOnly`)**, giải ngũ Scavenger, khung chân dung 1:1, icon chế tạo, bộ ảnh nền bổ sung và cơ chế unlock audio trên Mobile.
+
+---
+
+## [M1 → M6.1] — 2026-12-12 (`c2f16c0` → `e2ce9fd`)
+### Đã thêm
+- **M1–M2 (`001_`–`003_`):** Nền tảng Trạm 09 (14 file cấu hình YAML + Zod validator, SQLite WAL, `DeterministicRng`, `EventLedger` append-only + 6 `leadership_tags`, luật `Realchill` Floor 10 / Wake 20, Khủng hoảng Giai đoạn 1 → 2, Thám hiểm 8 khu vực, Scavenger Autonomy 12h/24h, External NPCs & Balance Simulator).
+- **M3–M4:** REST API Fastify, Web Companion phong cách **Tactical Dossier** (mực nâu / giấy Sepia), Việt hóa 100%, Docker/Dockge & CI GHCR.
+- **M5–M6.1 (`004_`–`006_`):** Tốc độ mô phỏng `1x–100x` + đồng hồ đếm ngược đồng bộ, nhạc nền playlist `.mp3`, Tab Chế tạo, Di sản & `Corpse Beacon`, Nhật ký hành trình theo mốc thời gian thực và **đóng băng ETA chuyến đi khi `WAITING_ORDER`**.

@@ -40,7 +40,7 @@
    - **Facts-First & Deterministic:** Tuyệt đối không dùng `Math.random()` trong `src/engine/*`. LLM chỉ diễn đạt từ `Facts` đã kiểm chứng + Zod Guardrails, 100% có YAML fallback.
    - **Sync Core vs. Async Side-Channel:** Mọi thao tác mạng (RSS fetch, gọi LLM) chạy bất đồng bộ bên ngoài `db.transaction()` / `withTx()`, ghi vào bảng cache SQLite; engine chỉ đọc đồng bộ.
 3. **Chất lượng, Đồng bộ Docs & Quy trình Push theo Mốc:**
-   - Hoàn tất trọn vẹn từng Mốc (chạy pass sạch `npm run validate:config`, `npm run typecheck`, `npm test`, `npm run build`, kiểm tra Chrome CDP Desktop/Mobile, và `npm run simulate:balance` khi đụng tới combat/economy) → cập nhật `[x]` + `Handover Notes` trong `TASKS.md` và cập nhật `README.md` → `git commit` gọn gàng theo Conventional Commits → **`git push origin main` ngay** để kích hoạt CI/GHCR và bấm Update kiểm thử thực tế trên Dockge.
+   - Hoàn tất trọn vẹn từng Mốc (chạy pass sạch `npm run validate:config`, `npm run typecheck`, `npm test`, `npm run build`, kiểm tra Chrome CDP Desktop/Mobile, và `npm run simulate:balance` khi đụng tới combat/economy) → cập nhật `[x]` + `Handover Notes` trong `TASKS.md`, cập nhật `README.md` và ghi phiên bản mới vào `CHANGELOG.md` → `git commit` gọn gàng theo Conventional Commits → **`git push origin main` ngay** để kích hoạt CI/GHCR và bấm Update kiểm thử thực tế trên Dockge.
 
 ---
 

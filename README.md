@@ -2,7 +2,7 @@
 
 **Trạm 09** là game quản lý sinh tồn hậu tận thế chạy trên web. Người chơi điều hành một căn cứ, giữ ổn định các nguồn lực, nâng cấp công trình, trang bị và điều phối đội Scavenger tới những khu vực nguy hiểm để tìm vật tư, giải quyết sự cố và khám phá bí mật. Trạng thái thế giới được lưu bền vững trong SQLite; giao diện web và máy chủ cùng dùng một nguồn dữ liệu.
 
-> **Tình trạng dự án:** bản hiện tại gồm game server Fastify/TypeScript, React web companion, SQLite migrations, dữ liệu game YAML, Docker image workflow và bộ test. Các sự kiện quan trọng được mô phỏng bằng seed xác định và ghi vào Event Ledger. Timeline dùng một luồng đồng bộ nhân quả chung cho state, action, heartbeat và lệnh tua thời gian; kỳ ngộ `WAITING_ORDER` đóng băng thời gian hành trình cho tới khi có quyết định hoặc Autonomy xử lý.
+> **Tình trạng dự án:** bản hiện tại gồm game server Fastify/TypeScript, React web companion, SQLite migrations, dữ liệu game YAML, Docker image workflow và bộ test. Các sự kiện quan trọng được mô phỏng bằng seed xác định và ghi vào Event Ledger. Timeline dùng một luồng đồng bộ nhân quả chung cho state, action, heartbeat và lệnh tua thời gian; kỳ ngộ `WAITING_ORDER` đóng băng thời gian hành trình cho tới khi có quyết định hoặc Autonomy xử lý. Xem chi tiết lịch sử cập nhật qua từng phiên bản tại [CHANGELOG.md](CHANGELOG.md).
 
 ## Mục lục
 
