@@ -279,12 +279,41 @@ export const GEAR_NAME_LABELS: Record<string, string> = {
 
 export const GEAR_SLOT_LABELS: Record<string, string> = {
   WEAPON: 'Vũ khí',
+  HELMET: 'Mũ / Mặt nạ',
   ARMOR: 'Giáp / Áo',
-  UTILITY: 'Tiện ích',
+  BOOTS: 'Giày / Ủng',
+  UTILITY: 'Phụ kiện',
+  ACCESSORY: 'Phụ kiện',
   weapon: 'Vũ khí',
+  helmet: 'Mũ / Mặt nạ',
   armor: 'Giáp / Áo',
+  boots: 'Giày / Ủng',
   accessory: 'Phụ kiện',
 };
+
+export function normalizeSlotKey(slot: unknown): 'weapon' | 'helmet' | 'armor' | 'boots' | 'accessory' {
+  const s = String(slot ?? '').toLowerCase();
+  if (s === 'weapon' || s === 'helmet' || s === 'armor' || s === 'boots' || s === 'accessory') return s;
+  return 'accessory';
+}
+
+export function formatGearAffixes(raw: unknown): string[] {
+  let obj: Record<string, number> = {};
+  if (typeof raw === 'string') {
+    try { obj = JSON.parse(raw || '{}'); } catch { obj = {}; }
+  } else if (raw && typeof raw === 'object') {
+    obj = raw as Record<string, number>;
+  }
+  const out: string[] = [];
+  if (Number(obj.combat_power)) out.push(`+${obj.combat_power} Lực`);
+  if (Number(obj.evasion)) out.push(`+${obj.evasion} Né`);
+  if (Number(obj.rad_resist)) out.push(`+${obj.rad_resist} Kháng xạ`);
+  if (Number(obj.loot_bonus)) out.push(`+${obj.loot_bonus}% Loot`);
+  if (Number(obj.rare_find)) out.push(`+${obj.rare_find}% Đồ hiếm`);
+  if (Number(obj.speed_boost)) out.push(`${Number(obj.speed_boost) < 0 ? 'Nhanh' : 'Chậm'} ${Math.abs(Number(obj.speed_boost))}%`);
+  if (Number(obj.durability_save)) out.push(`-${obj.durability_save}% Hao bền`);
+  return out;
+}
 
 export const GEAR_RARITY_LABELS: Record<string, string> = {
   COMMON: 'Phổ thông',

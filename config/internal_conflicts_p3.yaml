@@ -22,7 +22,7 @@ templates:
     options:
       - id: "open_emergency_share"
         label: "Mở kho chia thêm khẩu phần công bằng"
-        summary: "Tốn 4 Nước & 4 Lương thực · +8 Niềm tin, +10 Quan hệ"
+        summary: "Chi phí: 4 Nước · 4 Lương thực"
         cost: { water: 4, food: 4 }
         trust_delta_involved: 8
         trust_delta_others: 4
@@ -31,7 +31,7 @@ templates:
         leadership_tags: ["HUMANE"]
       - id: "strict_audit_rations"
         label: "Niêm yết định mức minh bạch theo ca trực"
-        summary: "Không tốn kho · +3 Niềm tin, +2 Quan hệ"
+        summary: "Không tốn vật tư kho"
         cost: {}
         trust_delta_involved: 3
         trust_delta_others: 2
@@ -40,7 +40,7 @@ templates:
         leadership_tags: ["PRAGMATIC"]
       - id: "enforce_lockdown_rations"
         label: "Áp kỷ luật sắt, cắt suất người phản đối"
-        summary: "Giữ kho · -7 Niềm tin nhóm liên quan, -8 Quan hệ"
+        summary: "Không tốn vật tư kho"
         cost: {}
         trust_delta_involved: -7
         trust_delta_others: -2
@@ -58,7 +58,7 @@ templates:
     options:
       - id: "share_welfare_pack"
         label: "Trích 3 Lương thực lập quỹ phúc lợi chung"
-        summary: "Tốn 3 Lương thực · +7 Niềm tin, +8 Trung thành"
+        summary: "Chi phí: 3 Lương thực"
         cost: { food: 3 }
         trust_delta_involved: 7
         trust_delta_others: 4
@@ -67,7 +67,7 @@ templates:
         leadership_tags: ["HUMANE"]
       - id: "explain_hazard_pay"
         label: "Công khai báo cáo rủi ro thực địa & giữ nguyên chế độ"
-        summary: "Không tốn kho · +2 Trung thành, -2 Niềm tin nhẹ"
+        summary: "Không tốn vật tư kho"
         cost: {}
         trust_delta_involved: -2
         trust_delta_others: 2
@@ -76,7 +76,7 @@ templates:
         leadership_tags: ["PRAGMATIC"]
       - id: "prioritize_field_strict"
         label: "Khẳng định đội thực địa luôn là ưu tiên tuyệt đối"
-        summary: "Tăng kỷ luật · -6 Niềm tin dân, -6 Quan hệ"
+        summary: "Không tốn vật tư kho"
         cost: {}
         trust_delta_involved: -6
         trust_delta_others: -3
@@ -94,7 +94,7 @@ templates:
     options:
       - id: "mediate_together"
         label: "Hòa giải trực tiếp và xếp lịch làm chung có giám sát"
-        summary: "Tốn 2 Nước (trà họp hầm) · +14 Quan hệ, +5 Niềm tin"
+        summary: "Chi phí: 2 Nước"
         cost: { water: 2 }
         trust_delta_involved: 5
         trust_delta_others: 2
@@ -103,7 +103,7 @@ templates:
         leadership_tags: ["HUMANE"]
       - id: "separate_shifts"
         label: "Tách ca trực riêng để tránh va chạm"
-        summary: "Không tốn kho · +4 Quan hệ, ổn định nhanh"
+        summary: "Không tốn vật tư kho"
         cost: {}
         trust_delta_involved: 2
         trust_delta_others: 1
@@ -112,7 +112,7 @@ templates:
         leadership_tags: ["CAUTIOUS"]
       - id: "reprimand_both"
         label: "Phạt trực phụ cả hai để răn đe toàn Trạm"
-        summary: "Không tốn kho · -5 Niềm tin, -4 Quan hệ"
+        summary: "Không tốn vật tư kho"
         cost: {}
         trust_delta_involved: -5
         trust_delta_others: -1
@@ -130,7 +130,7 @@ templates:
     options:
       - id: "open_shelter_vow"
         label: "Cam kết giữ cửa cho người tị nạn nhưng không nhượng bộ Phiến quân"
-        summary: "+6 Niềm tin dân · +6 Áp lực Phiến quân"
+        summary: "Không tốn vật tư kho"
         cost: {}
         trust_delta_involved: 6
         trust_delta_others: 5
@@ -140,7 +140,7 @@ templates:
         leadership_tags: ["HUMANE"]
       - id: "backchannel_red_crow"
         label: "Gửi tín hiệu thương thảo thực dụng qua Quạ Đỏ"
-        summary: "Tốn 3 Điện · +6 Tin cậy Quạ Đỏ, -12 Áp lực Phiến quân, -3 Niềm tin phe cứng rắn"
+        summary: "Chi phí: 3 Điện"
         cost: { power: 3 }
         trust_delta_involved: -3
         trust_delta_others: 1
@@ -151,7 +151,7 @@ templates:
         leadership_tags: ["PRAGMATIC"]
       - id: "lockdown_perimeter"
         label: "Thiết quân luật vòng ngoài, siết kiểm soát sóng radio"
-        summary: "Tốn 2 Điện · -8 Áp lực Phiến quân, -4 Niềm tin phe ôn hòa"
+        summary: "Chi phí: 2 Điện"
         cost: { power: 2 }
         trust_delta_involved: -4
         trust_delta_others: -1
@@ -170,7 +170,7 @@ templates:
     options:
       - id: "council_transparency"
         label: "Mở họp toàn Trạm, chia sẻ quyền giám sát kho"
-        summary: "Tốn 3 Nước & 3 Lương thực · +10 Niềm tin, +8 Trung thành, +8 Quan hệ"
+        summary: "Chi phí: 3 Nước · 3 Lương thực"
         cost: { water: 3, food: 3 }
         trust_delta_involved: 10
         trust_delta_others: 6
@@ -179,7 +179,7 @@ templates:
         leadership_tags: ["HUMANE"]
       - id: "negotiate_concession"
         label: "Đàm phán riêng với người đại diện để hạ nhiệt"
-        summary: "Tốn 2 Điện · +5 Niềm tin, -6 Áp lực Phiến quân"
+        summary: "Chi phí: 2 Điện"
         cost: { power: 2 }
         trust_delta_involved: 5
         trust_delta_others: 2
@@ -189,7 +189,7 @@ templates:
         leadership_tags: ["PRAGMATIC"]
       - id: "crackdown_dissent"
         label: "Trấn áp thẳng tay, cảnh cáo trục xuất kẻ kích động"
-        summary: "Không tốn kho · -10 Niềm tin, -8 Trung thành, +4 Áp lực nội bộ"
+        summary: "Không tốn vật tư kho"
         cost: {}
         trust_delta_involved: -10
         trust_delta_others: -5

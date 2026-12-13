@@ -8,23 +8,23 @@ rules:
 
 roles:
   MAINTENANCE:
-    name: "Kỹ thuật bảo trì"
+    name: "Lưới Pin & Kỹ thuật"
     summary: "+1 Điện/ngày & +1 Phòng thủ/ngày (tối đa trần)"
   MEDICAL:
-    name: "Y tế boong-ke"
-    summary: "Hồi phục cư dân bị thương, tăng sức khỏe cộng đồng & giảm thương tích khi thủ Trạm"
+    name: "Phòng Y tế"
+    summary: "Hồi phục cư dân bị thương, giữ ổn định sức khỏe & giảm thương tích khi thủ Trạm"
   LOGISTICS:
-    name: "Kho & Hậu cần"
+    name: "Kho Hậu cần"
     summary: "Tiết kiệm +1 Nước & +1 Lương thực/ngày (tối đa +2 mỗi loại)"
   FARM_WATER:
-    name: "Trồng trọt & Lọc nước"
+    name: "Vườn & Máy lọc"
     summary: "+2 Nước & +2 Lương thực/ngày khi hệ thống không Tê liệt"
   GUARD:
-    name: "Bảo vệ thủ Trạm"
-    summary: "Tăng lực lượng thủ Trạm trực tiếp, giảm drift đe dọa & củng cố Phòng thủ"
+    name: "Trạm Gác Cửa Hầm"
+    summary: "Tăng lực lượng thủ Trạm 2 lớp, giảm áp lực đe dọa & củng cố Phòng thủ"
   RESTING:
-    name: "Nghỉ ngơi / Dự bị"
-    summary: "Hồi nhanh sức khỏe, nhu cầu & tinh thần cho cư dân mệt mỏi"
+    name: "Đang điều dưỡng"
+    summary: "Tự động kích hoạt khi cư dân bị thương để hồi phục"
 
 starter_residents:
   - id: "res-tu-hien"

@@ -33,11 +33,11 @@ tactics:
 
 rewards_on_victory:
   mutant_beast:
-    items: { mutant_tissue: [1, 2], mutant_crystal: [1, 2] }
-    gear_drop_chance: 0.15
+    items: { mutant_tissue: [1, 2], scrap_metal: [1, 2] }
+    gear_drop_chance: 0.18
   mutant_flora:
-    items: { mutant_herb: [1, 2], mutant_crystal: [1, 2] }
-    gear_drop_chance: 0.08
+    items: { mutant_herb: [1, 2], cloth: [1, 2] }
+    gear_drop_chance: 0.12
   roaming_raiders:
-    items: { battery_cell: [1, 2], electronic_parts: [1, 2], map_fragment: [0, 1] }
+    items: { scrap_metal: [2, 3], canned_food: [1, 2], battery_cell: [1, 2], electronic_parts: [1, 2], map_fragment: [0, 1] }
     gear_drop_chance: 0.35

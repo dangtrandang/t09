@@ -183,7 +183,12 @@ export function buildOrUpgrade(db:GameDatabase,worldId:string,buildingId:string,
 export function repairBuilding(db:GameDatabase,worldId:string,buildingId:string,nowUtcMs:number){return db.transaction(()=>{const b=db.db.prepare('SELECT * FROM buildings WHERE world_id=? AND building_id=?').get(worldId,buildingId) as any;if(!b||b.condition==='INTACT')throw new Error('Building is not damaged');const cost=buildings.condition_rules.repair_costs[b.condition][b.level];const spent=chargeItemsLogged(db,worldId,cost.items);const pDelta=costPower(db,worldId,cost.power??0,false,true);if(pDelta)spent.push(pDelta);db.db.prepare("UPDATE buildings SET condition='INTACT',status='ACTIVE' WHERE world_id=? AND building_id=?").run(worldId,buildingId);const bName=buildings.buildings[buildingId]?.name||buildingId;recordSupplyLedger(db,{worldId,simTimestamp:nowUtcMs,sourceType:'STATION',sourceId:`repair-${buildingId}`,sourceTitle:`Sửa chữa ${bName}`,spent});log(db,worldId,'BUILDING_REPAIRED',nowUtcMs,`Repaired ${buildingId}`,{buildingId,condition:b.condition,cost});return {buildingId,condition:'INTACT'};});}
 export function fortifyBase(db:GameDatabase,worldId:string,nowUtcMs:number){return db.transaction(()=>{const r=db.db.prepare('SELECT defense,defense_max FROM base_resources WHERE world_id=?').get(worldId) as any;if(Number(r.defense)>=Number(r.defense_max))throw new Error('Defense already at maximum');const beforeDef=Number(r.defense);const spent=chargeItemsLogged(db,worldId,FORTIFY_COST.items);const pDelta=costPower(db,worldId,FORTIFY_COST.power,true);if(pDelta)spent.push(pDelta);const defense=Math.min(r.defense_max,beforeDef+FORTIFY_COST.defense_gain);db.db.prepare('UPDATE base_resources SET defense=? WHERE world_id=?').run(defense,worldId);recordSupplyLedger(db,{worldId,simTimestamp:nowUtcMs,sourceType:'STATION',sourceId:'fortify',sourceTitle:'Gia cố phòng thủ Trạm 09',spent,gained:defense>beforeDef?[makeResourceDelta('defense',defense-beforeDef,beforeDef,defense)]:[]});log(db,worldId,'BASE_FORTIFIED',nowUtcMs,'Fortified Trạm 09',{cost:FORTIFY_COST},{defense});return {defense};});}
 export function craftItem(db:GameDatabase,worldId:string,recipeId:string,nowUtcMs:number){const recipe=recipes[recipeId];if(!recipe)throw new Error(`Unknown recipe ${recipeId}`);return db.transaction(()=>{if(db.db.prepare("SELECT 1 FROM station_jobs WHERE world_id=? AND job_type='CRAFT' AND status='IN_PROGRESS'").get(worldId))throw new Error('Another craft job is already in progress');if(locks(db,worldId).includes('building_upgrade'))throw new Error('Power stasis blocks crafting');const bench=db.db.prepare("SELECT level FROM buildings WHERE world_id=? AND building_id='workbench'").get(worldId) as any;if(Number(bench?.level??0)<recipe.workbench_tier)throw new Error('Workbench tier too low');const spent=chargeItemsLogged(db,worldId,recipe.ingredients);const pDelta=costPower(db,worldId,recipe.power_cost);if(pDelta)spent.push(pDelta);const duration=Number(recipe.craft_duration_minutes);const id=`job-craft-${worldId}-${recipeId}-${nowUtcMs}`;db.db.prepare("INSERT INTO station_jobs(id,world_id,job_type,target_id,quantity,started_at_utc_ms,finishes_at_utc_ms,status,meta_json) VALUES(?,?,'CRAFT',?,?,?,?, 'IN_PROGRESS',?)").run(id,worldId,recipeId,Number(recipe.output_qty),nowUtcMs,nowUtcMs+duration*60_000,JSON.stringify({output_item:recipe.output_item,output_qty:Number(recipe.output_qty),ingredients:recipe.ingredients,power_cost:Number(recipe.power_cost),spent_deltas:spent}));return {recipeId,jobId:id,started:true,finishes_at_utc_ms:nowUtcMs+duration*60_000,duration_minutes:duration,output_item:recipe.output_item,output_qty:Number(recipe.output_qty)};});}
-export function equipGear(db:GameDatabase,worldId:string,scavengerId:string,gearId:string,nowUtcMs:number){return db.transaction(()=>{const g=db.db.prepare('SELECT * FROM gear_items WHERE id=? AND world_id=?').get(gearId,worldId) as any;if(!g||g.durability<=0)throw new Error('Gear unavailable or broken');db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE world_id=? AND is_equipped_by=? AND slot=?').run(worldId,scavengerId,g.slot);db.db.prepare('UPDATE gear_items SET is_equipped_by=? WHERE id=?').run(scavengerId,gearId);log(db,worldId,'GEAR_EQUIPPED',nowUtcMs,`Equipped ${gearId}`,{scavengerId,gearId,slot:g.slot});return {gearId,slot:g.slot};});}
+export function normalizeGearSlot(slot:string):'weapon'|'helmet'|'armor'|'boots'|'accessory'{
+ const s=String(slot||'').toLowerCase();
+ if(s==='weapon'||s==='helmet'||s==='armor'||s==='boots'||s==='accessory')return s;
+ return 'accessory';
+}
+export function equipGear(db:GameDatabase,worldId:string,scavengerId:string,gearId:string,nowUtcMs:number){return db.transaction(()=>{const g=db.db.prepare('SELECT * FROM gear_items WHERE id=? AND world_id=?').get(gearId,worldId) as any;if(!g||g.durability<=0)throw new Error('Gear unavailable or broken');const normSlot=normalizeGearSlot(g.slot);if(g.slot!==normSlot)db.db.prepare('UPDATE gear_items SET slot=? WHERE id=?').run(normSlot,gearId);db.db.prepare("UPDATE gear_items SET is_equipped_by=NULL WHERE world_id=? AND is_equipped_by=? AND (LOWER(slot)=? OR (?='accessory' AND LOWER(slot)='utility'))").run(worldId,scavengerId,normSlot,normSlot);db.db.prepare('UPDATE gear_items SET is_equipped_by=?, slot=? WHERE id=?').run(scavengerId,normSlot,gearId);log(db,worldId,'GEAR_EQUIPPED',nowUtcMs,`Equipped ${gearId}`,{scavengerId,gearId,slot:normSlot});return {gearId,slot:normSlot};});}
 export function unequipGear(db:GameDatabase,worldId:string,scavengerId:string,gearId:string,nowUtcMs:number){return db.transaction(()=>{const res=db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE id=? AND world_id=? AND is_equipped_by=?').run(gearId,worldId,scavengerId);if(!res.changes)throw new Error('Gear is not equipped by this Scavenger');log(db,worldId,'GEAR_UNEQUIPPED',nowUtcMs,`Unequipped ${gearId}`,{scavengerId,gearId});return {gearId,equipped:false};});}
 export function healScavenger(db:GameDatabase,worldId:string,scavengerId:string,itemId:string,nowUtcMs:number){
  const item=itemConfig[itemId];const eff=item?.effects;
@@ -287,6 +292,53 @@ export function repairGear(db:GameDatabase,worldId:string,gearId:string,nowUtcMs
   recordSupplyLedger(db,{worldId,simTimestamp:nowUtcMs,sourceType:'STATION',sourceId:gearId,sourceTitle:`Sửa trang bị · ${gear.name}`,spent,note:`Độ bền ${curDur} → ${nextDur}/${maxDur}`});
   log(db,worldId,'GEAR_REPAIRED',nowUtcMs,message,{gearId,itemId:'repair_kit',from:curDur,to:nextDur,repairBonusPct},{durability:nextDur,max_durability:maxDur,repaired,telegraph_esp32:message});
   return {gearId,name:gear.name,durability:nextDur,max_durability:maxDur,repaired,repairBonusPct};
+ });
+}
+export function repairAllGear(db:GameDatabase,worldId:string,nowUtcMs:number){
+ const kit=itemConfig['repair_kit'];
+ const gain=Number(kit?.effects?.repair_gear_durability??0);
+ if(gain<=0)throw new Error('repair_kit has no durability effect');
+ return db.transaction(()=>{
+  const kitsAvailable=inventory(db,worldId,'repair_kit');
+  if(kitsAvailable<=0)throw new Error('Insufficient item repair_kit');
+  const allGear=db.db.prepare(`
+    SELECT g.id,g.name,g.slot,g.durability,g.max_durability,g.is_equipped_by,s.status AS holder_status,s.background_id AS holder_bg
+    FROM gear_items g
+    LEFT JOIN scavengers s ON s.id=g.is_equipped_by AND s.world_id=g.world_id
+    WHERE g.world_id=? AND g.durability < g.max_durability
+  `).all(worldId) as any[];
+  const eligible=allGear
+    .filter(g=>!g.is_equipped_by||g.holder_status==='IDLE')
+    .sort((a,b)=>{
+      const aEq=a.is_equipped_by?0:1,bEq=b.is_equipped_by?0:1;
+      if(aEq!==bEq)return aEq-bEq;
+      return (Number(a.durability)/Math.max(1,Number(a.max_durability)))-(Number(b.durability)/Math.max(1,Number(b.max_durability)));
+    });
+  if(eligible.length===0)throw new Error('Gear is already at maximum durability');
+  const hasIdleMechanic=Boolean(db.db.prepare("SELECT 1 FROM scavengers WHERE world_id=? AND background_id='mechanic' AND status='IDLE' AND hp>0 LIMIT 1").get(worldId));
+  let kitsLeft=kitsAvailable;
+  let kitsUsed=0;
+  const repairedItems:Array<{gearId:string;name:string;from:number;to:number;max_durability:number;kits:number}>=[];
+  for(const g of eligible){
+   if(kitsLeft<=0)break;
+   const bonusPct=(hasIdleMechanic||g.holder_bg==='mechanic')?Number(bgConfig.mechanic?.modifiers?.repair_bonus_pct??0):0;
+   const perKit=Math.round(gain*(1+bonusPct/100));
+   const cur=Number(g.durability),max=Number(g.max_durability);
+   const needed=Math.ceil((max-cur)/Math.max(1,perKit));
+   const use=Math.min(kitsLeft,needed);
+   if(use<=0)continue;
+   const next=Math.min(max,cur+use*perKit);
+   db.db.prepare('UPDATE gear_items SET durability=? WHERE id=? AND world_id=?').run(next,g.id,worldId);
+   kitsLeft-=use;
+   kitsUsed+=use;
+   repairedItems.push({gearId:g.id,name:g.name,from:cur,to:next,max_durability:max,kits:use});
+  }
+  if(kitsUsed<=0)throw new Error('Insufficient item repair_kit');
+  const spent=chargeItemsLogged(db,worldId,{repair_kit:kitsUsed});
+  const msg=`Đã sửa nhanh ${repairedItems.length} trang bị (dùng ${kitsUsed} bộ đồ nghề).`;
+  recordSupplyLedger(db,{worldId,simTimestamp:nowUtcMs,sourceType:'STATION',sourceId:`repair-all-${nowUtcMs}`,sourceTitle:`Sửa toàn bộ trang bị (${repairedItems.length} món)`,spent,note:repairedItems.map(x=>`${x.name}: ${x.from}→${x.to}`).join(', ').slice(0,180)});
+  log(db,worldId,'GEAR_REPAIRED_ALL',nowUtcMs,msg,{kitsUsed,repairedCount:repairedItems.length},{repairedItems,telegraph_esp32:msg});
+  return {kitsUsed,repairedCount:repairedItems.length,repairedItems,remainingDamaged:Math.max(0,eligible.length-repairedItems.length)};
  });
 }
 export function restScavenger(db:GameDatabase,worldId:string,scavengerId:string,nowUtcMs:number){

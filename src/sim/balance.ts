@@ -24,7 +24,8 @@ type Metric = {
 function sample(seed: string, index: number, action: AutonomyAction, zoneTier: number, threatLevel: number): Metric {
   const rng = new DeterministicRng(seed);
   const threatId = threats[index % threats.length];
-  const rating = Number(combat.threat_ratings[threatId] ?? 36) + (zoneTier - 1) * 4;
+  const tierMult = [1, 1.0, 1.35, 1.75, 2.2][Math.max(1, Math.min(4, zoneTier))] ?? 1.0;
+  const rating = Math.round(Number(combat.threat_ratings[threatId] ?? 36) * tierMult);
   const scavPower = 20 + rng.int(0, 14, 'sim-power', String(index), 0);
   const baseZoneLoot = 2 + zoneTier;
   let hpLost = 0;
@@ -39,8 +40,10 @@ function sample(seed: string, index: number, action: AutonomyAction, zoneTier: n
   if (action === 'FIGHT') {
     const effPower = scavPower * Number(combat.tactics.FIGHT.force_mult ?? 1.15);
     const riskMult = Number(combat.tactics.FIGHT.risk_mult ?? 1.10);
-    hpLost = Math.max(4, Math.round((rating * riskMult - effPower * 0.85) * 0.45 + 5 + rng.int(0, 8, 'sim-fight-var', String(index), 0)));
-    gearDamage = rng.int(1, 2, 'sim-fight-gear', String(index), 0);
+    const deficit = Math.max(0, rating * riskMult - effPower * 0.82);
+    const baseFloor = 10 + (zoneTier - 1) * 5;
+    hpLost = Math.max(8, Math.round(baseFloor + deficit * 0.72 + rng.int(-3, 12, 'sim-fight-var', String(index), 0)));
+    gearDamage = rng.int(5, 9, 'sim-fight-gear', String(index), 0) + (zoneTier - 1);
     supplies = 0;
     zoneLoot = Math.round(baseZoneLoot * 1.2);
     const rew = combat.rewards_on_victory[threatId];

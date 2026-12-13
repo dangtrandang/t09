@@ -38,11 +38,23 @@ const GEAR_NAMES: Record<string, Record<string, string[]>> = {
     rare: ['Lưỡi dao hợp kim', 'Súng ngắn dã chiến', 'Rìu phá cửa'],
     epic: ['Súng trường xung điện', 'Đoản đao hợp kim nặng'],
   },
+  helmet: {
+    common: ['Mũ bảo hộ công trình', 'Khăn bịt bụi lọc thô'],
+    uncommon: ['Mũ sắt tuần tra cũ', 'Mặt nạ chống bụi kín'],
+    rare: ['Mũ giáp chiến thuật kính lọc', 'Mặt nạ phòng độc quân sự'],
+    epic: ['Mũ trùm chống xạ lõi titan', 'Mũ tác chiến tích hợp quét nhiệt'],
+  },
   armor: {
     common: ['Áo khoác vải bạt', 'Áo giáp lót da'],
     uncommon: ['Áo chống mảnh cũ', 'Giáp bảo hộ công trường'],
     rare: ['Giáp composite dã chiến', 'Áo khoác chống xạ gia cường'],
     epic: ['Bộ giáp tác chiến Trạm 09', 'Giáp phản xạ lõi titan'],
+  },
+  boots: {
+    common: ['Ủng cao su xưởng cảng', 'Giày vải đế dày'],
+    uncommon: ['Giày bốt tuần tra chống đinh', 'Ủng chống axit gia cố'],
+    rare: ['Giày tác chiến giảm chấn', 'Ủng lội bùn phóng xạ'],
+    epic: ['Giày khung trợ lực cổ', 'Ủng tác chiến hợp kim nhẹ'],
   },
   accessory: {
     common: ['Đèn pin đeo đầu', 'La bàn cũ'],
@@ -51,6 +63,9 @@ const GEAR_NAMES: Record<string, Record<string, string[]>> = {
     epic: ['Lõi cộng hưởng cổ', 'Mắt kính hồng ngoại quân sự'],
   },
 };
+
+const TIER_THREAT_MULT: Record<number, number> = { 1: 1.0, 2: 1.35, 3: 1.75, 4: 2.2 };
+const TIER_CRYSTAL_CHANCE: Record<number, number> = { 1: 0.18, 2: 0.32, 3: 0.55, 4: 0.80 };
 
 function parsed<T>(s: string | null | undefined, fallback: T): T {
   try { return s ? JSON.parse(s) : fallback; } catch { return fallback; }
@@ -90,7 +105,9 @@ export function calcScavengerProfile(db: GameDatabase, worldId: string, scav: an
   const gearSpeed = affixSum('speed_boost');
   const gearDurSave = affixSum('durability_save');
 
-  const rawPower = Number(scav.base_combat_power ?? 20) + gearPower + getPerkEffectSum(perks, 'flat_combat_power');
+  const baseCombatPower = Number(scav.base_combat_power ?? 20);
+  const perkCombatPower = getPerkEffectSum(perks, 'flat_combat_power');
+  const rawPower = baseCombatPower + gearPower + perkCombatPower;
   let powerPct = Number(bgMod.combat_power_pct ?? 0);
   if (threatId === 'mutant_beast') powerPct += getPerkEffectSum(perks, 'beast_power_pct');
   if (threatId === 'mutant_flora') powerPct += getPerkEffectSum(perks, 'flora_power_pct');
@@ -117,6 +134,9 @@ export function calcScavengerProfile(db: GameDatabase, worldId: string, scav: an
     gear,
     perks,
     combatPower,
+    baseCombatPower,
+    perkCombatPower,
+    gearCombatPower: gearPower,
     evasion,
     radResist,
     speedPct,
@@ -153,7 +173,7 @@ export function rollInstancedGear(
   zoneTier: number,
   forcedRarity?: 'common' | 'uncommon' | 'rare' | 'epic'
 ) {
-  const slot = rng.pick(['weapon', 'armor', 'accessory'], 'gear-slot', seedKey, 0);
+  const slot = rng.pick(['weapon', 'helmet', 'armor', 'boots', 'accessory'], 'gear-slot', seedKey, 0);
   const rarityRoll = rng.next('gear-rarity', seedKey, 1);
   let rarity: 'common' | 'uncommon' | 'rare' | 'epic' = forcedRarity ?? 'common';
   if (!forcedRarity) {
@@ -194,14 +214,22 @@ function getNegotiateCost(db: GameDatabase, worldId: string) {
   return { items: itemsCost, power: Number(base.power ?? 0), crowTrust };
 }
 
-function estimateFightDamage(rating: number, profile: ReturnType<typeof calcScavengerProfile>): number {
+function scaledEnemyRating(threatId: string, zoneTier: number, weatherCombatPct: number): number {
+  const baseRating = Number(combat.threat_ratings[threatId] ?? 36);
+  const tierMult = TIER_THREAT_MULT[Math.max(1, Math.min(4, Math.round(zoneTier || 1)))] ?? 1.0;
+  return Math.max(12, Math.round(baseRating * tierMult * (1 + weatherCombatPct / 100)));
+}
+
+function estimateFightDamage(rating: number, profile: ReturnType<typeof calcScavengerProfile>, zoneTier = 1): number {
   const fightMult = Number(combat.tactics.FIGHT?.force_mult ?? 1.15);
   const fightRisk = Number(combat.tactics.FIGHT?.risk_mult ?? 1.10);
   const effectivePower = profile.combatPower * fightMult;
-  const raw = Math.max(4, Math.round((rating * fightRisk - effectivePower * 0.85) * 0.45 + 5));
+  const deficit = Math.max(0, rating * fightRisk - effectivePower * 0.82);
+  const baseFloor = 10 + (Math.max(1, zoneTier) - 1) * 5;
+  const raw = Math.round(baseFloor + deficit * 0.72);
   const mitigated = raw * (1 - Math.min(45, profile.evasion * 0.4 + profile.riskReductionPct * 0.5) / 100);
   const finalDmg = mitigated * (1 - profile.combatDmgReductionPct / 100);
-  return Math.max(3, Math.round(finalDmg));
+  return Math.max(8, Math.round(finalDmg));
 }
 
 function formatRewardDef(threatId: string, crystalBonusPct: number): string {
@@ -230,15 +258,16 @@ export function getEncounterPreview(db: GameDatabase, worldId: string, exp: any)
       : threatId === 'roaming_raiders'
         ? Number(cm.raiderAggroPct ?? 0)
         : 0;
-  const rating = Math.max(10, Math.round(baseRating * (1 + weatherCombatPct / 100)));
+  const zoneTier = Number(zone.tier ?? 1);
+  const rating = scaledEnemyRating(threatId, zoneTier, weatherCombatPct);
   const profile = calcScavengerProfile(db, worldId, scav, zone, threatId);
   const floraWeatherRad =
     threatId === 'mutant_flora' && Number(cm.floraRadPct ?? 0) > 0
       ? Math.max(0, Math.round(Number(cm.floraRadPct) * 0.25 * (1 - profile.radResist / 100)))
       : 0;
   const effectivePower = Math.round(profile.combatPower * Number(combat.tactics.FIGHT?.force_mult ?? 1.15));
-  const powerRatioLabel = effectivePower >= rating + 6 ? 'Áp đảo' : effectivePower >= rating - 6 ? 'Ngang sức' : 'Bất lợi';
-  const estFightHp = estimateFightDamage(rating, profile);
+  const powerRatioLabel = effectivePower >= rating + 8 ? 'Áp đảo' : effectivePower >= rating - 8 ? 'Ngang sức' : 'Bất lợi';
+  const estFightHp = estimateFightDamage(rating, profile, zoneTier);
 
   const counterCost = combat.tactics.COUNTERMEASURE?.costs?.[threatId] ?? { items: {}, power: 0 };
   const res = db.db.prepare('SELECT power FROM base_resources WHERE world_id=?').get(worldId) as any;
@@ -279,25 +308,25 @@ export function getEncounterPreview(db: GameDatabase, worldId: string, exp: any)
       FIGHT: {
         available: true,
         disabledReason: null,
-        rewardSummary: `Thưởng thắng: ${formatRewardDef(threatId, profile.crystalDropBonusPct)} + 120% loot khu`,
-        costRiskSummary: `Rủi ro: ~${estFightHp} HP${floraWeatherRad > 0 ? ` · +${floraWeatherRad} Xạ (thời tiết)` : ''} · Hao 1–2 độ bền · +5 Đe dọa`,
+        rewardSummary: `Thu giữ chiến lợi phẩm từ ${threatName} (tỉ lệ vật tư hiếm tăng theo cấp khu vực)`,
+        costRiskSummary: `Không tốn vật tư kho · Nguy cơ thương tích và hao mòn trang bị cao`,
       },
       COUNTERMEASURE: {
         available: counterMissing.length === 0,
         disabledReason: counterMissing[0] ?? null,
-        rewardSummary: `1 ${primarySample}${threatId !== 'roaming_raiders' ? ' + 50% Tinh thạch' : ''} · Giảm 10 Đe dọa · 100% loot khu`,
-        costRiskSummary: `Chi phí: ${counterCostStr || '0'} · ~3 HP · 0 hao trang bị`,
+        rewardSummary: `Khắc chế trực tiếp ${threatName}, giảm nguy hiểm cho đội`,
+        costRiskSummary: `Chi phí: ${counterCostStr || '0'}`,
       },
       RETREAT: {
         available: true,
         disabledReason: null,
-        rewardSummary: `Bảo toàn lực lượng (~4 HP · 0 hao trang bị · giữ ${profile.retreatLootKeepPct}% loot)`,
-        costRiskSummary: `Cái giá: Mất ${retreatLostPct}% loot khu · 0 Tinh thạch/Đồ hiếm · -10 Thể lực · ${retreatThreatNote}`,
+        rewardSummary: `Ưu tiên rút đội về an toàn`,
+        costRiskSummary: `Mất phần lớn chiến lợi phẩm và tiêu hao thể lực khi thoát thân`,
       },
       NEGOTIATE: {
         available: negMissing.length === 0,
         disabledReason: negMissing[0] ?? null,
-        rewardSummary: `0 HP mất · +3 Tin cậy Quạ Đỏ · Giảm 8 Đe dọa · 80% loot khu`,
+        rewardSummary: `Dùng vật tư đổi lấy đường lui hòa bình với Phiến Quân`,
         costRiskSummary: `Chi phí: ${negCostStr || 'Miễn phí'}${negCost.crowTrust >= 25 ? ' (Ưu đãi Quạ Đỏ)' : ''}`,
       },
     },
@@ -591,7 +620,8 @@ export function resolveEncounter(
         : threat === 'roaming_raiders'
           ? Number(cm.raiderAggroPct ?? 0)
           : 0;
-    const rating = Math.max(10, Math.round(baseRating * (1 + weatherCombatPct / 100)));
+    const zoneTier = Number(zone.tier ?? 1);
+    const rating = scaledEnemyRating(threat, zoneTier, weatherCombatPct);
     const floraWeatherRad =
       threat === 'mutant_flora' && action !== 'NEGOTIATE' && Number(cm.floraRadPct ?? 0) > 0
         ? Math.max(0, Math.round(Number(cm.floraRadPct) * 0.25 * (1 - profile.radResist / 100)))
@@ -611,24 +641,32 @@ export function resolveEncounter(
     };
 
     if (action === 'FIGHT') {
-      const dmg = estimateFightDamage(rating, profile);
+      const baseDmg = estimateFightDamage(rating, profile, zoneTier);
+      const variance = rng.int(-3, 12, 'fight-dmg-var', e.id, 0);
+      const critSpike = rating > profile.combatPower * 1.15 && rng.next('fight-crit', e.id, 3) < 0.35 ? Math.round(baseDmg * 0.45) : 0;
+      const dmg = Math.max(8, baseDmg + variance + critSpike);
       result.hpDelta = -dmg;
       result.lootDelta = 2;
       result.lootMultiplier = 1.2;
       result.threatDelta = 5;
-      result.gearWear = rng.int(gearCfg.durability_wear.combat_extra[0], gearCfg.durability_wear.combat_extra[1], 'gear-combat-wear', e.id, 0);
+      result.gearWear = rng.int(gearCfg.durability_wear.combat_extra[0], gearCfg.durability_wear.combat_extra[1], 'gear-combat-wear', e.id, 0) + Math.max(0, zoneTier - 1);
 
       const rew = combat.rewards_on_victory?.[threat];
       if (rew) {
         for (const [itemId, [minQty, maxQty]] of Object.entries(rew.items ?? {}) as [string, [number, number]][]) {
-          let qty = rng.int(minQty, maxQty, `victory-item-${itemId}`, e.id, 0);
-          if (itemId === 'mutant_crystal' && profile.crystalDropBonusPct > 0) {
-            if (rng.next('victory-crystal-bonus', e.id, 1) * 100 < profile.crystalDropBonusPct) qty += 1;
-          }
+          const qty = rng.int(minQty, maxQty, `victory-item-${itemId}`, e.id, 0);
           if (qty > 0) result.bonusLoot.push({ item_id: itemId, qty, source: 'victory' });
         }
+        // Scarce tier-scaled mutant_crystal drop from mutant enemies (boosted by crystal_resonance / predator_instinct)
+        if (threat === 'mutant_beast' || threat === 'mutant_flora') {
+          const baseCrystalChance = TIER_CRYSTAL_CHANCE[Math.max(1, Math.min(4, zoneTier))] ?? 0.18;
+          const totalChance = Math.min(0.95, baseCrystalChance * (1 + profile.crystalDropBonusPct / 100));
+          if (rng.next('victory-crystal-roll', e.id, 4) < totalChance) {
+            result.bonusLoot.push({ item_id: 'mutant_crystal', qty: 1, source: 'victory' });
+          }
+        }
         if (Number(rew.gear_drop_chance ?? 0) > 0 && rng.next('victory-gear', e.id, 2) < Number(rew.gear_drop_chance)) {
-          result.droppedGear = rollInstancedGear(rng, `${e.id}:fight-gear`, Number(zone.tier ?? 1));
+          result.droppedGear = rollInstancedGear(rng, `${e.id}:fight-gear`, zoneTier);
         }
       }
     } else if (action === 'COUNTERMEASURE') {
@@ -666,17 +704,20 @@ export function resolveEncounter(
 
       const primaryItem = threat === 'mutant_beast' ? 'mutant_tissue' : threat === 'mutant_flora' ? 'mutant_herb' : 'battery_cell';
       result.bonusLoot.push({ item_id: primaryItem, qty: 1, source: 'countermeasure' });
-      if (threat !== 'roaming_raiders' && rng.next('cm-crystal', e.id, 1) < 0.5 + profile.crystalDropBonusPct / 200) {
+      const cmCrystalChance = ((TIER_CRYSTAL_CHANCE[Math.max(1, Math.min(4, zoneTier))] ?? 0.18) * 0.5) * (1 + profile.crystalDropBonusPct / 100);
+      if (threat !== 'roaming_raiders' && rng.next('cm-crystal', e.id, 1) < cmCrystalChance) {
         result.bonusLoot.push({ item_id: 'mutant_crystal', qty: 1, source: 'countermeasure' });
       }
       const gearChance = Number(combat.rewards_on_victory?.[threat]?.gear_drop_chance ?? 0) * 0.5;
       if (gearChance > 0 && rng.next('cm-gear', e.id, 2) < gearChance) {
-        result.droppedGear = rollInstancedGear(rng, `${e.id}:cm-gear`, Number(zone.tier ?? 1));
+        result.droppedGear = rollInstancedGear(rng, `${e.id}:cm-gear`, zoneTier);
       }
     } else if (action === 'RETREAT') {
-      const graze = Math.max(2, Math.round(5 * (1 - Math.min(40, profile.evasion * 0.5) / 100)));
+      const grazeBase = 6 + (zoneTier - 1) * 3;
+      const graze = Math.max(4, Math.round(grazeBase * (1 - Math.min(40, profile.evasion * 0.5) / 100)));
       result.hpDelta = -graze;
       result.staminaDelta = -10;
+      result.gearWear = rng.int(2, 4, 'gear-retreat-wear', e.id, 0);
       result.lootDelta = -2;
       result.lootMultiplier = profile.retreatLootKeepPct / 100;
       result.threatDelta = threat === 'mutant_flora' ? 0 : 3;
@@ -810,7 +851,9 @@ export function claimExpedition(db: GameDatabase, expeditionId: string, nowUtcMs
     const scavBefore = db.db.prepare('SELECT * FROM scavengers WHERE id=?').get(e.scavenger_id) as any;
     const zone = { id: e.zone_id, ...cfg.zones[e.zone_id] };
     const profile = calcScavengerProfile(db, e.world_id, scavBefore, zone);
-    const wear = new DeterministicRng(e.seed).int(gearCfg.durability_wear.normal_trip[0], gearCfg.durability_wear.normal_trip[1], 'gear-normal-wear', e.id, 0);
+    const wear =
+      new DeterministicRng(e.seed).int(gearCfg.durability_wear.normal_trip[0], gearCfg.durability_wear.normal_trip[1], 'gear-normal-wear', e.id, 0) +
+      Math.max(0, Number(zone.tier ?? 1) - 1);
     applyGearWear(db, e.world_id, e.scavenger_id, wear, profile.wearReductionPct);
 
     const raw = parsed<any[]>(e.log_json, []);
@@ -852,7 +895,14 @@ export function claimExpedition(db: GameDatabase, expeditionId: string, nowUtcMs
             ? names[x.phase] || 'Tiếp tục hành trình'
             : x.type === 'ENCOUNTER_TRIGGERED'
               ? `Phát hiện ${threatsCfg[x.threatId]?.name || 'mối đe dọa'} trên đường đi`
-              : `Đã xử lý tình huống: ${names[x.result?.action] || 'đối sách'}`,
+              : (() => {
+                  const actName = names[x.result?.action] || 'đối sách';
+                  const drops = (x.result?.bonusLoot ?? []).map((b: any) => `${itemLabel(b.item_id)} ×${b.qty}`);
+                  if (x.result?.droppedGear?.name) drops.push(`Trang bị: ${x.result.droppedGear.name}`);
+                  return drops.length
+                    ? `${actName} (${x.result?.hpDelta ?? 0} HP) · Thu giữ: ${drops.join(', ')}`
+                    : `Đã xử lý tình huống: ${actName} (${x.result?.hpDelta ?? 0} HP)`;
+                })(),
       }));
     const canonical = [
       { at: dispatchedAt, order: 0, text: `Xuất phát tới ${zone.name}` },

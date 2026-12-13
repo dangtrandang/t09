@@ -1,10 +1,10 @@
-slots: ["weapon", "armor", "accessory"]
+slots: ["weapon", "helmet", "armor", "boots", "accessory"]
 
 rarities:
-  common:   { affix_min: 1, affix_max: 1, max_durability: 20 }
-  uncommon: { affix_min: 2, affix_max: 2, max_durability: 28 }
-  rare:     { affix_min: 2, affix_max: 3, max_durability: 36 }
-  epic:     { affix_min: 3, affix_max: 4, max_durability: 45 }
+  common:   { affix_min: 1, affix_max: 1, max_durability: 28 }
+  uncommon: { affix_min: 2, affix_max: 2, max_durability: 36 }
+  rare:     { affix_min: 2, affix_max: 3, max_durability: 46 }
+  epic:     { affix_min: 3, affix_max: 4, max_durability: 60 }
 
 affixes:
   combat_power:    { min: 5, max: 28, stack: "additive", cap: 70 }
@@ -16,5 +16,5 @@ affixes:
   durability_save: { min: 8, max: 30, stack: "additive", cap: 70 }
 
 durability_wear:
-  normal_trip: [1, 2]
-  combat_extra: [1, 2]
+  normal_trip: [3, 5]
+  combat_extra: [5, 9]

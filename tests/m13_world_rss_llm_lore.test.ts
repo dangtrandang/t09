@@ -239,7 +239,7 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
     });
     expect(sig.source).toBe('RSS_LLM');
     expect(sig.choices).toHaveLength(2);
-    expect(sig.choices[0].effect_note).toContain('Linh kiện điện tử');
+    expect(sig.choices[0].effect_note).toContain('3 Điện');
 
     // Resolve via Engine-owned outcomes (SALVAGE: -3 power upfront, 10m timer -> +2 scrap_metal, +1 electronic_parts)
     const powerBefore = Number((db.db.prepare('SELECT power FROM base_resources WHERE world_id=?').get(worldId) as any).power);
@@ -660,9 +660,9 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
     expect(report.id).toBe(sig.id);
     expect(report.headline_title).toBe('Mưa lớn gây ngập sâu tại khu cảng');
     expect(report.outcome.crystalRoll).toBeTruthy();
-    expect(report.outcome.crystalRoll.chancePct).toBe(35);
+    expect(report.outcome.crystalRoll.chancePct).toBe(12);
     const hasCrystalDelta = report.outcome.deltas.some(
-      (d: any) => d.text.includes('Trúng tỷ lệ 35%') || d.text.includes('trượt 35%')
+      (d: any) => d.text.includes('Trúng tỷ lệ 12%') || d.text.includes('trượt 12%')
     );
     expect(hasCrystalDelta).toBe(true);
     expect(report.outcome.deltas.some((d: any) => d.text.includes('Điện -4'))).toBe(true);
@@ -919,7 +919,7 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
     expect(sig1.choices[0].duration_minutes).toBe(10);
     expect(sig1.choices[0].effect_note).toContain('Thời gian: 10 phút');
     expect(sig1.choices[2].duration_minutes).toBe(0);
-    expect(sig1.choices[2].effect_note).toContain('Tức thì');
+    expect(sig1.choices[2].effect_note.toLowerCase()).toContain('tức thì');
 
     // Sync initial day tick before snapshotting baseline power & scrap
     const initState = (await app.inject({ method: 'GET', url: '/api/state' })).json();

@@ -85,7 +85,7 @@ describe('M12 Scavenger R/SR/SSR diversity, background perks, Awakening & balanc
     const restRes = restScavenger(db, 'station-09', 'scav-pragmatic', START + 6);
     expect(restRes.cost.water).toBe(3);
 
-    db.db.prepare("UPDATE gear_items SET durability=50 WHERE id='gear-knife'").run();
+    db.db.prepare("UPDATE gear_items SET durability=10 WHERE id='gear-knife'").run();
     const repRes = repairGear(db, 'station-09', 'gear-knife', START + 7);
     expect(repRes.repaired).toBe(15); // 12 * 1.25 = 15
   });
@@ -112,7 +112,7 @@ describe('M12 Scavenger R/SR/SSR diversity, background perks, Awakening & balanc
     expect(body.perks).toContain('crystal_resonance');
 
     const crystalsLeft = Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id='station-09' AND item_id='mutant_crystal'").get() as any).quantity);
-    expect(crystalsLeft).toBe(3); // 5 - 2
+    expect(crystalsLeft).toBe(2); // 5 - 3 (M14.7 scarce awakening balance)
   });
 
   it('rewards FIGHT with exclusive bio/crystals, makes RETREAT pay a real cost, and applies real COUNTERMEASURE/NEGOTIATE DB effects', async () => {
@@ -120,18 +120,17 @@ describe('M12 Scavenger R/SR/SSR diversity, background perks, Awakening & balanc
     app = buildServer({ db, clock: () => START, logger: false });
     db.db.prepare("UPDATE worlds SET world_seed='m12-deterministic-combat-seed' WHERE id='station-09'").run();
 
-    // 1) FIGHT vs mutant_beast -> exclusive mutant_tissue + mutant_crystal + threat +5
+    // 1) FIGHT vs mutant_beast -> exclusive mutant_tissue + scrap_metal + threat +5 (mutant_crystal is scarce by tier)
     const fExp = forceEncounter('station-09', 'scav-reckless', 'old_tenement', 'mutant_beast', START);
     const preview = getEncounterPreview(db, 'station-09', db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(fExp.expeditionId));
     expect(preview.threatId).toBe('mutant_beast');
-    expect(preview.actions.FIGHT.rewardSummary).toContain('Tinh thạch dị biến');
+    expect(preview.actions.FIGHT.rewardSummary).toContain('chiến lợi phẩm');
     expect(preview.actions.RETREAT.costRiskSummary).toContain('Mất');
 
     const beastPressureBeforeFight = Number((db.db.prepare("SELECT pressure FROM threat_states WHERE world_id='station-09' AND threat_system='mutant_beast'").get() as any)?.pressure ?? 0);
     const fightRes = resolveEncounter(db, fExp.expeditionId, 'FIGHT', fExp.encounterAt + 1000);
     const bonusIds = fightRes.result.bonusLoot.map((x: any) => x.item_id);
     expect(bonusIds).toContain('mutant_tissue');
-    expect(bonusIds).toContain('mutant_crystal');
     expect(fightRes.result.threatDelta).toBe(5);
     const beastPressureAfterFight = Number((db.db.prepare("SELECT pressure FROM threat_states WHERE world_id='station-09' AND threat_system='mutant_beast'").get() as any)?.pressure ?? 0);
     expect(beastPressureAfterFight).toBe(beastPressureBeforeFight + 5);
@@ -166,12 +165,12 @@ describe('M12 Scavenger R/SR/SSR diversity, background perks, Awakening & balanc
     const raiderPressure = Number((db.db.prepare("SELECT pressure FROM threat_states WHERE world_id='station-09' AND threat_system='roaming_raiders'").get() as any).pressure);
     expect(raiderPressure).toBe(12); // 20 - 8
 
-    // Claim FIGHT expedition and verify mutant_crystal lands in inventory
+    // Claim FIGHT expedition and verify exclusive bio loot lands in inventory
     const fRow = db.db.prepare('SELECT eta_return_utc_ms FROM expeditions WHERE id=?').get(fExp.expeditionId) as any;
     advanceExpedition(db, fExp.expeditionId, Number(fRow.eta_return_utc_ms) + 1);
     const claimed = claimExpedition(db, fExp.expeditionId, Number(fRow.eta_return_utc_ms) + 2);
-    expect(claimed.loot.some((x: any) => x.item_id === 'mutant_crystal')).toBe(true);
-    expect(Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id='station-09' AND item_id='mutant_crystal'").get() as any).quantity)).toBeGreaterThanOrEqual(1);
+    expect(claimed.loot.some((x: any) => x.item_id === 'mutant_tissue')).toBe(true);
+    expect(Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id='station-09' AND item_id='mutant_tissue'").get() as any).quantity)).toBeGreaterThanOrEqual(1);
   });
 
   it('proves Anti-Dominant Choice in M12 balance simulator across 1,000 scenarios', () => {

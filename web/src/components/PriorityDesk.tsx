@@ -347,18 +347,30 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
               .join(' · ');
             return (
               <article className="desk-slip wanderer-card" key={w.id}>
-                <div className="card-head">
-                  <h3>{w.name} ({w.age} tuổi)</h3>
-                  <span className="stamp stamp-warn">XIN TRÚ</span>
+                <div className="wanderer-card-top">
+                  <SketchFrame
+                    category="scavengers"
+                    id={w.portrait_key || 'diverse_01'}
+                    fallbackId="courier"
+                    title={w.name}
+                    subtitle={roleName}
+                    compact
+                  />
+                  <div className="wanderer-card-info">
+                    <div className="card-head">
+                      <h3>{w.name} ({w.age} tuổi)</h3>
+                      <span className="stamp stamp-warn">XIN TRÚ</span>
+                    </div>
+                    <p className="meta-line">
+                      Sở trường: <strong>{roleName}</strong> · Hạn chờ: <strong>{remaining}</strong>
+                    </p>
+                    <p className="card-desc">{w.story_pitch}</p>
+                    <p className="meta-line">
+                      Xuất thân: {w.origin}
+                      {giftText ? ` · Mang theo: ${giftText}` : ''}
+                    </p>
+                  </div>
                 </div>
-                <p className="meta-line">
-                  Sở trường: <strong>{roleName}</strong> · Hạn chờ: <strong>{remaining}</strong>
-                </p>
-                <p className="card-desc">{w.story_pitch}</p>
-                <p className="meta-line">
-                  Xuất thân: {w.origin}
-                  {giftText ? ` · Mang theo: ${giftText}` : ''}
-                </p>
                 <div className="choice-stack">
                   <button
                     type="button"
@@ -374,7 +386,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                     }
                   >
                     <span>Tiếp nhận vào Trạm</span>
-                    <small>{full ? `Đã đầy chỗ (${cap.living_count}/${cap.capacity})` : acceptCostText || 'Miễn phí'}</small>
+                    <small>{full ? `Đã đầy chỗ (${cap.living_count}/${cap.capacity})` : acceptCostText ? `Chi phí: ${acceptCostText}` : 'Không tốn vật tư kho'}</small>
                   </button>
                   <button
                     type="button"
@@ -389,8 +401,8 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                       )
                     }
                   >
-                    <span>Tiếp tế rồi từ chối</span>
-                    <small>{aidCostText ? `${aidCostText} · +2 Niềm tin dân` : '+2 Niềm tin dân'}</small>
+                    <span>Tiếp tế lương khô rồi từ chối</span>
+                    <small>{aidCostText ? `Chi phí: ${aidCostText}` : 'Không tốn vật tư kho'}</small>
                   </button>
                   <button
                     type="button"
@@ -406,7 +418,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                     }
                   >
                     <span>Từ chối thẳng</span>
-                    <small>Không tốn tài nguyên</small>
+                    <small>Không tốn vật tư kho</small>
                   </button>
                 </div>
               </article>
@@ -696,7 +708,6 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                           }
                         >
                           <strong>{busyKey === reqKey ? 'Đang mở niêm phong...' : c.label}</strong>
-                          <small className="tactic-reward">{formatVaultChoiceHint(c.outcome)}</small>
                         </button>
                       );
                     })}
@@ -731,7 +742,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                     <strong>{TRAIT_LABELS[trait] || 'Thực dụng'}</strong>
                   </div>
                 </div>
-                <p className="order-action-label">Chọn chỉ thị thực địa (Thưởng vs Cái giá):</p>
+                <p className="order-action-label">Ban chỉ thị thực địa:</p>
                 <div className="action-stack order-action-stack">
                   {(threatId === 'roaming_raiders'
                     ? (['FIGHT', 'COUNTERMEASURE', 'RETREAT', 'NEGOTIATE'] as const)
@@ -740,6 +751,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                     const reqKey = `order-${e.id}-${act}`;
                     const actPreview = enc?.actions?.[act] ?? null;
                     const disabled = busyKey === reqKey || (actPreview ? !actPreview.available : false);
+                    const showUpfrontCost = act === 'COUNTERMEASURE' || act === 'NEGOTIATE';
                     return (
                       <button
                         key={act}
@@ -759,13 +771,8 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                           <strong>{busyKey === reqKey ? 'Đang gửi lệnh...' : TACTIC_LABELS[act]}</strong>
                           {actPreview?.disabledReason && <span className="tactic-disabled-tag">{actPreview.disabledReason}</span>}
                         </span>
-                        {actPreview ? (
-                          <>
-                            <small className="tactic-reward">{actPreview.rewardSummary}</small>
-                            <small className="tactic-cost">{actPreview.costRiskSummary}</small>
-                          </>
-                        ) : (
-                          <small>{TACTIC_TRADEOFF[act]}</small>
+                        {showUpfrontCost && actPreview?.costRiskSummary && (
+                          <small className="tactic-cost">{actPreview.costRiskSummary}</small>
                         )}
                       </button>
                     );

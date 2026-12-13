@@ -49,15 +49,15 @@ export const ARCHETYPE_OUTCOMES: Record<
     executingLabel: 'ĐANG DÒ TỌA ĐỘ / THU HỒI',
     powerCost: 3,
     rewardItems: { scrap_metal: 2, electronic_parts: 1 },
-    effectNote: 'Tốn 3 Điện · Thời gian: 10 phút · Thu 2 Phế liệu, 1 Linh kiện điện tử',
+    effectNote: 'Chi phí: 3 Điện · Thời gian: 10 phút',
   },
   INVESTIGATE: {
     durationMinutes: 15,
     executingLabel: 'ĐANG DÒ TỌA ĐỘ / GIẢI MÃ',
     powerCost: 4,
     rewardItems: { map_fragment: 1 },
-    crystalChance: 0.35,
-    effectNote: 'Tốn 4 Điện · Thời gian: 15 phút · Thu 1 Mảnh bản đồ + 35% Tinh thạch dị biến',
+    crystalChance: 0.12,
+    effectNote: 'Chi phí: 4 Điện · Thời gian: 15 phút',
   },
   FORTIFY: {
     durationMinutes: 0,
@@ -65,12 +65,12 @@ export const ARCHETYPE_OUTCOMES: Record<
     itemCost: { scrap_metal: 2 },
     defenseGain: 4,
     threatReduction: 6,
-    effectNote: 'Tốn 2 Phế liệu · Thời gian: Tức thì · +4 Phòng thủ, giảm 6 Đe dọa',
+    effectNote: 'Chi phí: 2 Phế liệu · Thực hiện tức thì',
   },
   IGNORE: {
     durationMinutes: 0,
     executingLabel: 'GHI NHẬN TẠI CHỖ',
-    effectNote: 'Không tiêu hao · Thời gian: Tức thì · Ghi nhận bản tin vào sổ cái',
+    effectNote: 'Không tiêu hao · Ghi nhận bản tin vào sổ cái',
   },
 };
 

@@ -13,8 +13,8 @@
   - `M7–M8`: Hiển thị chi phí nâng cấp & điều kiện mở khu vực, bể ứng viên tuyển mộ xoay vòng 12h (`recruit_pool_candidates`), hàng đợi thi công nâng cấp & chế tạo theo thời gian thực (`station_jobs`).
   - `M9`: Xác thực Chỉ huy (HttpOnly cookie), giải ngũ Scavenger, chân dung 1:1, icon chế tạo, unlock audio trên mobile.
   - `M10–M10.1`: Android installable PWA, VAPID Web Push + Background timeline ticker, Tiếp tế Trạm 09 từ kho (kèm thanh gợi ý 1-click) & sửa độ bền trang bị bằng `repair_kit`.
-- **Database Migration cuối cùng hiện có:** `src/db/migrations/018_m14_4_crime_cases.sql`
-  - **Bắt buộc:** Mọi migration mới tiếp theo bắt đầu `019_` trở đi. Không sửa các migration `001_`–`018_` đã áp dụng.
+- **Database Migration cuối cùng hiện có:** `src/db/migrations/019_m14_7_gear_slots.sql`
+  - **Bắt buộc:** Mọi migration mới tiếp theo bắt đầu `020_` trở đi. Không sửa các migration `001_`–`019_` đã áp dụng.
 - **Trạng thái Ảnh minh họa (`web/public/assets/sketches/`):**
   - Đã hoàn tất **`40` ảnh `.webp`** (đủ **`30/30` slot gốc** gồm cả `mechanic.webp` & `night_guard.webp`, cộng thêm **`10` chân dung Scavenger đa dạng** `diverse_01.webp` → `diverse_10.webp`; tổng dung lượng **`1.82 MB`**, `0` lỗi 404).
 
@@ -25,10 +25,10 @@
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
 - **Ngày cập nhật:** 2026-12-13
-- **Trạng thái hiện tại:** **HOÀN TẤT 100% MỐC `M14` (`M14.1` → `M14.6` — Giai đoạn D: Phase 3 & Phase 4)** — Đầy đủ hệ thống Cư dân boong-ke (`4 → 8` người, 5 vai trò + Nghỉ ngơi, người xin trú `WANDERER_ARRIVAL`, bất biến `Realchill` 30 ngày offline), `CombatResolver` 2 lớp cho Thủ Trạm + lệnh phòng ngừa sớm `MITIGATE_THREAT`, 5 nhóm Xung đột nội bộ liên kết ngoài trạm (`internal_conflicts`), Điều tra tội phạm `Case Facts` bất biến + lời khai theo `witness_knowledge[]` + Tư pháp & hậu quả kết án oan (`crime_cases`, `InvestigationModal`), Bản sắc Trạm 09 (`Station Identity`), đồng bộ `leadership_tags` trong `resolveEncounter()`, và 3 Hồi kết mở tại Tháp Phát Sóng (`broadcast_tower`).
+- **Trạng thái hiện tại:** **HOÀN TẤT `M14` + `M14.7` (Đại tu Playtest 11 điểm: 5 ô trang bị chuẩn RPG, cân bằng độ khắc nghiệt mạt thế, Kho trang bị gọn + Sửa tất cả, Phân khu cư dân & Loại bỏ Spoiler lựa chọn)** — Migration `019_m14_7_gear_slots.sql` chuẩn hóa 5 ô trang bị (`weapon | helmet | armor | boots | accessory`, tối đa 1 món/ô, bỏ dropdown `<select>` bằng lưới 5 ô + bộ chọn theo ô), hiện rõ Chiến lực thực chiến gồm `Nền + Nội tại + Đồ` (xác thực `field_triage` & `crystal_resonance`), siết hiếm tỉ lệ chiêu mộ (`R 84% · SR 13.5% · SSR 2.5%`) và Tinh thạch dị biến (theo Tier `18%/32%/55%/80%`, RSS `12%`, Thức Tỉnh `3/6/10`), tăng độ sát thương thực địa theo Tier 1–4 & hao mòn độ bền (`3–5` thường, `5–9` giao tranh, max `28–60`), hiển thị rõ chiến lợi phẩm giao tranh với Phiến quân & Quái, thêm nút `Sửa tất cả trang bị` (`POST /api/actions/station/repair-all-gear`) + lọc 4 nhóm kho, đơn giản hóa Cư dân thành 5 khu vực làm việc Trạm 09, thêm chân dung Người xin trú, và xóa toàn bộ spoiler kết quả ẩn trên các nút lựa chọn.
 - **Trạng thái `ASSETS-FINAL`:** **HOÀN TẤT (`1/1`)** — Đã sinh và nén `.webp` (540×720) thành công cả `mechanic.webp` (52.6 KB), `night_guard.webp` (58.2 KB) và bộ 10 chân dung đa dạng `diverse_01.webp` → `diverse_10.webp` (40–52 KB/ảnh).
-- **Mốc / Task ID đang mở:** Toàn bộ lộ trình `M1` → `M14` & `ASSETS-FINAL` đã hoàn tất `100%`.
-- **Test / Build gần nhất:** `validate:config` PASS (17 YAML) · `typecheck` PASS · `npm test` PASS (27/27 files, **99/99 tests**) · `npm run build` PASS · `simulate:balance` PASS · Headless Chrome CDP (`tools/m14_cdp_check.mjs`) PASS 100% ở `1440px` & `375px` (`0` lỗi 404, `0` lỗi runtime, `overflowX: false`, xác nhận trực quan đủ thẻ Người xin trú / Xung đột / Cảnh báo sớm / Vụ án + `InvestigationModal` / 4 Cư dân / Bản sắc Trạm 09 / 3 Hồi kết Tháp Phát Sóng).
+- **Mốc / Task ID đang mở:** Toàn bộ lộ trình `M1` → `M14.7` & `ASSETS-FINAL` đã hoàn tất `100%`.
+- **Test / Build gần nhất:** `validate:config` PASS (17 YAML) · `typecheck` PASS · `npm test` PASS (28/28 files, **103/103 tests**) · `npm run build` PASS · `simulate:balance` PASS · Headless Chrome CDP (`tools/m14_cdp_check.mjs`) PASS 100% ở `1440px` & `375px` (`0` lỗi 404/runtime, `overflowX: false`, 5 ô trang bị, chân dung người xin trú, zero-spoiler, nút Sửa tất cả, 5 khu cư dân).
 
 ---
 

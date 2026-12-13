@@ -149,10 +149,10 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
     const db = new GameDatabase(':memory:');
     app = buildServer({ db, clock: () => START, logger: false });
 
-    // Set gear durability below max & give 2 repair kits
-    db.db.prepare("UPDATE gear_items SET durability=75 WHERE id='gear-knife'").run(); // equipped on IDLE scav-pragmatic
-    db.db.prepare("UPDATE gear_items SET durability=95 WHERE id='gear-radio'").run(); // stored in warehouse
-    db.db.prepare("UPDATE gear_items SET durability=60 WHERE id='gear-coat'").run(); // equipped on scav-cautious
+    // Set gear durability below max (starter max_durability=28) & give 2 repair kits
+    db.db.prepare("UPDATE gear_items SET durability=10 WHERE id='gear-knife'").run(); // equipped on IDLE scav-pragmatic
+    db.db.prepare("UPDATE gear_items SET durability=23 WHERE id='gear-radio'").run(); // stored in warehouse
+    db.db.prepare("UPDATE gear_items SET durability=12 WHERE id='gear-coat'").run(); // equipped on scav-cautious
     db.db.prepare("UPDATE inventory_items SET quantity=2 WHERE world_id='station-09' AND item_id='repair_kit'").run();
 
     // Send scav-cautious out -> repairing their equipped gear-coat must be blocked
@@ -171,7 +171,7 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
     expect(repairAway.statusCode).toBe(400);
     expect(repairAway.json().message).toContain('ngoài hiện trường');
 
-    // Repair equipped gear on IDLE mechanic (scav-pragmatic, +25% repair_bonus_pct): 75 -> 90 (+15)
+    // Repair equipped gear on IDLE mechanic (scav-pragmatic, +25% repair_bonus_pct): 10 -> 25 (+15)
     const repairEquipped = await app.inject({
       method: 'POST',
       url: '/api/actions/station/repair-gear',
@@ -180,12 +180,12 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
     expect(repairEquipped.statusCode).toBe(200);
     expect(repairEquipped.json()).toMatchObject({
       gearId: 'gear-knife',
-      durability: 90,
-      max_durability: 100,
+      durability: 25,
+      max_durability: 28,
       repaired: 15,
     });
 
-    // Repair stored gear: 95 -> 100 (capped at 100)
+    // Repair stored gear: 23 -> 28 (capped at 28)
     const repairStored = await app.inject({
       method: 'POST',
       url: '/api/actions/station/repair-gear',
@@ -194,8 +194,8 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
     expect(repairStored.statusCode).toBe(200);
     expect(repairStored.json()).toMatchObject({
       gearId: 'gear-radio',
-      durability: 100,
-      max_durability: 100,
+      durability: 28,
+      max_durability: 28,
       repaired: 5,
     });
 

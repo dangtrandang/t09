@@ -53,7 +53,7 @@ export const schemas = {
  items: obj({ items:z.record(text,itemSchema) }),
  recipes: obj({ recipes:z.record(text,recipeSchema) }),
  zones: obj({ zones:z.record(text,zoneSchema) }),
- gear: obj({ slots:z.array(z.enum(['weapon','armor','accessory'])), rarities:z.record(text,obj({ affix_min:num,affix_max:num,max_durability:num })), affixes:z.record(text,obj({ min:num,max:num,stack:z.literal('additive'),cap:num })), durability_wear:obj({ normal_trip:z.tuple([num,num]),combat_extra:z.tuple([num,num]) }) }),
+ gear: obj({ slots:z.array(z.enum(['weapon','helmet','armor','boots','accessory'])), rarities:z.record(text,obj({ affix_min:num,affix_max:num,max_durability:num })), affixes:z.record(text,obj({ min:num,max:num,stack:z.literal('additive'),cap:num })), durability_wear:obj({ normal_trip:z.tuple([num,num]),combat_extra:z.tuple([num,num]) }) }),
  backgrounds: obj({
   backgrounds:z.record(text,obj({ name:text,modifiers:numMap,radio_tone:text })),
   rarities:z.record(z.enum(['R','SR','SSR']),obj({ label:text,weight:num,perk_count:num,max_hp:z.tuple([num,num]),max_stamina:z.tuple([num,num]),speed_pct:z.tuple([num,num]),base_combat_power:z.tuple([num,num]),loot_bonus_pct:z.tuple([num,num]) })),

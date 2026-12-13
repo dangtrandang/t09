@@ -132,7 +132,10 @@ try {
 
     const desk = await evalPage(`(() => ({
       wandererCard: !!document.querySelector('.wanderer-card'),
+      wandererPortrait: !!document.querySelector('.wanderer-card-top .sketch-frame'),
+      wandererSpoilerFree: !(document.querySelector('.wanderer-card')?.textContent || '').includes('+2 Niềm tin'),
       conflictCard: !!document.querySelector('.conflict-card'),
+      conflictSpoilerFree: !(document.querySelector('.conflict-card')?.textContent || '').includes('+6 Tin cậy'),
       foreshadowCard: !!document.querySelector('.foreshadow-card'),
       crimeCaseCard: !!document.querySelector('.crime-case-card'),
       overflowXDesk: document.documentElement.scrollWidth > innerWidth
@@ -159,12 +162,28 @@ try {
       await evalPage(`Array.from(document.querySelectorAll('.folder-tab')).find(x => x.textContent.includes('Đội ngũ'))?.click()`);
     }
     await pause(250);
+    const gearSlotsCount = await evalPage(`document.querySelectorAll('.gear-slot-box').length`);
     await evalPage(`Array.from(document.querySelectorAll('.roster-subtabs button')).find(x => x.textContent.includes('Cư dân Trạm'))?.click()`);
     await pause(300);
     const residentsView = await evalPage(`(() => ({
       summary: !!document.querySelector('.residents-summary'),
       residentCards: document.querySelectorAll('.resident-card').length,
+      areaButtons: document.querySelectorAll('.resident-area-btn').length,
+      gearSlotsCount: ${gearSlotsCount},
       overflowXRes: document.documentElement.scrollWidth > innerWidth
+    }))()`);
+
+    // Open Craft -> Warehouse Gear filters & Repair All
+    if (width < 600) {
+      await evalPage(`Array.from(document.querySelectorAll('.mobile-bottom-nav button')).find(b => b.textContent.includes('Chế tạo'))?.click()`);
+    } else {
+      await evalPage(`Array.from(document.querySelectorAll('.folder-tab')).find(x => x.textContent.includes('Chế tạo'))?.click()`);
+    }
+    await pause(250);
+    const craftView = await evalPage(`(() => ({
+      repairAllBtn: !!(Array.from(document.querySelectorAll('.warehouse-gear-head button')).find(b => b.textContent.includes('Sửa tất cả'))),
+      filterTabs: document.querySelectorAll('.warehouse-filter-bar button').length,
+      overflowXCraft: document.documentElement.scrollWidth > innerWidth
     }))()`);
 
     // Open World & Ledger -> Station Identity & Broadcast Endings
@@ -181,7 +200,7 @@ try {
       overflowXWorld: document.documentElement.scrollWidth > innerWidth
     }))()`);
 
-    results.push({ width, desk, modalCheck, residentsView, worldView });
+    results.push({ width, desk, modalCheck, residentsView, craftView, worldView });
   }
 
   ws.close();
@@ -193,13 +212,21 @@ try {
     results.some(
       (r) =>
         !r.desk.wandererCard ||
+        !r.desk.wandererPortrait ||
+        !r.desk.wandererSpoilerFree ||
         !r.desk.conflictCard ||
+        !r.desk.conflictSpoilerFree ||
         !r.desk.foreshadowCard ||
         !r.desk.crimeCaseCard ||
         r.desk.overflowXDesk ||
         !r.residentsView.summary ||
         r.residentsView.residentCards !== 4 ||
+        r.residentsView.areaButtons !== 20 ||
+        r.residentsView.gearSlotsCount !== 5 ||
         r.residentsView.overflowXRes ||
+        !r.craftView.repairAllBtn ||
+        r.craftView.filterTabs !== 4 ||
+        r.craftView.overflowXCraft ||
         !r.worldView.identityBanner ||
         !r.worldView.endingsSheet ||
         r.worldView.endingCards !== 3 ||

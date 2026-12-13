@@ -41,7 +41,7 @@ backgrounds:
 rarities:
   R:
     label: "Hạng R · Thực địa"
-    weight: 65
+    weight: 840
     perk_count: 1
     max_hp: [88, 108]
     max_stamina: [88, 108]
@@ -50,7 +50,7 @@ rarities:
     loot_bonus_pct: [0, 8]
   SR:
     label: "Hạng SR · Tinh nhuệ"
-    weight: 27
+    weight: 135
     perk_count: 1
     max_hp: [104, 124]
     max_stamina: [104, 122]
@@ -59,7 +59,7 @@ rarities:
     loot_bonus_pct: [8, 16]
   SSR:
     label: "Hạng SSR · Dị nhân"
-    weight: 8
+    weight: 25
     perk_count: 2
     max_hp: [120, 142]
     max_stamina: [118, 138]
@@ -106,16 +106,16 @@ awakening:
   stages:
     1:
       title: "Thức Tỉnh Bậc I · Khơi mở Giác quan"
-      cost: { items: { mutant_crystal: 2, mutant_tissue: 1 }, power: 6 }
+      cost: { items: { mutant_crystal: 3, mutant_tissue: 2 }, power: 8 }
       bonuses: { max_hp: 12, max_stamina: 10, base_combat_power: 6, loot_bonus_pct: 6, speed_pct: -4 }
       unlock_perk: "crystal_resonance"
     2:
       title: "Thức Tỉnh Bậc II · Biến đổi Sinh học"
-      cost: { items: { mutant_crystal: 4, mutant_herb: 2 }, power: 10 }
+      cost: { items: { mutant_crystal: 6, mutant_herb: 3 }, power: 12 }
       bonuses: { max_hp: 16, max_stamina: 14, base_combat_power: 8, loot_bonus_pct: 8, speed_pct: -4 }
       unlock_perk: "iron_will"
     3:
       title: "Thức Tỉnh Bậc III · Người Dẫn Sóng"
-      cost: { items: { mutant_crystal: 7, energy_core: 1 }, power: 15 }
+      cost: { items: { mutant_crystal: 10, energy_core: 1 }, power: 18 }
       bonuses: { max_hp: 22, max_stamina: 18, base_combat_power: 12, loot_bonus_pct: 12, speed_pct: -6 }
       unlock_perk: "predator_instinct"

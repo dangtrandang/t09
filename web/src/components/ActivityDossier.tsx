@@ -6,7 +6,10 @@ import {
   AWAKENING_ROMAN,
   BUILDING_STATUS_LABELS,
   CONDITION_LABELS,
+  GEAR_RARITY_LABELS,
   GEAR_SLOT_LABELS,
+  formatGearAffixes,
+  normalizeSlotKey,
   ITEM_FALLBACK_LABELS,
   LEADERSHIP_LABELS,
   NEWS_SOURCE_LABELS,
@@ -82,7 +85,8 @@ export function ActivityDossier({
   const [dispatchOpen, setDispatchOpen] = useState(false);
   const [riskPreview, setRiskPreview] = useState<any | null>(null);
   const [riskError, setRiskError] = useState<string>('');
-  const [equipGearId, setEquipGearId] = useState<string>('');
+  const [equipSlotPicker, setEquipSlotPicker] = useState<'weapon' | 'helmet' | 'armor' | 'boots' | 'accessory' | null>(null);
+  const [gearFilter, setGearFilter] = useState<'stored' | 'equipped' | 'damaged' | 'all'>('stored');
   const [healItemId, setHealItemId] = useState<string>('herbal_medkit');
   const [rosterView, setRosterView] = useState<'active' | 'residents' | 'recruit' | 'legacy'>('active');
   const [dischargeConfirmId,setDischargeConfirmId]=useState<string>('');
@@ -164,10 +168,8 @@ export function ActivityDossier({
   const weatherEffects = formatWeatherEffects(weatherObj?.modifiers ?? weatherDef?.modifiers ?? {});
 
   useEffect(() => {
-    if (!availableGear.some(g => g.id === equipGearId)) {
-      setEquipGearId(availableGear[0]?.id ?? '');
-    }
-  }, [availableGear, equipGearId]);
+    setEquipSlotPicker(null);
+  }, [selectedScavId]);
 
   useEffect(() => {
     if (!livingScavengers.some(s => s.id === selectedScavId)) {
@@ -325,20 +327,41 @@ export function ActivityDossier({
               </div>
             )}
 
-            <div className="scav-kpi-row">
-              <div className="scav-kpi-box">
-                <span className="scav-kpi-label">Chiến lực</span>
-                <strong>{Number(s.base_combat_power ?? 20)}</strong>
-              </div>
-              <div className="scav-kpi-box">
-                <span className="scav-kpi-label">Tốc độ</span>
-                <strong>{formatSpeedLabel(Number(s.speed_pct ?? 0))}</strong>
-              </div>
-              <div className="scav-kpi-box">
-                <span className="scav-kpi-label">Thưởng Loot</span>
-                <strong>+{Number(s.loot_bonus_pct ?? 0)}%</strong>
-              </div>
-            </div>
+            {(() => {
+              const eff = s.effective_stats ?? {};
+              const totalPow = Number(eff.combat_power ?? s.base_combat_power ?? 20);
+              const basePow = Number(eff.base_combat_power ?? s.base_combat_power ?? 20);
+              const perkPow = Number(eff.perk_combat_power ?? 0);
+              const gearPow = Number(eff.gear_combat_power ?? 0);
+              const totalSpeed = Number(eff.speed_pct ?? s.speed_pct ?? 0);
+              const totalLoot = Number(eff.loot_bonus_pct ?? s.loot_bonus_pct ?? 0);
+              const powParts = [`Nền ${basePow}`];
+              if (perkPow > 0) powParts.push(`Nội tại +${perkPow}`);
+              if (gearPow > 0) powParts.push(`Đồ +${gearPow}`);
+              return (
+                <div className="scav-kpi-row">
+                  <div className="scav-kpi-box" title="Tổng chiến lực thực chiến bao gồm nền, nội tại và trang bị còn độ bền.">
+                    <span className="scav-kpi-label">Chiến lực thực chiến</span>
+                    <strong>{totalPow}</strong>
+                    <small className="scav-kpi-sub">{powParts.join(' · ')}</small>
+                  </div>
+                  <div className="scav-kpi-box">
+                    <span className="scav-kpi-label">Tốc độ</span>
+                    <strong>{formatSpeedLabel(totalSpeed)}</strong>
+                    {(Number(eff.evasion ?? 0) > 0 || Number(eff.rad_resist ?? 0) > 0) && (
+                      <small className="scav-kpi-sub">Né {eff.evasion ?? 0} · Kháng xạ {eff.rad_resist ?? 0}</small>
+                    )}
+                  </div>
+                  <div className="scav-kpi-box">
+                    <span className="scav-kpi-label">Thưởng Loot</span>
+                    <strong>+{totalLoot}%</strong>
+                    {Number(eff.crystal_drop_bonus_pct ?? 0) > 0 && (
+                      <small className="scav-kpi-sub">+{eff.crystal_drop_bonus_pct}% tỉ lệ Tinh thạch</small>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
 
             <dl className="stat-grid stat-grid-2col">
               {statRows.map(st => (
@@ -451,94 +474,157 @@ export function ActivityDossier({
 
           <div className="scav-col">
             <section className="scav-card">
-              <div className="sub-label">Trang bị đang mang {isAway && <span className="muted">· Ngoài hiện trường</span>}</div>
-              {equippedList.length === 0 ? (
-                <p className="muted">Chưa mang trang bị nào.</p>
-              ) : (
-                <div className="gear-list scav-gear-list">
-                  {equippedList.map(g => {
-                    const needsRepair = Number(g.durability) < Number(g.max_durability);
-                    const repairGearKey = `repair-gear-${g.id}`;
-                    return (
-                      <div className="gear-row scav-gear-row" key={g.id}>
-                        <div className="scav-gear-meta">
-                          <strong>{localizeGearName(g.name)}</strong>
-                          <small className="muted">
-                            {GEAR_SLOT_LABELS[g.slot] || g.slot} · Độ bền {g.durability}/{g.max_durability}
-                          </small>
-                        </div>
-                        <div className="gear-row-actions">
-                          {needsRepair && (
-                            <button
-                              type="button"
-                              className="btn btn-sm"
-                              disabled={isAway || repairKitCount < 1 || busyKey === repairGearKey}
-                              title={repairKitCount < 1 ? 'Thiếu Bộ đồ nghề sửa trang bị trong kho.' : `Dùng 1 Bộ đồ nghề sửa trang bị (còn ${repairKitCount})`}
-                              onClick={() =>
-                                onAction(
-                                  repairGearKey,
-                                  '/api/actions/station/repair-gear',
-                                  { gearId: g.id },
-                                  `Đã sửa ${localizeGearName(g.name)} (+${repairGearGain} độ bền).`
-                                )
-                              }
-                            >
-                              Sửa (+{repairGearGain})
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            disabled={isAway || busyKey === `unequip-${g.id}`}
-                            onClick={() =>
-                              onAction(
-                                `unequip-${g.id}`,
-                                '/api/actions/station/equip',
-                                { scavengerId: s.id, gearId: g.id, unequip: true },
-                                `Đã tháo ${localizeGearName(g.name)} khỏi ${s.name}.`
-                              )
-                            }
-                          >
-                            Tháo
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              <div className="sub-label">Trang bị theo 5 ô vị trí (1 món / ô) {isAway && <span className="muted">· Ngoài hiện trường</span>}</div>
+              {(() => {
+                const SLOTS: Array<{ key: 'weapon' | 'helmet' | 'armor' | 'boots' | 'accessory'; label: string }> = [
+                  { key: 'weapon', label: 'Vũ khí' },
+                  { key: 'helmet', label: 'Mũ / Mặt nạ' },
+                  { key: 'armor', label: 'Giáp / Áo' },
+                  { key: 'boots', label: 'Giày / Ủng' },
+                  { key: 'accessory', label: 'Phụ kiện' },
+                ];
+                const bySlot = new Map<string, any>();
+                for (const g of equippedList) bySlot.set(normalizeSlotKey(g.slot), g);
+                const pickerItems = equipSlotPicker
+                  ? availableGear.filter((g) => normalizeSlotKey(g.slot) === equipSlotPicker)
+                  : [];
+                return (
+                  <>
+                    <div className="gear-slots-grid">
+                      {SLOTS.map(({ key, label }) => {
+                        const g = bySlot.get(key) ?? null;
+                        const matchingInWarehouse = availableGear.filter((x) => normalizeSlotKey(x.slot) === key).length;
+                        const needsRepair = g ? Number(g.durability) < Number(g.max_durability) : false;
+                        const broken = g ? Number(g.durability) <= 0 : false;
+                        const affixes = g ? formatGearAffixes(g.affixes_json) : [];
+                        const repairGearKey = g ? `repair-gear-${g.id}` : '';
+                        const isPicking = equipSlotPicker === key;
+                        return (
+                          <div className={`gear-slot-box ${g ? 'is-filled' : 'is-empty'} ${broken ? 'is-broken' : ''} ${isPicking ? 'is-picking' : ''}`} key={key}>
+                            <div className="gear-slot-head">
+                              <span className="gear-slot-label">{label}</span>
+                              {g && (
+                                <span className={`gear-dur-tag ${broken ? 'is-broken' : needsRepair ? 'is-worn' : ''}`}>
+                                  {broken ? 'HỎNG (0)' : `${g.durability}/${g.max_durability}`}
+                                </span>
+                              )}
+                            </div>
+                            {g ? (
+                              <>
+                                <strong className="gear-slot-name">{localizeGearName(g.name)}</strong>
+                                {affixes.length > 0 && (
+                                  <div className="gear-affix-chips">
+                                    {affixes.map((a, idx) => <span key={idx} className="affix-chip">{a}</span>)}
+                                  </div>
+                                )}
+                                <div className="gear-slot-actions">
+                                  {needsRepair && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm"
+                                      disabled={isAway || repairKitCount < 1 || busyKey === repairGearKey}
+                                      onClick={() =>
+                                        onAction(
+                                          repairGearKey,
+                                          '/api/actions/station/repair-gear',
+                                          { gearId: g.id },
+                                          `Đã sửa ${localizeGearName(g.name)} (+${repairGearGain} độ bền).`
+                                        )
+                                      }
+                                    >
+                                      Sửa
+                                    </button>
+                                  )}
+                                  {matchingInWarehouse > 0 && !isAway && (
+                                    <button type="button" className="btn btn-sm" onClick={() => setEquipSlotPicker(isPicking ? null : key)}>
+                                      {isPicking ? 'Đóng' : `Đổi (${matchingInWarehouse})`}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm"
+                                    disabled={isAway || busyKey === `unequip-${g.id}`}
+                                    onClick={() =>
+                                      onAction(
+                                        `unequip-${g.id}`,
+                                        '/api/actions/station/equip',
+                                        { scavengerId: s.id, gearId: g.id, unequip: true },
+                                        `Đã tháo ${localizeGearName(g.name)} về kho.`
+                                      )
+                                    }
+                                  >
+                                    Tháo
+                                  </button>
+                                </div>
+                              </>
+                            ) : (
+                              <div className="gear-slot-empty-body">
+                                <span className="muted">Ô trống</span>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm"
+                                  disabled={isAway || matchingInWarehouse === 0}
+                                  onClick={() => setEquipSlotPicker(isPicking ? null : key)}
+                                >
+                                  {matchingInWarehouse === 0 ? 'Kho trống' : isPicking ? 'Đóng' : `Chọn trong kho (${matchingInWarehouse})`}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
 
-              {availableGear.length > 0 && (
-                <div className="scav-equip-bar">
-                  <select
-                    className="field-select compact-select"
-                    value={equipGearId}
-                    disabled={isAway}
-                    onChange={e => setEquipGearId(e.target.value)}
-                  >
-                    {availableGear.map(g => (
-                      <option key={g.id} value={g.id}>
-                        {localizeGearName(g.name)} ({GEAR_SLOT_LABELS[g.slot] || g.slot})
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={isAway || !equipGearId || busyKey === 'equip'}
-                    onClick={() =>
-                      onAction(
-                        'equip',
-                        '/api/actions/station/equip',
-                        { scavengerId: s.id, gearId: equipGearId },
-                        `Đã gắn trang bị cho ${s.name}.`
-                      )
-                    }
-                  >
-                    Gắn trang bị
-                  </button>
-                </div>
-              )}
+                    {equipSlotPicker && (
+                      <div className="slot-picker-panel">
+                        <div className="card-head">
+                          <strong>Chọn {GEAR_SLOT_LABELS[equipSlotPicker]} từ kho Trạm ({pickerItems.length})</strong>
+                          <button type="button" className="btn btn-sm" onClick={() => setEquipSlotPicker(null)}>Đóng</button>
+                        </div>
+                        {pickerItems.length === 0 ? (
+                          <p className="muted">Không còn món {GEAR_SLOT_LABELS[equipSlotPicker]} rảnh trong kho.</p>
+                        ) : (
+                          <div className="slot-picker-list">
+                            {pickerItems.map((item) => {
+                              const aff = formatGearAffixes(item.affixes_json);
+                              const eqKey = `equip-${item.id}`;
+                              return (
+                                <div className="slot-picker-item" key={item.id}>
+                                  <div>
+                                    <strong>{localizeGearName(item.name)}</strong>{' '}
+                                    <span className="muted">({GEAR_RARITY_LABELS[item.rarity] || item.rarity} · Bền {item.durability}/{item.max_durability})</span>
+                                    {aff.length > 0 && (
+                                      <div className="gear-affix-chips">
+                                        {aff.map((a, idx) => <span key={idx} className="affix-chip">{a}</span>)}
+                                      </div>
+                                    )}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="btn btn-primary btn-sm"
+                                    disabled={isAway || busyKey === eqKey}
+                                    onClick={async () => {
+                                      await onAction(
+                                        eqKey,
+                                        '/api/actions/station/equip',
+                                        { scavengerId: s.id, gearId: item.id },
+                                        `Đã gắn ${localizeGearName(item.name)} cho ${s.name}.`
+                                      );
+                                      setEquipSlotPicker(null);
+                                    }}
+                                  >
+                                    Gắn vào ô
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </section>
 
             <section className="scav-card scav-care-card">
@@ -927,7 +1013,7 @@ export function ActivityDossier({
             {activeCraft&&<div className="station-job-banner"><strong>XƯỞNG ĐANG CHẾ TẠO · {RECIPE_LABELS[activeCraft.target_id]||itemName(activeCraft.meta?.output_item||activeCraft.target_id)}</strong><span>Còn {formatCountdown(Number(activeCraft.finishes_at_utc_ms),nowMs)}{formatRealRemaining(Number(activeCraft.finishes_at_utc_ms)-nowMs,timeScale)?` · ${formatRealRemaining(Number(activeCraft.finishes_at_utc_ms)-nowMs,timeScale)} ở ${timeScale}x`:''}</span><progress max="100" value={Math.min(100,Math.max(0,((nowMs-Number(activeCraft.started_at_utc_ms))/(Number(activeCraft.finishes_at_utc_ms)-Number(activeCraft.started_at_utc_ms)))*100))}/></div>}
             <div className="ledger-section">
               <div className="inventory-head-row">
-                <h3>Kho vật tư &amp; Trang bị tại trạm</h3>
+                <h3>Kho vật tư tại Trạm</h3>
                 <button
                   type="button"
                   className="btn btn-sm supply-jump-btn"
@@ -937,59 +1023,128 @@ export function ActivityDossier({
                 </button>
               </div>
               <div className="inventory-grid">
-                {(data.inventory ?? []).map((i: any) => (
-                  <div className="inventory-chip" key={i.item_id}>
-                    <span>{itemName(i.item_id)}</span>
-                    <strong>{i.quantity}</strong>
-                  </div>
-                ))}
-              </div>
-              {allGear.length > 0 && (
-                <div className="gear-list">
-                  {allGear.map(g => {
-                    const holder = g.is_equipped_by ? scavById.get(g.is_equipped_by) : null;
-                    const holderAway = Boolean(holder && holder.status !== 'IDLE');
-                    const needsRepair = Number(g.durability) < Number(g.max_durability);
-                    const repairGearKey = `repair-gear-store-${g.id}`;
-                    return (
-                    <div className="gear-row" key={g.id}>
-                      <span>
-                        <strong>{localizeGearName(g.name)}</strong> · {GEAR_SLOT_LABELS[g.slot] || g.slot} ({g.durability}/{g.max_durability})
-                      </span>
-                      <div className="gear-row-actions">
-                        <span className="muted">
-                          {holder ? `Đang mang: ${holder.name}` : 'Đang cất trong kho'}
-                        </span>
-                        {needsRepair && (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            disabled={holderAway || repairKitCount < 1 || busyKey === repairGearKey}
-                            title={
-                              holderAway
-                                ? 'Nhân sự đang ngoài hiện trường.'
-                                : repairKitCount < 1
-                                  ? 'Thiếu Bộ đồ nghề sửa trang bị trong kho.'
-                                  : `Dùng 1 Bộ đồ nghề sửa trang bị (còn ${repairKitCount})`
-                            }
-                            onClick={() =>
-                              onAction(
-                                repairGearKey,
-                                '/api/actions/station/repair-gear',
-                                { gearId: g.id },
-                                `Đã sửa ${localizeGearName(g.name)} (+${repairGearGain} độ bền).`
-                              )
-                            }
-                          >
-                            Sửa độ bền (+{repairGearGain})
-                          </button>
-                        )}
-                      </div>
+                {(data.inventory ?? [])
+                  .filter((i: any) => Number(i.quantity) > 0)
+                  .map((i: any) => (
+                    <div className="inventory-chip" key={i.item_id}>
+                      <span>{itemName(i.item_id)}</span>
+                      <strong>{i.quantity}</strong>
                     </div>
-                    );
-                  })}
-                </div>
-              )}
+                  ))}
+              </div>
+              {(() => {
+                const storedGear = allGear.filter((g) => !g.is_equipped_by);
+                const equippedGearAll = allGear.filter((g) => Boolean(g.is_equipped_by));
+                const damagedEligible = allGear.filter((g) => {
+                  if (Number(g.durability) >= Number(g.max_durability)) return false;
+                  const holder = g.is_equipped_by ? scavById.get(g.is_equipped_by) : null;
+                  return !holder || holder.status === 'IDLE';
+                });
+                const damagedAll = allGear.filter((g) => Number(g.durability) < Number(g.max_durability));
+                const filteredGear =
+                  gearFilter === 'stored'
+                    ? storedGear
+                    : gearFilter === 'equipped'
+                      ? equippedGearAll
+                      : gearFilter === 'damaged'
+                        ? damagedAll
+                        : allGear;
+                return (
+                  <div className="warehouse-gear-block">
+                    <div className="warehouse-gear-head">
+                      <h4>Kho Trang bị ({allGear.length} món)</h4>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={damagedEligible.length === 0 || repairKitCount < 1 || busyKey === 'repair-all-gear'}
+                        title={
+                          damagedEligible.length === 0
+                            ? 'Không có trang bị hư hại nào đang ở Trạm.'
+                            : repairKitCount < 1
+                              ? 'Thiếu Bộ đồ nghề sửa trang bị trong kho.'
+                              : `Dùng tối đa ${repairKitCount} Bộ đồ nghề để sửa nhanh các trang bị hư hại tại Trạm.`
+                        }
+                        onClick={() =>
+                          onAction(
+                            'repair-all-gear',
+                            '/api/actions/station/repair-all-gear',
+                            {},
+                            'Đã sửa hàng loạt trang bị hư hại tại Trạm 09.'
+                          )
+                        }
+                      >
+                        {busyKey === 'repair-all-gear'
+                          ? 'Đang sửa...'
+                          : `Sửa tất cả trang bị (${damagedEligible.length} hư · có ${repairKitCount} đồ nghề)`}
+                      </button>
+                    </div>
+                    <div className="warehouse-filter-bar" role="tablist" aria-label="Lọc kho trang bị">
+                      <button type="button" role="tab" aria-selected={gearFilter === 'stored'} className={`btn btn-sm ${gearFilter === 'stored' ? 'is-active' : ''}`} onClick={() => setGearFilter('stored')}>
+                        Trong kho ({storedGear.length})
+                      </button>
+                      <button type="button" role="tab" aria-selected={gearFilter === 'equipped'} className={`btn btn-sm ${gearFilter === 'equipped' ? 'is-active' : ''}`} onClick={() => setGearFilter('equipped')}>
+                        Đang mang ({equippedGearAll.length})
+                      </button>
+                      <button type="button" role="tab" aria-selected={gearFilter === 'damaged'} className={`btn btn-sm ${gearFilter === 'damaged' ? 'is-active' : ''}`} onClick={() => setGearFilter('damaged')}>
+                        Cần sửa ({damagedAll.length})
+                      </button>
+                      <button type="button" role="tab" aria-selected={gearFilter === 'all'} className={`btn btn-sm ${gearFilter === 'all' ? 'is-active' : ''}`} onClick={() => setGearFilter('all')}>
+                        Tất cả ({allGear.length})
+                      </button>
+                    </div>
+                    {filteredGear.length === 0 ? (
+                      <p className="muted">Không có trang bị nào trong nhóm này.</p>
+                    ) : (
+                      <div className="warehouse-gear-grid">
+                        {filteredGear.map((g) => {
+                          const holder = g.is_equipped_by ? scavById.get(g.is_equipped_by) : null;
+                          const holderAway = Boolean(holder && holder.status !== 'IDLE');
+                          const needsRepair = Number(g.durability) < Number(g.max_durability);
+                          const broken = Number(g.durability) <= 0;
+                          const affixes = formatGearAffixes(g.affixes_json);
+                          const repairGearKey = `repair-gear-store-${g.id}`;
+                          return (
+                            <article className={`warehouse-gear-card ${broken ? 'is-broken' : ''}`} key={g.id}>
+                              <div className="card-head">
+                                <strong>{localizeGearName(g.name)}</strong>
+                                <span className={`gear-loc-badge ${holder ? 'is-equipped' : 'is-stored'}`}>
+                                  {holder ? `Mang: ${holder.name}` : 'TRONG KHO'}
+                                </span>
+                              </div>
+                              <div className="meta-line">
+                                {GEAR_SLOT_LABELS[normalizeSlotKey(g.slot)] || g.slot} · {GEAR_RARITY_LABELS[g.rarity] || g.rarity} · Độ bền{' '}
+                                <strong className={broken ? 'cost-shortage' : ''}>{g.durability}/{g.max_durability}</strong>
+                              </div>
+                              {affixes.length > 0 && (
+                                <div className="gear-affix-chips">
+                                  {affixes.map((a, idx) => <span key={idx} className="affix-chip">{a}</span>)}
+                                </div>
+                              )}
+                              {needsRepair && (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm"
+                                  disabled={holderAway || repairKitCount < 1 || busyKey === repairGearKey}
+                                  onClick={() =>
+                                    onAction(
+                                      repairGearKey,
+                                      '/api/actions/station/repair-gear',
+                                      { gearId: g.id },
+                                      `Đã sửa ${localizeGearName(g.name)} (+${repairGearGain} độ bền).`
+                                    )
+                                  }
+                                >
+                                  {holderAway ? 'Đang ngoài thực địa' : `Sửa (+${repairGearGain})`}
+                                </button>
+                              )}
+                            </article>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
             <div className="dossier-sheet">
               <h3>Xưởng chế tạo (Bàn Chế Tạo cấp {workbenchLevel})</h3>
@@ -1177,39 +1332,45 @@ export function ActivityDossier({
                                 Tính cách: <strong>{personalityLabels[r.personality] || r.personality}</strong> · Niềm tin <strong>{r.trust}</strong> · Trung thành <strong>{r.loyalty}</strong>
                               </p>
                               <p className="resident-origin">{r.origin}</p>
-                              <div className="resident-needs">
-                                <span>Nghỉ ngơi {r.needs?.rest ?? 80}</span>
-                                <span>An toàn {r.needs?.safety ?? 75}</span>
-                                <span>Nhu yếu {r.needs?.supply ?? 80}</span>
-                              </div>
                               {myRels.length > 0 && (
                                 <p className="meta-line">Quan hệ: {myRels.join(' · ')}</p>
                               )}
                             </div>
                           </div>
                           <div className="resident-assign-row">
-                            <label htmlFor={`role-${r.id}`}>Phân công:</label>
-                            <select
-                              id={`role-${r.id}`}
-                              className="field-select compact-select"
-                              value={r.job_role}
-                              disabled={busyKey === busyId || !['ACTIVE', 'INJURED'].includes(r.status)}
-                              onChange={(e) =>
-                                onAction(
-                                  busyId,
-                                  `/api/actions/residents/${r.id}/assign`,
-                                  { jobRole: e.target.value },
-                                  `Đã phân công ${r.name} đảm nhận ${rolesCat[e.target.value]?.name || e.target.value}.`,
-                                )
-                              }
-                            >
-                              {Object.entries(rolesCat).map(([roleKey, roleDef]) => (
-                                <option key={roleKey} value={roleKey} disabled={r.status === 'INJURED' && roleKey !== 'RESTING'}>
-                                  {roleDef.name}
-                                </option>
-                              ))}
-                            </select>
-                            <small className="meta-line">{rolesCat[r.job_role]?.summary || ''}</small>
+                            <span className="resident-area-label">Khu vực làm việc tại Trạm 09:</span>
+                            {r.status === 'INJURED' ? (
+                              <small className="action-lock-reason">Đang điều dưỡng do bị thương khi thủ Trạm — sẽ tự trở lại làm việc sau khi hồi phục.</small>
+                            ) : (
+                              <>
+                                <div className="resident-area-pills">
+                                  {(['MAINTENANCE', 'MEDICAL', 'LOGISTICS', 'FARM_WATER', 'GUARD'] as const).map((roleKey) => {
+                                    const roleDef = rolesCat[roleKey];
+                                    const activeArea = r.job_role === roleKey;
+                                    return (
+                                      <button
+                                        key={roleKey}
+                                        type="button"
+                                        className={`btn btn-sm resident-area-btn ${activeArea ? 'is-active' : ''}`}
+                                        disabled={busyKey === busyId || r.status !== 'ACTIVE' || activeArea}
+                                        title={roleDef?.summary || ''}
+                                        onClick={() =>
+                                          onAction(
+                                            busyId,
+                                            `/api/actions/residents/${r.id}/assign`,
+                                            { jobRole: roleKey },
+                                            `Đã điều chuyển ${r.name} sang ${roleDef?.name || roleKey}.`,
+                                          )
+                                        }
+                                      >
+                                        {roleDef?.name || roleKey}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                <small className="meta-line">{rolesCat[r.job_role]?.summary || ''}</small>
+                              </>
+                            )}
                           </div>
                         </article>
                       );
