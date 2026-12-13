@@ -1,4 +1,4 @@
-# T09 — TRẠM 09: BẢNG ĐIỀU PHỐI TASK & LỘ TRÌNH NÂNG CẤP (`M11` → `M14`)
+# T09 — TRẠM 09: BẢNG ĐIỀU PHỐI TASK & LỘ TRÌNH NÂNG CẤP (`M11` → `M15.3`)
 
 > **Tài liệu tối cao (Source of Truth):** Mọi thiết kế, schema, logic mô phỏng và văn bản đều phải tuân thủ bất biến tại [00-T09-MASTER-CORE.md](00-T09-MASTER-CORE.md), đối chiếu cùng [01-world-design.md](01-world-design.md), [Gamecore.md](Gamecore.md), [GAME_BUILD_SPEC.md](GAME_BUILD_SPEC.md) và [12file.md](12file.md).
 
@@ -6,13 +6,15 @@
 
 ## 1. Trạng thái Hiện tại (Current Status)
 
-- **Nhánh Git & Commit nền:** `main` @ `8aa08c9` (`feat(m10.1): add 1-click suggested quick-resupply bar & update README`)
-- **Các mốc đã hoàn tất (`M1` → `M10.1`):**
+- **Nhánh Git & Commit mới nhất:** `main` @ `cef93d6` (`M15.3` — Open Ledger UI, Vietnamese typography, scene/portrait art & 3-leg encounter rates)
+- **Các mốc đã hoàn tất (`M1` → `M15.3`):**
   - `M1–M4`: Core Engine (SQLite WAL, Deterministic RNG, Append-only Event Ledger + 6 `leadership_tags`, Floor 10 / Wake 20 hysteresis, Threat/Crisis Stage 1→2, Scavenger Autonomy 12h/24h, External NPCs, 14 YAML configs + Zod validator).
   - `M5–M6.1`: Web Companion (Sepia Bunker Dossier), Timeline FSM đóng băng ETA khi `WAITING_ORDER`, Nhật ký hành trình theo thời gian, Tab Chế tạo, Di sản (`Corpse Beacon`) & Audio playlist.
   - `M7–M8`: Hiển thị chi phí nâng cấp & điều kiện mở khu vực, bể ứng viên tuyển mộ xoay vòng 12h (`recruit_pool_candidates`), hàng đợi thi công nâng cấp & chế tạo theo thời gian thực (`station_jobs`).
   - `M9`: Xác thực Chỉ huy (HttpOnly cookie), giải ngũ Scavenger, chân dung 1:1, icon chế tạo, unlock audio trên mobile.
   - `M10–M10.1`: Android installable PWA, VAPID Web Push + Background timeline ticker, Tiếp tế Trạm 09 từ kho (kèm thanh gợi ý 1-click) & sửa độ bền trang bị bằng `repair_kit`.
+  - `M11–M14.11`: WebP optimization (`@fastify/compress`, 7d cache), Passive Base Recovery, Scavenger `R/SR/SSR` + Awakening risk/pity, Weather 5 modifiers + RSS/LLM Web Config + Sổ Kiểm Kê Vật Tư + FX 2 lớp, Cư dân Boong-ke, Combat 2 lớp, Xung đột nội bộ, Tư pháp `Case Facts`, Bản sắc Trạm 09 & 3 hồi kết Tháp Phát Sóng.
+  - `M15–M15.3`: Nhà Chính `command_core` World Tier 1–10, 11 Công trình Cấp 1–10, Thức Tỉnh 10 bậc, Tỷ lệ 1:3 (`2→24` : `6→72`), Sổ Tay Sinh Vật 12 loài × 4 bậc Fog-of-War, Kỳ ngộ 3 chặng theo xác suất (`35% / zone_chance+25% / 30%`), Đại tu thị giác Hồ sơ mở (`83→21` border 4 cạnh, 3 tầng dấu mộc, bỏ nền màu nguyên liệu), cặp font chuẩn tiếng Việt (`Lora` + `JetBrains Mono`), đồng bộ hình ảnh/chân dung & Danh sách kiểm kê trang bị 5 dòng.
 - **Database Migration cuối cùng hiện có:** `src/db/migrations/021_m15_world_tier_bestiary.sql`
   - **Bắt buộc:** Mọi migration mới tiếp theo bắt đầu `022_` trở đi. Không sửa các migration `001_`–`021_` đã áp dụng.
 - **Trạng thái Ảnh minh họa (`web/public/assets/sketches/`):**
@@ -25,10 +27,10 @@
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
 - **Ngày cập nhật:** 2026-12-13
-- **Trạng thái hiện tại:** **HOÀN TẤT `M15` + `ASSETS-M15` (Nhà Chính `command_core` World Tier 1–10, 11 Công trình Cấp 1–10, Thức Tỉnh 10 Bậc, Tỷ lệ 1:3 Scavenger:Cư dân `2→24` : `6→72`, Sổ Tay Sinh Vật 12 loài × 4 bậc Fog-of-War & Kỳ ngộ 3 chặng `OUTBOUND/EXPLORE/RETURN`)**.
+- **Trạng thái hiện tại:** **HOÀN TẤT `M15` → `M15.3` + `ASSETS-M15`** (Nhà Chính `command_core` World Tier 1–10, 11 Công trình Cấp 1–10, Thức Tỉnh 10 Bậc, Tỷ lệ 1:3, Sổ Tay Sinh Vật 12 loài × 4 bậc Fog-of-War, Kỳ ngộ 3 chặng theo xác suất tự nhiên `35% / zone_chance+25% / 30%`, Đại tu thị giác Hồ sơ mở không lạm dụng hộp/dấu mộc, cặp font tiếng Việt `Lora` + `JetBrains Mono`, sửa responsive tablet/mobile, gắn đủ ảnh hiện trường/chân dung & Danh sách kiểm kê trang bị 5 dòng).
 - **Trạng thái `ASSETS-M15`:** **HOÀN TẤT `13/13` ảnh mới** (`12/12` Bestiary + `command_core.webp`) — tổng `62` file `.webp` (`3.77 MB`), `0` lỗi 404.
-- **Mốc / Task ID đang mở:** Toàn bộ lộ trình `M1` → `M15` đã hoàn tất `100%`.
-- **Test / Build gần nhất:** `validate:config` PASS (18 YAML) · `typecheck` PASS · `npm test` PASS (33/33 files, **119/119 tests**) · `npm run build` PASS · `npm run simulate:balance` PASS · Headless Chrome CDP (`tools/m14_cdp_check.mjs`) PASS 100% ở `1440px` & `375px` (`0` lỗi 404/runtime, `overflowX: false`).
+- **Mốc / Task ID đang mở:** Toàn bộ lộ trình `M1` → `M15.3` đã hoàn tất `100%` (sẵn sàng mở `M16` khi có yêu cầu mới).
+- **Test / Build gần nhất (đo thực tế sau `M15.3`):** `validate:config` PASS (18 YAML) · `typecheck` PASS · `npm test` PASS (**33/33 files, 119/119 tests**) · `npm run build` PASS · `npm run simulate:balance` PASS.
 
 ---
 
@@ -306,6 +308,15 @@
 
 ---
 
+### M15 (Giai đoạn E) — World Tier 1–10, Sổ Tay Sinh Vật, Kỳ ngộ 3 Chặng & Đại tu Thị giác Hồ sơ mở (`M15` → `M15.3`)
+
+- [x] **`M15` + `ASSETS-M15` — Nhà Chính `command_core` (World Tier 1–10), 11 Công trình Cấp 1–10, Thức Tỉnh 10 Bậc, Tỷ lệ 1:3 (`2→24` : `6→72`), Sổ Tay Sinh Vật 12 loài × 4 bậc Fog-of-War, Kỳ ngộ 3 chặng & đủ `62` ảnh `.webp` (`3.77 MB`)**
+- [x] **`M15.1` — Đại tu thị giác Hồ sơ mở: gỡ lạm dụng border 4 cạnh (`83 → 21`), phân cấp 3 tầng dấu mộc (`.stamp` / `.status-tag` / `.meta-note`), bỏ nền màu bọc nguyên liệu & ô vuông quanh icon**
+- [x] **`M15.2` — Cặp font chuẩn tiếng Việt (`Lora` + `JetBrains Mono`), sửa responsive header & lưới nút tablet/mobile, thêm chân dung & ảnh hiện trường Tư pháp/Xung đột/Cảnh báo sớm, thu gọn Phiếu kết quả chuyến đi, bỏ câu đỏ lặp lại trên Công trình & cân bằng tỷ lệ kỳ ngộ 3 chặng (`35% / zone_chance+25% / 30%`)**
+- [x] **`M15.3` — Thay Sơ đồ Trang bị 5 ô chữ thập + người que bằng Danh sách Kiểm kê Quân nhu 5 dòng, gắn ảnh bối cảnh Tín hiệu Đài 09 / Tư pháp / Xưởng chế tạo (`workbench.webp`), thu gọn nút mở Tư pháp & giải thích bản chất 4 phương án chỉ thị thực địa**
+
+---
+
 ## 5. Bảng Theo dõi Tổng quan (Milestone Tracker)
 
 | Mốc | Giai đoạn | Trọng tâm | Trạng thái | Tiến độ Subtasks |
@@ -314,5 +325,7 @@
 | **`M11`** | **Giai đoạn A** | UX Boong-ke, Dọn Wall-of-text, Tối ưu Ảnh & Tự hồi phục | Hoàn tất | `6 / 6` |
 | **`M12`** | **Giai đoạn B** | Scavenger `R/SR/SSR`, Thức Tỉnh & Cân bằng Chiến đấu | Hoàn tất | `6 / 6` |
 | **`M13` + `M13.9–11`** | **Giai đoạn C** | RSS/LLM Web Config, Sóng ngắn đếm ngược, Sổ Kiểm Kê Vật Tư, Story Tapes, Blind Vault, 10 Chân dung đa dạng & FX Thời tiết 2 lớp | Hoàn tất | `100%` |
-| **`M14`** | **Giai đoạn D** | Dân cư, Thủ Trạm 2 lớp, Xung đột & Station Identity | Hoàn tất | `6 / 6` |
+| **`M14` + `M14.7–11`** | **Giai đoạn D** | Dân cư, Thủ Trạm 2 lớp, Xung đột, Tư pháp, Station Identity & Bậc đột biến | Hoàn tất | `100%` |
 | **`ASSETS-FINAL`** | Bổ sung | `mechanic` & `night_guard` (`30/30` gốc) + 10 ảnh đa dạng (`40` `.webp`) | Hoàn tất | `1 / 1` |
+| **`M15` + `ASSETS-M15`** | **Giai đoạn E** | World Tier 1–10, Bestiary 12 loài Fog-of-War, 3 chặng, `62` ảnh `.webp` | Hoàn tất | `100%` |
+| **`M15.1` → `M15.3`** | **Hoàn thiện UX/UI** | Hồ sơ mở không lạm dụng hộp/dấu mộc, Font Việt `Lora/JetBrains Mono`, Responsive, Ảnh hiện trường/chân dung, Kiểm kê 5 dòng & Tỷ lệ 3 chặng | Hoàn tất | `3 / 3` |
