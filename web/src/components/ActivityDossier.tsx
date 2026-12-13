@@ -28,7 +28,7 @@ import {
   localizeGearName,
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
-import { BuildingSketchIcon, CraftOutputIcon, GearSlotIcon, TacticalSilhouette } from './CraftOutputIcon';
+import { CraftOutputIcon, GearSlotIcon, TacticalSilhouette } from './CraftOutputIcon';
 import { InvestigationPanel } from './InvestigationPanel';
 import { computeSuggestedResupply } from '../lib/resupply';
 import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
@@ -823,7 +823,6 @@ export function ActivityDossier({
           const totalBuildings = (data.station.buildings ?? []).length;
           const scavCapText = data.recruitment?.unlimited ? '∞' : String(data.recruitment?.max_living ?? 6);
           const resCapText = data.community?.unlimited_capacity ? '∞' : String(data.community?.capacity ?? 4);
-          const STARTER_BUILDING_ART = new Set(['radio_station', 'water_purifier', 'hydroponic_garden', 'workbench', 'solar_grid']);
 
           const stationControlPanel = (
             <section className={`resupply-panel station-control-panel ${anyLowResource ? 'is-urgent' : ''}`} aria-label="Điều phối 4 Tài nguyên Trạm 09">
@@ -1085,11 +1084,7 @@ export function ActivityDossier({
                 }).join(' · ')||'Không có hiệu quả tăng thêm';
                 return (
                   <article className={`folio-entry building-card ${isNotBuilt ? 'is-unbuilt' : ''}`} key={b.building_id}>
-                    {STARTER_BUILDING_ART.has(b.building_id) ? (
-                      <SketchFrame category="buildings" id={b.building_id} title={name} compact />
-                    ) : (
-                      <BuildingSketchIcon buildingId={b.building_id} label={name} />
-                    )}
+                    <SketchFrame category="buildings" id={b.building_id} title={name} compact />
                     <div className="building-body">
                       <div className="card-head">
                         <h3>{name}</h3>

@@ -152,6 +152,8 @@ describe('M14.9 Expanded 10 Buildings, Unlimited Population Scaling & Real Resou
   it('supports active Radio Broadcast Survivor Call API and applies medical_bay & barracks recovery bonuses', async () => {
     db = new GameDatabase(':memory:');
     app = buildServer({ db, clock: () => START, logger: false });
+    await app.inject({ method: 'GET', url: '/api/state' });
+    db.db.prepare("DELETE FROM wanderer_arrivals WHERE world_id='station-09'").run();
     db.db.prepare("UPDATE base_resources SET power=50 WHERE world_id='station-09'").run();
 
     const callRes = await app.inject({ method: 'POST', url: '/api/actions/station/broadcast-call' });

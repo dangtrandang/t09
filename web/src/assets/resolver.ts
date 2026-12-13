@@ -49,6 +49,11 @@ const KNOWN_SKETCHES: Record<SketchCategory, ReadonlySet<string>> = {
     'hydroponic_garden',
     'workbench',
     'solar_grid',
+    'living_quarters',
+    'barracks',
+    'medical_bay',
+    'storage_depot',
+    'bunker_fortification',
   ]),
 };
 

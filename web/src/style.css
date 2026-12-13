@@ -4943,24 +4943,11 @@ pre {
 }
 
 .building-card.is-unbuilt {
-  border-style: dashed;
-  background: rgba(246, 241, 229, 0.72);
+  background: rgba(246, 241, 229, 0.85);
 }
 
-.building-svg-frame {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #EFE7D4;
-  border: 1px solid var(--rule-strong);
-  color: #3b3328;
-  padding: 10px;
-  min-height: 92px;
-}
-
-.building-svg-frame svg {
-  width: 66px;
-  height: 66px;
+.building-card.is-unbuilt .sketch-img {
+  opacity: 0.88;
 }
 
 @media (max-width: 720px) {

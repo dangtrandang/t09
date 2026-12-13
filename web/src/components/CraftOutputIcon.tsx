@@ -234,47 +234,6 @@ export function GearSlotIcon({ slot }: { slot: 'weapon' | 'helmet' | 'armor' | '
   );
 }
 
-export function BuildingSketchIcon({ buildingId, label }: { buildingId: string; label: string }) {
-  return (
-    <div className={`sketch-frame is-compact building-svg-frame bldg-${buildingId}`} role="img" aria-label={`Sơ đồ ${label}`}>
-      <svg viewBox="0 0 80 80" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {buildingId === 'living_quarters' && (
-          <>
-            <path d="M12 64V34l28-18 28 18v30H12z" />
-            <rect x="22" y="42" width="12" height="10" />
-            <rect x="46" y="42" width="12" height="10" />
-            <path d="M35 64V50h10v14M18 64h44M26 24h28" />
-          </>
-        )}
-        {buildingId === 'barracks' && (
-          <>
-            <path d="M10 62h60M16 62V30h48v32M12 30l28-14 28 14" />
-            <path d="M25 41h30M25 51h30M40 22v6M34 62V46h12v16" />
-          </>
-        )}
-        {buildingId === 'medical_bay' && (
-          <>
-            <rect x="14" y="20" width="52" height="44" rx="3" />
-            <path d="M40 29v26M27 42h26M22 20v-6h36v6" />
-          </>
-        )}
-        {buildingId === 'storage_depot' && (
-          <>
-            <path d="M12 28 40 16l28 12v36H12V28z" />
-            <path d="M12 38h56M24 38v26M56 38v26M34 48h12M34 56h12" />
-          </>
-        )}
-        {buildingId === 'bunker_fortification' && (
-          <>
-            <path d="M12 64V24h12v8h10v-8h12v8h10v-8h12v40H12z" />
-            <path d="M30 64V44a10 10 0 0 1 20 0v20M18 44h6M56 44h6" />
-          </>
-        )}
-      </svg>
-    </div>
-  );
-}
-
 export function TacticalSilhouette({
   gender = 'male',
   filledSlots,

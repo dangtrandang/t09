@@ -16,7 +16,7 @@
 - **Database Migration cuối cùng hiện có:** `src/db/migrations/020_m14_8_gender_and_case_deadline.sql`
   - **Bắt buộc:** Mọi migration mới tiếp theo bắt đầu `021_` trở đi. Không sửa các migration `001_`–`020_` đã áp dụng.
 - **Trạng thái Ảnh minh họa (`web/public/assets/sketches/`):**
-  - Đã hoàn tất **`40` ảnh `.webp`** (đủ **`30/30` slot gốc** gồm cả `mechanic.webp` & `night_guard.webp`, cộng thêm **`10` chân dung Scavenger đa dạng** `diverse_01.webp` → `diverse_10.webp`; tổng dung lượng **`1.82 MB`**, `0` lỗi 404).
+  - Đã hoàn tất **`45` ảnh `.webp`** (đủ **`10/10` công trình**, `8/8` khu vực, `4/4` NPC, `3/3` đe dọa, `1/1` Station, `9` Scavenger gốc + **`10` chân dung Scavenger đa dạng** `diverse_01.webp` → `diverse_10.webp`; tổng dung lượng **`2.39 MB`**, `0` lỗi 404).
 
 ---
 
