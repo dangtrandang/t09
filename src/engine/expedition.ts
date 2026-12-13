@@ -666,10 +666,10 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
     return db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(e.id);
   };
 
-  // LEG 1: OUTBOUND (25% progress)
+  // LEG 1: OUTBOUND (25% progress) — 35% chance of an event, 65% quiet travel
   if (phase === 'TRAVELING_OUT' && nowUtcMs >= outboundAt && !hasLeg('OUTBOUND')) {
     const leg1Roll = rng.int(1, 100, 'leg1-event', e.id, 0);
-    if (leg1Roll <= 32) {
+    if (leg1Roll <= 12) {
       const roadPool = ['scrap_metal', 'clean_water', 'canned_food', 'cloth'];
       const foundId = rng.pick(roadPool, 'leg1-item', e.id, 1);
       const qty = rng.int(1, 2, 'leg1-qty', e.id, 2);
@@ -688,9 +688,9 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
       phase = 'EXPLORING';
       log.push({ at: outboundAt, type: 'PHASE', phase });
       mutated = true;
-    } else if (leg1Roll <= 50 && pauseCount() < 2) {
+    } else if (leg1Roll <= 20 && pauseCount() < 2) {
       return triggerEncounterPause('OUTBOUND', 'EXPLORING', outboundAt, `${e.id}:outbound`);
-    } else if (leg1Roll <= 68) {
+    } else if (leg1Roll <= 28) {
       const cutMs = Math.round(duration * 0.1);
       eta = Math.max(outboundAt + 60_000, eta - cutMs);
       const ev = {
@@ -706,7 +706,7 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
       phase = 'EXPLORING';
       log.push({ at: outboundAt, type: 'PHASE', phase });
       mutated = true;
-    } else if (leg1Roll <= 84) {
+    } else if (leg1Roll <= 35) {
       const scav = db.db.prepare('SELECT hp, radiation FROM scavengers WHERE id=?').get(e.scavenger_id) as any;
       if (scav) {
         const nextRad = Math.min(100, Number(scav.radiation ?? 0) + 2);
@@ -736,7 +736,6 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
         detail: `Đội đã tiếp cận rìa ngoài ${zone.name} an toàn.`,
       };
       legEvents.push(ev);
-      log.push({ type: 'LEG_EVENT', ...ev });
       phase = 'EXPLORING';
       log.push({ at: outboundAt, type: 'PHASE', phase });
       mutated = true;
@@ -747,7 +746,7 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
     mutated = true;
   }
 
-  // LEG 2: EXPLORING (55% progress)
+  // LEG 2: EXPLORING (55% progress) — encounter by zone_chance, vault, or 25% hidden cache; otherwise quiet sweep
   if (phase === 'EXPLORING' && nowUtcMs >= exploreAt && !hasLeg('EXPLORE')) {
     if (pauseCount() < 2 && rng.next('encounter', e.id, 0) < zone.encounter_chance) {
       return triggerEncounterPause('EXPLORE', 'RETURNING', exploreAt, e.id);
@@ -783,19 +782,31 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
         );
       return db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(e.id);
     }
-    const bonusItem = weightedLoot(zone, rng, `${e.id}:explore-bonus`, 9);
-    stagedLoot = mergeLootEntries([...stagedLoot, { item_id: bonusItem.item_id, qty: 1, source: 'explore_find' }]);
-    const ev = {
-      leg: 'EXPLORE',
-      kind: 'DISCOVERY',
-      paused: false,
-      at: exploreAt,
-      title: `Khảo sát khoang khuất tại ${zone.name}`,
-      detail: `Tránh được mối đe dọa chính và tìm thấy thêm ${itemLabel(bonusItem.item_id)} ×1.`,
-      items: [{ item_id: bonusItem.item_id, qty: 1 }],
-    };
-    legEvents.push(ev);
-    log.push({ type: 'LEG_EVENT', ...ev });
+    const leg2BonusRoll = rng.int(1, 100, 'leg2-bonus', e.id, 0);
+    if (leg2BonusRoll <= 25) {
+      const bonusItem = weightedLoot(zone, rng, `${e.id}:explore-bonus`, 9);
+      stagedLoot = mergeLootEntries([...stagedLoot, { item_id: bonusItem.item_id, qty: 1, source: 'explore_find' }]);
+      const ev = {
+        leg: 'EXPLORE',
+        kind: 'DISCOVERY',
+        paused: false,
+        at: exploreAt,
+        title: `Khảo sát khoang khuất tại ${zone.name}`,
+        detail: `Tìm thấy thêm ${itemLabel(bonusItem.item_id)} ×1.`,
+        items: [{ item_id: bonusItem.item_id, qty: 1 }],
+      };
+      legEvents.push(ev);
+      log.push({ type: 'LEG_EVENT', ...ev });
+    } else {
+      legEvents.push({
+        leg: 'EXPLORE',
+        kind: 'QUIET',
+        paused: false,
+        at: exploreAt,
+        title: `Thu gom ổn định tại ${zone.name}`,
+        detail: `Không phát sinh biến cố tại điểm thám hiểm.`,
+      });
+    }
     phase = 'RETURNING';
     log.push({ at: exploreAt, type: 'PHASE', phase });
     mutated = true;
@@ -805,12 +816,12 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
     mutated = true;
   }
 
-  // LEG 3: RETURNING (82% progress)
+  // LEG 3: RETURNING (82% progress) — 30% chance of an event, 70% quiet return
   if (phase === 'RETURNING' && nowUtcMs >= returnAt && !hasLeg('RETURN')) {
     const leg3Roll = rng.int(1, 100, 'leg3-event', e.id, 0);
-    if (leg3Roll <= 26 && pauseCount() < 2) {
+    if (leg3Roll <= 12 && pauseCount() < 2) {
       return triggerEncounterPause('RETURN', 'RETURNING', returnAt, `${e.id}:return`);
-    } else if (leg3Roll <= 62) {
+    } else if (leg3Roll <= 22) {
       const salvagePool = ['clean_water', 'canned_food', 'battery_cell', 'scrap_metal', 'cloth'];
       const salvageId = rng.pick(salvagePool, 'leg3-item', e.id, 1);
       stagedLoot = mergeLootEntries([...stagedLoot, { item_id: salvageId, qty: 1, source: 'return_salvage' }]);
@@ -826,7 +837,7 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
       legEvents.push(ev);
       log.push({ type: 'LEG_EVENT', ...ev });
       mutated = true;
-    } else if (leg3Roll <= 80) {
+    } else if (leg3Roll <= 30) {
       const ev = {
         leg: 'RETURN',
         kind: 'HAZARD',
@@ -848,7 +859,6 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
         detail: `Tín hiệu dẫn đường Trạm 09 ổn định suốt chặng về.`,
       };
       legEvents.push(ev);
-      log.push({ type: 'LEG_EVENT', ...ev });
       mutated = true;
     }
   }

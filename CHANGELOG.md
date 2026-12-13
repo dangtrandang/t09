@@ -4,6 +4,25 @@ Tất cả các thay đổi đáng chú ý qua từng phiên bản / cột mốc
 
 ---
 
+## [M15.2] — 2026-12-13
+### Đã thay đổi
+- **Sửa triệt để lỗi font tiếng Việt (`web/src/style.css`, `web/index.html`):**
+  - Thay `Newsreader` (thiếu subset `vietnamese`) & `IBM Plex Mono` bằng cặp font hỗ trợ **100% dấu tiếng Việt**: **`Lora`** (serif hồ sơ/tiêu đề) + **`JetBrains Mono`** (mono kỹ thuật/số liệu), kèm `preconnect` Google Fonts.
+- **Sửa layout responsive Tablet & Mobile (`TopCommandBar.tsx`, `style.css`):**
+  - Xóa khoảng trống dọc ~200px dưới bản tin thời tiết trên mobile (do `flex-basis: 380px` của `.brand-block` khi `command-bar-top` stack dọc).
+  - Chuyển cụm nút điều phối nhanh (`.station-quick-actions`) sang **CSS Grid 2 cột đều nhau** trên tablet & mobile (`<= 900px`), gom 2 nút mở ngăn (`Chi tiết áp lực ▾`, `Nạp lẻ từng món ▾`) thành cụm `.station-drawer-toggles` cân đối, và cho `.card-head` tự `flex-wrap: wrap` (khắc phục lỗi bóp chữ ở *Bản sắc Trạm 09* và *Hồi kết* trên mobile).
+- **Nâng cấp khả năng đọc & minh họa trực quan trên Khay Việc Cần Ký, Công trình, Sổ Tay & Tư pháp (`PriorityDesk.tsx`, `ActivityDossier.tsx`, `InvestigationPanel.tsx`):**
+  - **Thẻ `CHỜ CHỈ THỊ`:** tách rõ khối Scavenger + Thời gian chờ, tách hàng tên địch/bậc đột biến và thanh tương quan chiến lực sáng rõ trên nền nâu sẫm, thêm khoảng thở cho đặc tính/điểm yếu.
+  - **Thẻ Công trình & Nhà Chính:** bỏ dòng cảnh báo đỏ lặp lại bên dưới nút khi nút đã hiển thị `Cần Nhà Chính Cấp X` hoặc `Thiếu vật tư` (và chi phí phía trên đã tô đỏ rõ món thiếu).
+  - **Sổ Tay Sinh Vật (`Bestiary`):** cấu trúc lại dải chỉ số mono + bảng nhãn–giá trị 2 cột (`Đặc tính`, `Điểm yếu`, `Địa bàn`, `Vật phẩm rơi`).
+  - **Người xin trú, Xung đột nội bộ & Cảnh báo sớm:** tách bảng nhãn–giá trị + icon vật phẩm mang theo; gắn ảnh bối cảnh riêng (Xung đột dùng ảnh NPC/công trình nội bộ + avatar cư dân liên quan, không trùng ảnh phe địch của Cảnh báo sớm); Cảnh báo sớm gắn ảnh phe địch + thanh tiến độ áp lực + giải thích rõ hậu quả chạm mốc và tác dụng phòng ngừa.
+  - **Phiếu kết quả chuyến đi vừa về:** gắn chân dung Scavenger `64×64`, đưa chiến lợi phẩm (có icon) và biến động chỉ số lên trên, thu gọn Nhật ký hành trình vào mục mở rộng `<details>`.
+  - **Tư pháp (`InvestigationPanel.tsx`):** thêm **ảnh hiện trường vụ án** theo địa điểm/loại án, **chân dung `52×52`** cho từng người liên quan ở bước Đối chất và avatar tròn trên nút Chọn nghi phạm.
+- **Cân bằng tỷ lệ nổ kỳ ngộ 3 chặng thực địa (`src/engine/expedition.ts`):**
+  - Chuyển từ nổ sự kiện gần như 100% mỗi chặng sang xác suất tự nhiên: **Đường đi (`OUTBOUND`) `35%`** · **Điểm đến (`EXPLORE`)** theo `encounter_chance` khu vực / Blind Vault / `25%` khoang khuất · **Đường về (`RETURN`) `30%`**; các chặng êm ả không còn spam nhật ký hành trình (`tests/m15_world_tier_bestiary_3leg.test.ts` PASS 4/4).
+
+---
+
 ## [M15.1] — 2026-12-13
 ### Đã thay đổi
 - **Đại tu thị giác Hồ sơ mở — Gỡ lạm dụng border/hình hộp (`web/src/style.css`):**

@@ -1,13 +1,38 @@
 import React, { useEffect, useState } from 'react';
 import { formatCountdown, formatRealRemaining } from '../hooks/useLiveSimNow';
+import { SketchFrame } from './SketchFrame';
 
 interface InvestigationPanelProps {
   openCases: any[];
   closedCases: any[];
+  residents?: any[];
   nowMs: number;
   timeScale: number;
   busyKey: string | null;
   onAction: (key: string, url: string, body: Record<string, any>, successMsg: string) => Promise<void>;
+}
+
+function resolveCrimeSceneArt(activeCase: any): { id: string; label: string } {
+  const blob = `${activeCase?.title || ''} ${activeCase?.summary || ''} ${activeCase?.crime_type || ''} ${(activeCase?.evidence ?? []).map((e: any) => e.location).join(' ')}`.toLowerCase();
+  if (blob.includes('radio') || blob.includes('tần số') || blob.includes('tuồn tin') || activeCase?.crime_type === 'ESPIONAGE') {
+    return { id: 'radio_station', label: 'Hiện trường · Trạm Radio' };
+  }
+  if (blob.includes('kho') || blob.includes('vật tư') || blob.includes('trộm') || activeCase?.crime_type === 'THEFT') {
+    return { id: 'storage_depot', label: 'Hiện trường · Kho Dự Trữ' };
+  }
+  if (blob.includes('vườn') || blob.includes('thủy canh')) {
+    return { id: 'hydroponic_garden', label: 'Hiện trường · Vườn Thủy Canh' };
+  }
+  if (blob.includes('lọc nước')) {
+    return { id: 'water_purifier', label: 'Hiện trường · Máy Lọc Nước' };
+  }
+  if (blob.includes('trạm xá') || blob.includes('y tế')) {
+    return { id: 'medical_bay', label: 'Hiện trường · Trạm Xá' };
+  }
+  if (blob.includes('pin') || blob.includes('điện') || blob.includes('phá hoại') || activeCase?.crime_type === 'SABOTAGE') {
+    return { id: 'solar_grid', label: 'Hiện trường · Lưới Pin & Kỹ thuật' };
+  }
+  return { id: 'living_quarters', label: 'Hiện trường · Khu Sinh Hoạt' };
 }
 
 const SENTENCE_OPTIONS = [
@@ -21,6 +46,7 @@ const SENTENCE_OPTIONS = [
 export function InvestigationPanel({
   openCases,
   closedCases,
+  residents = [],
   nowMs,
   timeScale,
   busyKey,
@@ -32,6 +58,16 @@ export function InvestigationPanel({
   const interviews: any[] = activeCase?.interviews ?? [];
   const [accusedId, setAccusedId] = useState<string>(suspects[0]?.resident_id ?? '');
   const [sentence, setSentence] = useState<string>('RESTITUTION');
+
+  const portraitByResidentId = new Map<string, string>();
+  const portraitByResidentName = new Map<string, string>();
+  for (const r of residents) {
+    if (r?.id && r?.portrait_key) portraitByResidentId.set(r.id, r.portrait_key);
+    if (r?.name && r?.portrait_key) portraitByResidentName.set(r.name, r.portrait_key);
+  }
+  const getPortrait = (s: any) =>
+    s?.portrait_key || portraitByResidentId.get(s?.resident_id) || portraitByResidentName.get(s?.resident_name) || 'diverse_01';
+  const sceneArt = activeCase ? resolveCrimeSceneArt(activeCase) : null;
 
   useEffect(() => {
     if (suspects.length > 0 && !suspects.some((s) => s.resident_id === accusedId)) {
@@ -64,15 +100,27 @@ export function InvestigationPanel({
       ) : (
         <article className="dossier-sheet justice-active-case">
           <div className="justice-case-header">
-            <div>
-              <span className="stamp stamp-danger">{activeCase.crime_label}</span>
-              <h3>{activeCase.title}</h3>
-              <p className="card-desc">{activeCase.summary}</p>
-              {mainEvent && (
-                <p className="meta-line">
-                  <strong>Thời điểm:</strong> {mainEvent.time} — {mainEvent.event}
-                </p>
+            <div className="justice-scene-wrap">
+              {sceneArt && (
+                <SketchFrame
+                  category="buildings"
+                  id={sceneArt.id}
+                  fallbackId="living_quarters"
+                  title={activeCase.title}
+                  subtitle={sceneArt.label}
+                  compact
+                />
               )}
+              <div className="justice-case-summary">
+                <span className="stamp stamp-danger">{activeCase.crime_label}</span>
+                <h3>{activeCase.title}</h3>
+                <p className="card-desc">{activeCase.summary}</p>
+                {mainEvent && (
+                  <p className="meta-line">
+                    <strong>Thời điểm:</strong> {mainEvent.time} — {mainEvent.event}
+                  </p>
+                )}
+              </div>
             </div>
             <div className="justice-deadline-box">
               <span className="scav-kpi-label">Thời hiệu (72h)</span>
@@ -131,11 +179,22 @@ export function InvestigationPanel({
               {suspects.map((s: any) => {
                 const statement = interviews.find((i) => i.resident_id === s.resident_id);
                 const bKey = `question-${activeCase.id}-${s.resident_id}`;
+                const portraitId = getPortrait(s);
                 return (
                   <div className={`inv-card ${statement ? 'is-inspected' : ''}`} key={s.resident_id}>
-                    <div className="card-head">
-                      <strong>{s.resident_name}</strong>
-                      <span className="meta-line">{s.role}</span>
+                    <div className="inv-witness-head">
+                      <SketchFrame
+                        category="scavengers"
+                        id={portraitId}
+                        fallbackId="diverse_01"
+                        title={s.resident_name}
+                        subtitle={s.role}
+                        compact
+                      />
+                      <div className="inv-witness-id">
+                        <strong>{s.resident_name}</strong>
+                        <span className="meta-note">{s.role}</span>
+                      </div>
                     </div>
                     {statement ? (
                       <>
@@ -177,10 +236,16 @@ export function InvestigationPanel({
                     <button
                       key={s.resident_id}
                       type="button"
-                      className={`btn btn-sm ${accusedId === s.resident_id ? 'btn-primary' : ''}`}
+                      className={`btn btn-sm inv-suspect-btn ${accusedId === s.resident_id ? 'btn-primary' : ''}`}
                       onClick={() => setAccusedId(s.resident_id)}
                     >
-                      {s.resident_name} ({s.role})
+                      <img
+                        className="conflict-person-avatar"
+                        src={`/assets/sketches/scavengers/${getPortrait(s)}.webp`}
+                        alt=""
+                        loading="lazy"
+                      />
+                      <span>{s.resident_name} ({s.role})</span>
                     </button>
                   ))}
                 </div>

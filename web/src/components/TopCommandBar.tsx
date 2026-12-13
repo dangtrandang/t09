@@ -169,7 +169,6 @@ export function TopCommandBar({
             <span className={`day-period-badge is-${dayPeriod.toLowerCase()}`}>{dayPeriodLabel}</span>
             <span className="meta-note" title="Nâng Trung Tâm Chỉ Huy Trạm 09 để mở rộng Tầng Thế Giới (1–10)">World Cấp {worldTier}/{maxBuildingLevel}</span>
             {Number(data.world.time_scale || 1) > 1 && <span className="stamp stamp-danger">TỐC ĐỘ MÔ PHỎNG: {data.world.time_scale}x</span>}
-            <span className="meta-sep" aria-hidden="true">·</span>
             <div className="weather-trigger-wrap" ref={weatherRef}>
               <button
                 type="button"
@@ -375,7 +374,7 @@ export function TopCommandBar({
             {activeResupplyPlan.items.length > 0 && (
               <button
                 type="button"
-                className="btn btn-primary btn-sm"
+                className="btn btn-primary btn-sm station-quick-primary"
                 disabled={busyKey === 'quick-resupply'}
                 onClick={() => {
                   if (urgentPlan.items.length > 0 && onQuickResupply) {
@@ -423,23 +422,25 @@ export function TopCommandBar({
               {busyKey === 'broadcast-call' ? 'Đang phát sóng...' : `Phát sóng gọi dân (-${broadcastCost} Điện)`}
             </button>
 
-            <button
-              type="button"
-              className={`btn btn-sm ${pressureOpen ? 'is-open' : ''}`}
-              aria-expanded={pressureOpen}
-              onClick={() => setPressureOpen(v => !v)}
-            >
-              {pressureOpen ? 'Ẩn áp lực ▴' : 'Chi tiết áp lực ▾'}
-            </button>
+            <div className="station-drawer-toggles">
+              <button
+                type="button"
+                className={`btn btn-sm ${pressureOpen ? 'is-open' : ''}`}
+                aria-expanded={pressureOpen}
+                onClick={() => setPressureOpen(v => !v)}
+              >
+                {pressureOpen ? 'Ẩn áp lực ▴' : 'Chi tiết áp lực ▾'}
+              </button>
 
-            <button
-              type="button"
-              className={`btn btn-sm station-drawer-toggle ${manualResupplyOpen ? 'is-open' : ''}`}
-              aria-expanded={manualResupplyOpen}
-              onClick={() => setManualResupplyOpen(v => !v)}
-            >
-              {manualResupplyOpen ? 'Thu gọn nạp lẻ ▴' : 'Nạp lẻ từng món ▾'}
-            </button>
+              <button
+                type="button"
+                className={`btn btn-sm station-drawer-toggle ${manualResupplyOpen ? 'is-open' : ''}`}
+                aria-expanded={manualResupplyOpen}
+                onClick={() => setManualResupplyOpen(v => !v)}
+              >
+                {manualResupplyOpen ? 'Thu gọn nạp lẻ ▴' : 'Nạp lẻ từng món ▾'}
+              </button>
+            </div>
           </div>
 
           {pressureOpen && bd && (

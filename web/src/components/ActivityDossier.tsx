@@ -971,7 +971,13 @@ export function ActivityDossier({
                         disabled={Boolean(coreReason) || busyKey === coreUpgradeKey}
                         onClick={() => setConfirmCoreUpgrade(true)}
                       >
-                        {coreIsMax ? `Đã đạt World Cấp ${maxBuildingLevel}` : `Nâng cấp Nhà Chính → World Cấp ${coreBuilding.next_level}`}
+                        {coreIsMax
+                          ? `Đã đạt World Cấp ${maxBuildingLevel}`
+                          : res.power_stasis
+                            ? 'Khóa do Tê liệt'
+                            : coreShortages.length > 0 || Number(res.power) < corePower
+                              ? 'Thiếu vật tư'
+                              : `Nâng cấp Nhà Chính → World Cấp ${coreBuilding.next_level}`}
                       </button>
                     ) : (
                       <>
@@ -996,7 +1002,9 @@ export function ActivityDossier({
                         </button>
                       </>
                     )}
-                    {coreReason && <small className="action-lock-reason">{coreReason}</small>}
+                    {coreReason && !coreIsMax && !res.power_stasis && coreShortages.length === 0 && Number(res.power) >= corePower && (
+                      <small className="action-lock-reason">{coreReason}</small>
+                    )}
                   </div>
                 </article>
               );
@@ -1068,7 +1076,9 @@ export function ActivityDossier({
                         >
                           {isMax ? 'Đã tối đa' : requiresCoreLv ? `Cần Nhà Chính Cấp ${requiresCoreLv}` : res.power_stasis ? 'Khóa do Tê liệt' : upgradeShortages.length||Number(res.power)<upgradePower ? 'Thiếu vật tư' : isNotBuilt ? 'Xây dựng' : 'Nâng cấp'}
                         </button>
-                        {upgradeReason && <small className="action-lock-reason">{upgradeReason}</small>}
+                        {upgradeReason && !isMax && !requiresCoreLv && !res.power_stasis && upgradeShortages.length === 0 && Number(res.power) >= upgradePower && (
+                          <small className="action-lock-reason">{upgradeReason}</small>
+                        )}
                         {!isNotBuilt && b.condition !== 'INTACT' && (<>
                           <button
                             type="button"
@@ -1835,6 +1845,7 @@ export function ActivityDossier({
           <InvestigationPanel
             openCases={data.priority_queue?.crime_cases ?? []}
             closedCases={data.community?.closed_cases ?? []}
+            residents={data.community?.residents ?? []}
             nowMs={nowMs}
             timeScale={timeScale}
             busyKey={busyKey}
@@ -1925,25 +1936,39 @@ export function ActivityDossier({
                               <h3>{sp.name}</h3>
                               <span className="meta-note">{groupLabel}</span>
                             </div>
-                            <p className="meta-line">
-                              World Cấp {sp.min_world_tier}+ · Lực nền <strong>{sp.base_power}</strong> · Gặp <strong>{sp.encounters_count}</strong> · Hạ <strong>{sp.defeats_count}</strong>
-                              {rankLabel ? <> · Cao nhất: <strong>{rankLabel}</strong></> : null}
-                            </p>
-                            <p className="card-desc">{sp.lore}</p>
-                            {sp.traits?.length > 0 && (
-                              <ul className="bestiary-traits">
-                                {sp.traits.map((t: string, idx: number) => <li key={idx}>{t}</li>)}
-                              </ul>
-                            )}
-                            <p className="bestiary-weakness"><strong>Điểm yếu:</strong> {sp.weakness}</p>
-                            <p className="meta-line"><strong>Địa bàn:</strong> {sp.habitat}</p>
-                            {sp.drop_names?.length > 0 && (
-                              <div className="scav-chip-row">
-                                {sp.drop_names.map((dn: string, idx: number) => (
-                                  <span key={idx} className="scav-chip is-bonus">{dn}</span>
-                                ))}
+                            <div className="bestiary-stats-row">
+                              <span>World <strong>{sp.min_world_tier}+</strong></span>
+                              <span>Lực nền <strong>{sp.base_power}</strong></span>
+                              <span>Gặp <strong>{sp.encounters_count}</strong> · Hạ <strong>{sp.defeats_count}</strong></span>
+                              {rankLabel ? <span>Cao nhất: <strong>{rankLabel}</strong></span> : null}
+                            </div>
+                            <p className="bestiary-lore">{sp.lore}</p>
+                            <dl className="bestiary-facts">
+                              {sp.traits?.length > 0 && (
+                                <div className="bestiary-fact-row">
+                                  <dt>Đặc tính</dt>
+                                  <dd>
+                                    <ul className="bestiary-traits">
+                                      {sp.traits.map((t: string, idx: number) => <li key={idx}>{t}</li>)}
+                                    </ul>
+                                  </dd>
+                                </div>
+                              )}
+                              <div className="bestiary-fact-row is-weakness">
+                                <dt>Điểm yếu</dt>
+                                <dd>{sp.weakness}</dd>
                               </div>
-                            )}
+                              <div className="bestiary-fact-row">
+                                <dt>Địa bàn</dt>
+                                <dd>{sp.habitat}</dd>
+                              </div>
+                              {sp.drop_names?.length > 0 && (
+                                <div className="bestiary-fact-row">
+                                  <dt>Vật phẩm rơi</dt>
+                                  <dd className="bestiary-drops">{sp.drop_names.join(' · ')}</dd>
+                                </div>
+                              )}
+                            </dl>
                           </div>
                         </article>
                       );
