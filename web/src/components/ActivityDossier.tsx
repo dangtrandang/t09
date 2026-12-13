@@ -1470,7 +1470,146 @@ export function ActivityDossier({
                   </div>
                 </section>
               );
-            })() : rosterView==='recruit' ? <section className="recruit-pool" aria-label="Ứng viên chiêu mộ"><div className="recruit-pool-heading"><div><h3>Ứng viên chiêu mộ · Trạm Radio</h3><p>Làm mới đợt ứng viên sau: <strong>{poolCountdown}</strong></p></div><span className="stamp stamp-steel">{recruitCandidates.length} HỒ SƠ</span></div><p className="recruit-capacity">Quân số: <strong>{livingScavengers.length}/{data.recruitment?.max_living??3} người còn sống</strong> · Xây/nâng Doanh Trại Thực Địa (Cấp 1–10, tối đa 24 Scavenger) · Chi phí lấy từ kho Trạm.</p>{recruitCandidates.length===0?<p className="muted">Đợt hiện tại đã được tiếp nhận hết. Hồ sơ mới sau {poolCountdown}.</p>:<div className="candidate-grid">{recruitCandidates.map((candidate:any)=>{const cost=candidate.cost??{water:0,food:0,items:{}};const missingItems=Object.entries(cost.items??{}).filter(([id,qty])=>(inventoryMap.get(id)??0)<Number(qty));const missingResources=[Number(res.water)<Number(cost.water)?`Thiếu Nước: cần ${cost.water}, có ${res.water}`:'',Number(res.food)<Number(cost.food)?`Thiếu Lương thực: cần ${cost.food}, có ${res.food}`:''].filter(Boolean);const blocked:string[]=[];if(livingScavengers.length>=(data.recruitment?.max_living??3))blocked.push(`Đã đầy quân số (${livingScavengers.length}/${data.recruitment?.max_living??3}) — xây/nâng Doanh Trại Thực Địa để mở rộng.`);if(res.water_stasis)blocked.push('Tê liệt Nước khóa tiếp nhận.');if(res.food_stasis)blocked.push('Tê liệt Lương thực khóa tiếp nhận.');blocked.push(...missingResources);if(missingItems.length)blocked.push(`Thiếu ${missingItems.map(([id,qty])=>`${itemName(id)} ×${Number(qty)-(inventoryMap.get(id)??0)}`).join(', ')}.`);const reqKey=`recruit-${candidate.id}`;const cRar=String(candidate.rarity||'R');const cPerks:string[]=candidate.perks??[];return <article className="candidate-card dossier-sheet" key={candidate.id}><SketchFrame category="scavengers" id={candidate.portrait_key || candidate.id} fallbackId={candidate.background_id} title={candidate.name} subtitle={bgCat[candidate.background_id]?.name||'Ứng viên'} compact/><div className="candidate-details"><div className="card-head"><div className="name-with-rarity"><span className={`rarity-badge rarity-${cRar.toLowerCase()}`}>{cRar}</span><h3>{candidate.name}</h3></div><span className="stamp stamp-steel">ỨNG VIÊN</span></div><p><strong>Giới tính:</strong> {candidate.gender==='female'?'Nữ':'Nam'} · <strong>Nghề:</strong> {bgCat[candidate.background_id]?.name||candidate.background_id} · <strong>Tính cách:</strong> {(candidate.traits??[]).map((t:string)=>TRAIT_LABELS[t]||t).join(', ')}</p><p>{candidate.intro}</p><div className="candidate-stats">Máu {candidate.stats.hp}/{candidate.stats.max_hp??100} · Thể lực {candidate.stats.stamina}/{candidate.stats.max_stamina??100} · Lực {candidate.stats.base_combat_power??20} · {formatSpeedLabel(candidate.stats.speed_pct??0)} · Loot +{candidate.stats.loot_bonus_pct??0}%</div>{cPerks.length>0&&<div className="candidate-perks"><strong>Nội tại:</strong> {cPerks.map(pid=>perkCat[pid]?.name||pid).join(', ')}</div>}<div className="candidate-cost"><strong>Chi phí tiếp nhận:</strong><span className={Number(res.water)<Number(cost.water)?'cost-shortage':''}>Nước ×{cost.water} (có {res.water})</span><span className={Number(res.food)<Number(cost.food)?'cost-shortage':''}>Lương thực ×{cost.food} (có {res.food})</span>{Object.entries(cost.items??{}).map(([id,qty])=><span key={id} className={(inventoryMap.get(id)??0)<Number(qty)?'cost-shortage':''}>{itemName(id)} ×{qty} (có {inventoryMap.get(id)??0})</span>)}</div><button type="button" className="btn btn-primary" disabled={Boolean(blocked.length)||busyKey===reqKey} onClick={()=>onAction(reqKey,'/api/actions/station/recruit',{candidateId:candidate.id},`Đã tiếp nhận ${candidate.name} vào Trạm 09.`)}>{busyKey===reqKey?'Đang tiếp nhận...':'Tiếp nhận vào Trạm'}</button><small className={blocked.length?'action-lock-reason':'recruit-hint'}>{busyKey===reqKey?'Đang xử lý yêu cầu...':blocked.length?blocked.join(' '):'Đủ điều kiện tiếp nhận ứng viên.'}</small></div></article>})}</div>}</section> : <section className="legacy-grid" aria-label="Hồ sơ tưởng niệm">
+            })() : rosterView==='recruit' ? (() => {
+              const maxLiving = Number(data.recruitment?.max_living ?? 3);
+              const rosterFull = livingScavengers.length >= maxLiving;
+              return (
+                <section className="recruit-pool" aria-label="Ứng viên chiêu mộ">
+                  <div className="recruit-pool-heading">
+                    <div>
+                      <h3>Ứng viên chiêu mộ · Trạm Radio</h3>
+                      <p>Làm mới đợt ứng viên sau: <strong>{poolCountdown}</strong></p>
+                    </div>
+                    <span className="stamp stamp-steel">{recruitCandidates.length} HỒ SƠ</span>
+                  </div>
+                  <div className={`recruit-status-bar ${rosterFull ? 'is-full' : ''}`}>
+                    <strong>Quân số: {livingScavengers.length}/{maxLiving}</strong>
+                    <span>
+                      {rosterFull
+                        ? 'Đã đầy quân số — hãy xây hoặc nâng cấp Doanh Trại Thực Địa (Tab Trạm 09) để mở thêm chỗ.'
+                        : 'Xây/nâng Doanh Trại Thực Địa (Cấp 1–10, tối đa 24 Scavenger) · Chi phí lấy từ kho Trạm.'}
+                    </span>
+                  </div>
+                  {recruitCandidates.length === 0 ? (
+                    <p className="muted">Đợt hiện tại đã được tiếp nhận hết. Hồ sơ mới sau {poolCountdown}.</p>
+                  ) : (
+                    <div className="candidate-grid">
+                      {recruitCandidates.map((candidate: any) => {
+                        const cost = candidate.cost ?? { water: 0, food: 0, items: {} };
+                        const waterShort = Number(res.water) < Number(cost.water);
+                        const foodShort = Number(res.food) < Number(cost.food);
+                        const missingItems = Object.entries(cost.items ?? {}).filter(([id, qty]) => (inventoryMap.get(id) ?? 0) < Number(qty));
+                        const itemShortages: string[] = [];
+                        if (res.water_stasis) itemShortages.push('Tê liệt Nước');
+                        if (res.food_stasis) itemShortages.push('Tê liệt Lương thực');
+                        if (waterShort) itemShortages.push(`Thiếu Nước ×${Number(cost.water) - Number(res.water)}`);
+                        if (foodShort) itemShortages.push(`Thiếu Lương ×${Number(cost.food) - Number(res.food)}`);
+                        if (missingItems.length) {
+                          itemShortages.push(`Thiếu ${missingItems.map(([id, qty]) => `${itemName(id)} ×${Number(qty) - (inventoryMap.get(id) ?? 0)}`).join(', ')}`);
+                        }
+                        const isBlocked = rosterFull || itemShortages.length > 0;
+                        const reqKey = `recruit-${candidate.id}`;
+                        const cRar = String(candidate.rarity || 'R');
+                        const cPerks: string[] = candidate.perks ?? [];
+                        const bgName = bgCat[candidate.background_id]?.name || candidate.background_id;
+                        const traitNames = (candidate.traits ?? []).map((t: string) => TRAIT_LABELS[t] || t).join(', ');
+                        return (
+                          <article className={`candidate-card dossier-sheet rarity-edge-${cRar.toLowerCase()}`} key={candidate.id} title={candidate.intro || ''}>
+                            <div className="candidate-top">
+                              <SketchFrame
+                                category="scavengers"
+                                id={candidate.portrait_key || candidate.id}
+                                fallbackId={candidate.background_id}
+                                title={candidate.name}
+                                subtitle={bgName}
+                                compact
+                              />
+                              <div className="candidate-identity">
+                                <div className="name-with-rarity">
+                                  <span className={`rarity-badge rarity-${cRar.toLowerCase()}`}>{cRar}</span>
+                                  <h3>{candidate.name}</h3>
+                                  <span className="gender-pill">{candidate.gender === 'female' ? 'Nữ' : 'Nam'}</span>
+                                </div>
+                                <div className="candidate-role-line">
+                                  <strong>{bgName}</strong> · <span>{traitNames}</span>
+                                </div>
+                                {cPerks.length > 0 && (
+                                  <div className="candidate-perk-chips">
+                                    {cPerks.map(pid => (
+                                      <span key={pid} className="scav-chip is-perk" title={perkCat[pid]?.description || ''}>
+                                        ✦ {perkCat[pid]?.name || pid}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="candidate-kpi-grid" aria-label="Chỉ số ứng viên">
+                              <div className="candidate-kpi">
+                                <span>Chiến lực</span>
+                                <strong>{candidate.stats.base_combat_power ?? 20}</strong>
+                              </div>
+                              <div className="candidate-kpi">
+                                <span>Máu / TL</span>
+                                <strong>{candidate.stats.max_hp ?? 100}/{candidate.stats.max_stamina ?? 100}</strong>
+                              </div>
+                              <div className="candidate-kpi">
+                                <span>Tốc độ</span>
+                                <strong>{formatSpeedLabel(candidate.stats.speed_pct ?? 0)}</strong>
+                              </div>
+                              <div className="candidate-kpi">
+                                <span>Loot</span>
+                                <strong>+{candidate.stats.loot_bonus_pct ?? 0}%</strong>
+                              </div>
+                            </div>
+
+                            <div className="candidate-cost-pills" aria-label="Chi phí tiếp nhận">
+                              <span className={`cost-pill ${waterShort ? 'is-short' : ''}`}>
+                                Nước ×{cost.water}{waterShort ? ` (có ${res.water})` : ''}
+                              </span>
+                              <span className={`cost-pill ${foodShort ? 'is-short' : ''}`}>
+                                Lương ×{cost.food}{foodShort ? ` (có ${res.food})` : ''}
+                              </span>
+                              {Object.entries(cost.items ?? {}).map(([id, qty]) => {
+                                const have = inventoryMap.get(id) ?? 0;
+                                const short = have < Number(qty);
+                                return (
+                                  <span key={id} className={`cost-pill ${short ? 'is-short' : ''}`}>
+                                    {itemName(id)} ×{String(qty)}{short ? ` (có ${have})` : ''}
+                                  </span>
+                                );
+                              })}
+                            </div>
+
+                            <div className="candidate-footer">
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                disabled={isBlocked || busyKey === reqKey}
+                                onClick={() =>
+                                  onAction(
+                                    reqKey,
+                                    '/api/actions/station/recruit',
+                                    { candidateId: candidate.id },
+                                    `Đã tiếp nhận ${candidate.name} vào Trạm 09.`
+                                  )
+                                }
+                              >
+                                {busyKey === reqKey ? 'Đang tiếp nhận...' : rosterFull ? 'Đã đầy quân số' : 'Tiếp nhận vào Trạm'}
+                              </button>
+                              {itemShortages.length > 0 && (
+                                <small className="action-lock-reason">{itemShortages.join(' · ')}</small>
+                              )}
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              );
+            })() : <section className="legacy-grid" aria-label="Hồ sơ tưởng niệm">
               {deceasedScavengers.length===0?<p className="muted">Chưa có nhân sự hy sinh. Mong rằng hồ sơ này sẽ luôn trống.</p>:deceasedScavengers.map((f:any)=><article className="legacy-card dossier-sheet" key={f.id}><SketchFrame category="scavengers" id={f.portrait_key || f.id} fallbackId={f.background_id} title={f.name} subtitle={bgCat[f.background_id]?.name||'Nhân sự'} compact/><div className="legacy-content"><div className="card-head"><h3>{f.name}</h3><span className="stamp stamp-danger">ĐÃ HY SINH</span></div><p><strong>Nghề nghiệp:</strong> {bgCat[f.background_id]?.name||'Nhân sự'}</p><p><strong>Nơi tử nạn:</strong> {f.zone_name||'Chưa xác định'}</p><p><strong>Thời điểm:</strong> {f.died_at_utc_ms?formatDayClock(Number(f.died_at_utc_ms)):'Chưa ghi nhận'}</p><p><strong>Chuyến đi cuối:</strong> {f.cause||f.last_trip||'Chưa rõ nguyên nhân'}</p><p><strong>Nguyên nhân / ghi nhận:</strong> {f.last_trip||'Không có báo cáo chi tiết'}</p><div className="legacy-beacon"><strong>Di vật:</strong> {f.beacon?.recovered?'Đã thu hồi về kho Trạm 09':f.beacon?.active?<>Đang phát tín hiệu tại {f.zone_name}: {(f.gear??[]).map((g:any)=>localizeGearName(g.name)).join(', ')||'không còn trang bị' } — cử người tới để thu hồi.</>:'Không còn tín hiệu di vật.'}</div></div></article>)}
             </section>}
           </div>
