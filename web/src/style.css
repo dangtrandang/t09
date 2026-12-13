@@ -5274,6 +5274,25 @@ pre {
   border-left: 2px solid var(--green);
 }
 
+.offer-card-layout {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.offer-card-layout .sketch-frame {
+  width: 64px;
+  margin: 0;
+}
+
+.offer-card-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 @media (max-width: 820px) {
   .bestiary-grid {
     grid-template-columns: 1fr;
