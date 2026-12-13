@@ -61,6 +61,7 @@ export const CONDITION_LABELS: Record<string, string> = {
 export const BUILDING_STATUS_LABELS: Record<string, string> = {
   ACTIVE: 'Đang vận hành',
   PAUSED_HIBERNATION: 'Tạm dừng do Tê liệt',
+  NOT_BUILT: 'Chưa xây dựng',
 };
 
 export const ATTITUDE_LABELS: Record<string, string> = {
@@ -118,6 +119,7 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   BUILDING_UPGRADED: 'Nâng cấp công trình',
   BUILDING_UPGRADE_COMPLETED: 'Hoàn tất nâng cấp công trình',
   BUILDING_REPAIRED: 'Sửa chữa công trình',
+  RADIO_BROADCAST_SURVIVOR_CALL: 'Phát sóng Radio gọi người sống sót',
   BASE_FORTIFIED: 'Gia cố phòng thủ',
   ITEM_CRAFTED: 'Chế tạo vật tư',
   CRAFT_COMPLETED: 'Hoàn tất chế tạo vật tư',

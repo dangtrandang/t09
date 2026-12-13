@@ -4,7 +4,31 @@ const obj = (shape: z.ZodRawShape) => z.object(shape).strict();
 const num = z.number(); const text = z.string(); const bool = z.boolean();
 const numMap = z.record(text, num); const itemQty = numMap;
 const cost = obj({ items: itemQty.optional(), power: num.optional(), water: num.optional(), food: num.optional(), defense: num.optional(), scrap_metal: num.optional(), clean_water: num.optional(), cloth: num.optional(), battery_cell: num.optional(), canned_food: num.optional() });
-const level = obj({ upgrade_duration_minutes: num.optional(), unlock_tier: num.optional(), hidden_signal_bonus_pct: num.optional(), water_per_day: num.optional(), food_per_day: num.optional(), power_per_day: num.optional(), rad_clean_per_hour: num.optional(), max_recipe_tier: num.optional(), repair_discount_pct: num.optional(), defense_max_bonus: num.optional(), upgrade_cost: cost.optional() });
+const level = obj({
+  upgrade_duration_minutes: num.optional(),
+  unlock_tier: num.optional(),
+  hidden_signal_bonus_pct: num.optional(),
+  wanderer_chance_bonus_pct: num.optional(),
+  water_per_day: num.optional(),
+  food_per_day: num.optional(),
+  power_per_day: num.optional(),
+  defense_per_day: num.optional(),
+  power_upkeep_per_day: num.optional(),
+  rad_clean_per_hour: num.optional(),
+  max_recipe_tier: num.optional(),
+  repair_discount_pct: num.optional(),
+  defense_max_bonus: num.optional(),
+  resident_capacity_bonus: num.optional(),
+  unlimited_resident_cap: bool.optional(),
+  community_trust_per_day: num.optional(),
+  scavenger_capacity_bonus: num.optional(),
+  unlimited_scavenger_cap: bool.optional(),
+  passive_stamina_per_hour_bonus: num.optional(),
+  passive_hp_per_hour_bonus: num.optional(),
+  med_heal_bonus_pct: num.optional(),
+  resource_cap_bonus: num.optional(),
+  upgrade_cost: cost.optional(),
+});
 const named = obj({ name: text });
 const resourcesSchema = obj({ time: obj({ game_day_real_hours: num, heartbeat_hour_gmt7: num, field_timeout_hours: z.literal(12), strategic_timeout_hours: z.literal(24) }), starting_resources: numMap, caps: numMap, daily_base_drain: numMap, hibernation: obj({ floor: z.literal(10), wake_threshold: z.literal(20), flags: z.array(text), aggregate_flag: text, hysteresis: obj({ water_stasis: obj({ on_at_or_below: z.literal(10), off_at_or_above: z.literal(20), lock: z.array(text) }), power_stasis: obj({ on_at_or_below: z.literal(10), off_at_or_above: z.literal(20), lock: z.array(text) }), food_stasis: obj({ on_at_or_below: z.literal(10), off_at_or_above: z.literal(20), stamina_cap: z.literal(60), lock: z.array(text) }) }) }), fortify_base: obj({ cost: obj({ items: itemQty, power: num }), defense_gain: num }), starter_inventory: itemQty, starter_scavenger: obj({ hp: num, stamina: num, radiation: num, morale: num }) });
 const itemEffects = obj({ base_water: num.optional(), base_food: num.optional(), base_power: num.optional(), hp: num.optional(), stamina: num.optional(), radiation: num.optional(), morale: num.optional(), repair_gear_durability: num.optional() });

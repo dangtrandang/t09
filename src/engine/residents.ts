@@ -5,6 +5,7 @@ import type { GameDatabase } from '../db/connection.js';
 import { EventLedger } from './ledger.js';
 import { DeterministicRng } from './rng.js';
 import { computeStationIdentity } from './identity.js';
+import { PORTRAIT_POOL_FEMALE, PORTRAIT_POOL_MALE } from './station.js';
 import {
   getInventoryQty,
   getResourceSnapshot,
@@ -17,10 +18,32 @@ import {
 export type ResidentRole = 'MAINTENANCE' | 'MEDICAL' | 'LOGISTICS' | 'FARM_WATER' | 'GUARD' | 'RESTING';
 export type ResidentStatus = 'ACTIVE' | 'INJURED' | 'DETAINED' | 'EXILED' | 'MISSING' | 'DEAD';
 export type WandererDecision = 'ACCEPT' | 'AID_AND_DECLINE' | 'REJECT';
+export const BROADCAST_CALL_POWER_COST = 6;
 
 const residentsCfg = YAML.parse(
   fs.readFileSync(path.resolve(process.cwd(), 'config/residents_p3.yaml'), 'utf8'),
 ) as any;
+const buildingsCfg = YAML.parse(
+  fs.readFileSync(path.resolve(process.cwd(), 'config/buildings.yaml'), 'utf8'),
+) as any;
+
+const PROC_SURNAMES = ['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Vũ', 'Đặng', 'Bùi', 'Đỗ', 'Hồ', 'Ngô', 'Dương', 'Võ', 'Đinh'];
+const PROC_FEMALE = ['Bích Ngọc', 'Thu Hà', 'Minh Châu', 'Thanh Trúc', 'Hồng Nhung', 'Kim Oanh', 'Mỹ Linh', 'Thảo Vy', 'Quỳnh Anh', 'Lan Hương'];
+const PROC_MALE = ['Quốc Bảo', 'Minh Tuấn', 'Hoàng Nam', 'Gia Huy', 'Trung Kiên', 'Thành Đạt', 'Đức Mạnh', 'Văn Khánh', 'Hữu Phúc', 'Thanh Tùng'];
+const PROC_ORIGINS = [
+  'Thợ sửa máy phát cũ ở khu công nghiệp ven sông, tìm thấy tần số Trạm 09 qua radio pin tay.',
+  'Cựu y sĩ trạm xá vùng đệm, mang theo túi băng gạc và kinh nghiệm sơ cứu mùa mưa axit.',
+  'Người trông coi kho lương thực khu dân cư cũ, quen tính toán khẩu phần và giữ sổ sách.',
+  'Nông dân trồng rau nhà kính ngoại ô, am hiểu lọc nước mưa và ươm giống thủy canh.',
+  'Cựu bảo vệ cầu cảng, quen gác ca đêm và gia cố cửa hầm chống đột nhập.',
+];
+const PROC_PITCHES = [
+  '“Tôi bắt được sóng phát thanh từ Trạm 09 suốt hai đêm liền. Tôi biết sửa máy và sẵn sàng làm việc đổi chỗ trú.”',
+  '“Nhóm cũ của tôi đã tan rã sau trận bão bụi. Cho tôi ở lại, tôi sẽ góp sức trong khu sản xuất của Trạm.”',
+  '“Đường ngoài kia ngày càng gắt. Tôi không xin ăn không — phân công tôi vào bất kỳ ca trực nào cũng được.”',
+];
+const PROC_PERSONALITIES = ['STEADY', 'COMPASSIONATE', 'PRAGMATIC', 'STERN', 'IDEALIST'] as const;
+const PROC_ROLES: ResidentRole[] = ['MAINTENANCE', 'MEDICAL', 'LOGISTICS', 'FARM_WATER', 'GUARD'];
 
 const HOUR_MS = 3_600_000;
 
@@ -121,26 +144,32 @@ export function ensureStarterResidents(db: GameDatabase, worldId: string, nowUtc
 }
 
 export function getResidentCapacity(db: GameDatabase, worldId: string): {
-  capacity: number;
+  capacity: number | null;
+  unlimited: boolean;
   baseCapacity: number;
-  maxCapacity: number;
+  maxCapacity: number | null;
   livingCount: number;
   activeCount: number;
+  livingQuartersLevel: number;
 } {
   const baseCapacity = Number(residentsCfg.rules?.base_capacity ?? 4);
-  const maxCapacity = Number(residentsCfg.rules?.max_capacity ?? 8);
   const buildings = db.db
-    .prepare("SELECT building_id, level FROM buildings WHERE world_id=? AND building_id IN ('water_purifier','hydroponic_garden')")
+    .prepare("SELECT building_id, level FROM buildings WHERE world_id=? AND building_id IN ('water_purifier','hydroponic_garden','living_quarters')")
     .all(worldId) as Array<{ building_id: string; level: number }>;
   const waterLv = Number(buildings.find((b) => b.building_id === 'water_purifier')?.level ?? 1);
   const hydroLv = Number(buildings.find((b) => b.building_id === 'hydroponic_garden')?.level ?? 1);
-  const capacity = Math.min(maxCapacity, baseCapacity + Math.max(0, waterLv - 1) + Math.max(0, hydroLv - 1));
+  const quartersLv = Number(buildings.find((b) => b.building_id === 'living_quarters')?.level ?? 0);
+  const quartersDef = quartersLv > 0 ? buildingsCfg.buildings?.living_quarters?.levels?.[quartersLv] : null;
+  const unlimited = Boolean(quartersDef?.unlimited_resident_cap);
+  const quartersBonus = Number(quartersDef?.resident_capacity_bonus ?? 0);
+  const infraBonus = Math.max(0, waterLv - 1) + Math.max(0, hydroLv - 1);
+  const capacity = unlimited ? null : baseCapacity + infraBonus + quartersBonus;
   const rows = db.db
     .prepare("SELECT status FROM residents WHERE world_id=? AND status NOT IN ('DEAD','EXILED','MISSING')")
     .all(worldId) as Array<{ status: string }>;
   const livingCount = rows.length;
   const activeCount = rows.filter((r) => r.status === 'ACTIVE').length;
-  return { capacity, baseCapacity, maxCapacity, livingCount, activeCount };
+  return { capacity, unlimited, baseCapacity, maxCapacity: null, livingCount, activeCount, livingQuartersLevel: quartersLv };
 }
 
 export interface ResidentRoleBonuses {
@@ -282,19 +311,58 @@ export function spawnWandererArrival(
     const pool = (residentsCfg.wanderer_pool as any[]).filter(
       (w) => !seenTemplates.has(w.id) && !existingNames.has(String(w.name).toLowerCase()),
     );
-    if (pool.length === 0) return null;
 
     const dayKey = new Date(nowUtcMs + 3_600_000).toISOString().slice(0, 10);
     const rng = new DeterministicRng(worldSeedOf(db, worldId));
     if (!options.force) {
       const idMods = computeStationIdentity(db, worldId).modifiers;
+      const radioRow = db.db.prepare("SELECT level, status, condition FROM buildings WHERE world_id=? AND building_id='radio_station'").get(worldId) as any;
+      const radioLv = radioRow && radioRow.status === 'ACTIVE' ? Number(radioRow.level ?? 1) : 1;
+      const radioBonus = Number(buildingsCfg.buildings?.radio_station?.levels?.[radioLv]?.wanderer_chance_bonus_pct ?? 0);
       const baseChance = Number(residentsCfg.rules?.wanderer_daily_chance_pct ?? 45);
-      const chance = clamp(baseChance + idMods.wandererChanceDelta, 10, 85);
+      const chance = clamp(baseChance + radioBonus + idMods.wandererChanceDelta, 10, 92);
       const roll = rng.int(1, 100, 'wanderer_chance', dayKey, 0);
       if (roll > chance) return null;
     }
 
-    const picked = rng.pick(pool, 'wanderer_pick', dayKey, options.force ? Math.floor(nowUtcMs / 1000) : 0);
+    const salt = options.force ? Math.floor(nowUtcMs / 1000) : 0;
+    let picked: any;
+    if (pool.length > 0) {
+      picked = rng.pick(pool, 'wanderer_pick', dayKey, salt);
+    } else {
+      const procSeq = Number((db.db.prepare('SELECT COUNT(*) AS n FROM wanderer_arrivals WHERE world_id=?').get(worldId) as any)?.n ?? 0) + 1;
+      const gender: 'female' | 'male' = rng.int(0, 1, 'proc_wan_gender', dayKey, procSeq + salt) === 0 ? 'female' : 'male';
+      const portraitPool = gender === 'female' ? PORTRAIT_POOL_FEMALE : PORTRAIT_POOL_MALE;
+      const chosenPortrait = rng.pick(portraitPool, 'proc_wan_portrait', dayKey, procSeq + salt);
+      let name = '';
+      for (let attempt = 0; attempt < 60; attempt++) {
+        const candidateName = `${rng.pick(PROC_SURNAMES, 'proc_wan_sur', dayKey, procSeq * 100 + attempt)} ${rng.pick(gender === 'female' ? PROC_FEMALE : PROC_MALE, 'proc_wan_giv', dayKey, procSeq * 100 + attempt)}`;
+        if (!existingNames.has(candidateName.toLowerCase())) {
+          name = candidateName;
+          break;
+        }
+      }
+      if (!name) name = `${gender === 'female' ? 'Chị' : 'Anh'} Người Sống Sót #${procSeq}`;
+      const roleIdx = rng.int(0, PROC_ROLES.length - 1, 'proc_wan_role', dayKey, procSeq + salt);
+      const suggestedRole = PROC_ROLES[roleIdx]!;
+      picked = {
+        id: `wan-proc-${procSeq}`,
+        name,
+        gender,
+        age: rng.int(22, 54, 'proc_wan_age', dayKey, procSeq + salt),
+        origin: PROC_ORIGINS[roleIdx] ?? PROC_ORIGINS[0],
+        personality: rng.pick(PROC_PERSONALITIES, 'proc_wan_pers', dayKey, procSeq + salt),
+        suggested_role: suggestedRole,
+        portrait_key: chosenPortrait.key,
+        skills: { [suggestedRole]: 2 },
+        goals: ['Tìm mái che an toàn và góp sức duy trì Trạm 09'],
+        secrets: [],
+        gift_items: { [suggestedRole === 'MEDICAL' ? 'herbal_medkit' : suggestedRole === 'FARM_WATER' ? 'clean_water' : 'scrap_metal']: 2 },
+        accept_cost: { water: 2, food: 2 },
+        aid_cost: { water: 1, food: 1 },
+        story_pitch: rng.pick(PROC_PITCHES, 'proc_wan_pitch', dayKey, procSeq + salt),
+      };
+    }
     const expiryHours = Number(residentsCfg.rules?.wanderer_expiry_hours ?? 48);
     const id = `wan-${rng.uint32('wanderer_id', `${dayKey}:${picked.id}`, options.force ? nowUtcMs : 0).toString(16)}`;
     db.db
@@ -367,6 +435,10 @@ export function runDailyResidentTick(
     const anyStasis = Boolean(stasis.water_stasis || stasis.food_stasis || stasis.power_stasis);
     const severeStasis = Boolean(stasis.water_stasis && stasis.food_stasis);
     const identityTrustDrift = anyStasis ? 0 : computeStationIdentity(db, worldId).modifiers.dailyTrustDelta;
+    const quartersRow = db.db.prepare("SELECT level, status, condition FROM buildings WHERE world_id=? AND building_id='living_quarters'").get(worldId) as any;
+    const quartersTrustBonus = !anyStasis && quartersRow && quartersRow.status === 'ACTIVE' && Number(quartersRow.level) > 0
+      ? Number(buildingsCfg.buildings?.living_quarters?.levels?.[Number(quartersRow.level)]?.community_trust_per_day ?? 0)
+      : 0;
 
     for (const r of residents) {
       const needs = jsonParse<{ rest: number; safety: number; supply: number }>(r.needs_json, {
@@ -383,7 +455,7 @@ export function runDailyResidentTick(
         safety: clamp(needs.safety + safetyDelta, 25, 100),
         supply: clamp(needs.supply + supplyDelta, 20, 100),
       };
-      const trustDelta = (severeStasis ? -2 : anyStasis ? -1 : r.job_role === 'RESTING' ? 1 : 0) + identityTrustDrift;
+      const trustDelta = (severeStasis ? -2 : anyStasis ? -1 : r.job_role === 'RESTING' ? 1 : 0) + identityTrustDrift + quartersTrustBonus;
       const nextTrust = clamp(Number(r.trust) + trustDelta, 15, 100);
       const nextLoyalty = clamp(Number(r.loyalty) + (severeStasis ? -1 : 0), 15, 100);
       let nextStatus: ResidentStatus = r.status;
@@ -458,9 +530,9 @@ export function resolveWandererArrival(
 
     if (decision === 'ACCEPT') {
       const cap = getResidentCapacity(db, worldId);
-      if (cap.livingCount >= cap.capacity) {
+      if (!cap.unlimited && cap.capacity !== null && cap.livingCount >= cap.capacity) {
         throw new Error(
-          `Trạm 09 đã đủ sức chứa cư dân (${cap.livingCount}/${cap.capacity}). Hãy nâng cấp Máy Lọc Nước hoặc Vườn Thủy Canh để mở thêm chỗ ở.`,
+          `Trạm 09 đã đủ sức chứa cư dân (${cap.livingCount}/${cap.capacity}). Hãy xây hoặc nâng cấp Khu Trú Ẩn Dân Cư (hoặc Máy Lọc Nước / Vườn Thủy Canh) để mở thêm chỗ ở.`,
         );
       }
       const acceptCost = jsonParse<Record<string, number>>(arrival.accept_cost_json, {});
@@ -603,6 +675,52 @@ export function resolveWandererArrival(
   });
 }
 
+export function broadcastSurvivorCall(db: GameDatabase, worldId: string, nowUtcMs: number) {
+  return db.transaction(() => {
+    const existingPending = db.db
+      .prepare("SELECT id, name FROM wanderer_arrivals WHERE world_id=? AND status='PENDING' AND expires_at_utc_ms>? LIMIT 1")
+      .get(worldId, nowUtcMs) as any;
+    if (existingPending) {
+      throw new Error(`Hiện đã có người xin trú đang chờ duyệt tại cửa hầm (${existingPending.name}).`);
+    }
+    const res = db.db.prepare('SELECT power, power_stasis FROM base_resources WHERE world_id=?').get(worldId) as any;
+    if (!res) throw new Error(`Unknown world ${worldId}`);
+    if (res.power_stasis) throw new Error('Power stasis locks power-consuming station actions');
+    const beforePower = Number(res.power);
+    if (beforePower < BROADCAST_CALL_POWER_COST) throw new Error('Insufficient power');
+    const afterPower = beforePower - BROADCAST_CALL_POWER_COST;
+    db.db.prepare('UPDATE base_resources SET power=? WHERE world_id=?').run(afterPower, worldId);
+
+    const arrival = spawnWandererArrival(db, worldId, nowUtcMs, { force: true });
+    if (!arrival) throw new Error('Không bắt được tín hiệu người sống sót ở vùng lân cận.');
+
+    recordSupplyLedger(db, {
+      worldId,
+      simTimestamp: nowUtcMs,
+      sourceType: 'STATION',
+      sourceId: `broadcast-${arrival.id}`,
+      sourceTitle: `Phát sóng Radio gọi người sống sót · ${arrival.name}`,
+      spent: [makeResourceDelta('power', -BROADCAST_CALL_POWER_COST, beforePower, afterPower)],
+      gained: [],
+    });
+
+    new EventLedger(db).append({
+      worldId,
+      eventType: 'RADIO_BROADCAST_SURVIVOR_CALL',
+      actorType: 'COMMANDER',
+      occurredAtUtcMs: nowUtcMs,
+      seed: arrival.id,
+      summaryShort: `Phát sóng Radio gọi dân: ${arrival.name} đã tìm tới cửa hầm`,
+      facts: { arrivalId: arrival.id, name: arrival.name, powerSpent: BROADCAST_CALL_POWER_COST },
+      outcome: { remainingPower: afterPower },
+      consequences: {},
+      leadershipTags: ['HUMANE'],
+    });
+
+    return { arrival, powerSpent: BROADCAST_CALL_POWER_COST, remainingPower: afterPower };
+  });
+}
+
 export function getCommunityState(db: GameDatabase, worldId: string, simNow: number) {
   const residents = (
     db.db
@@ -644,8 +762,10 @@ export function getCommunityState(db: GameDatabase, worldId: string, simNow: num
     residents,
     relationships,
     capacity: cap.capacity,
+    unlimited_capacity: cap.unlimited,
     base_capacity: cap.baseCapacity,
     max_capacity: cap.maxCapacity,
+    living_quarters_level: cap.livingQuartersLevel,
     living_count: cap.livingCount,
     active_count: cap.activeCount,
     assigned_guard_count: bonuses.assignedGuardCount,

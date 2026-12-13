@@ -204,7 +204,29 @@ try {
       overflowXWorld: document.documentElement.scrollWidth > innerWidth
     }))()`);
 
-    results.push({ width, desk, justiceCheck, residentsView, craftView, worldView });
+    // Check Station 09 tab: 0 passive-recovery-strip, unified 4-resource bar with fortify & collapsed manual drawer, 10 buildings
+    if (width < 600) {
+      await evalPage(`Array.from(document.querySelectorAll('.mobile-bottom-nav button')).find(b => b.textContent.includes('Trạm 09'))?.click()`);
+    } else {
+      await evalPage(`Array.from(document.querySelectorAll('.folder-tab')).find(x => x.textContent.includes('Trạm 09'))?.click()`);
+    }
+    await pause(250);
+    const stationBeforeDrawer = await evalPage(`(() => ({
+      passiveStripCount: document.querySelectorAll('.passive-recovery-strip').length,
+      controlPanel: !!document.querySelector('.station-control-panel'),
+      economyPills: document.querySelectorAll('.economy-forecast-strip .eco-pill').length,
+      fortifyInControlPanel: !!(Array.from(document.querySelectorAll('.station-control-panel button')).find(b => b.textContent.includes('Gia cố phòng thủ'))),
+      broadcastBtn: !!(Array.from(document.querySelectorAll('.station-control-panel button')).find(b => b.textContent.includes('Phát sóng gọi dân'))),
+      drawerCollapsedByDefault: !document.querySelector('.resupply-drawer'),
+      buildingCards: document.querySelectorAll('.building-card').length,
+      overflowXStation: document.documentElement.scrollWidth > innerWidth
+    }))()`);
+    await evalPage(`document.querySelector('.station-drawer-toggle')?.click()`);
+    await pause(150);
+    const drawerExpanded = await evalPage(`!!document.querySelector('.resupply-drawer') && document.querySelectorAll('.resupply-drawer .resupply-card').length >= 3`);
+    const stationView = { ...stationBeforeDrawer, drawerExpanded };
+
+    results.push({ width, desk, justiceCheck, residentsView, craftView, worldView, stationView });
   }
 
   ws.close();
@@ -237,7 +259,16 @@ try {
         !r.worldView.identityBanner ||
         !r.worldView.endingsSheet ||
         r.worldView.endingCards !== 3 ||
-        r.worldView.overflowXWorld,
+        r.worldView.overflowXWorld ||
+        r.stationView.passiveStripCount !== 0 ||
+        !r.stationView.controlPanel ||
+        r.stationView.economyPills !== 4 ||
+        !r.stationView.fortifyInControlPanel ||
+        !r.stationView.broadcastBtn ||
+        !r.stationView.drawerCollapsedByDefault ||
+        !r.stationView.drawerExpanded ||
+        r.stationView.buildingCards !== 10 ||
+        r.stationView.overflowXStation,
     ) ||
     !results[0]?.justiceCheck.tabOpened ||
     !results[0]?.justiceCheck.hasDeadline ||

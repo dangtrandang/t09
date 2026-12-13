@@ -2,42 +2,82 @@ buildings:
   radio_station:
     name: "Trạm Radio"
     levels:
-      1: { unlock_tier: 1, hidden_signal_bonus_pct: 0 }
-      2: { unlock_tier: 2, hidden_signal_bonus_pct: 5, upgrade_duration_minutes: 60, upgrade_cost: { items: { scrap_metal: 8, cloth: 4 }, power: 10 } }
-      3: { unlock_tier: 3, hidden_signal_bonus_pct: 10, upgrade_duration_minutes: 180, upgrade_cost: { items: { scrap_metal: 12, electronic_parts: 5, battery_cell: 2 }, power: 16 } }
-      4: { unlock_tier: 4, hidden_signal_bonus_pct: 15, upgrade_duration_minutes: 360, upgrade_cost: { items: { alloy_plate: 6, electronic_parts: 8, battery_cell: 4 }, power: 24 } }
+      1: { unlock_tier: 1, hidden_signal_bonus_pct: 0, wanderer_chance_bonus_pct: 0, power_upkeep_per_day: 1 }
+      2: { unlock_tier: 2, hidden_signal_bonus_pct: 5, wanderer_chance_bonus_pct: 10, power_upkeep_per_day: 2, upgrade_duration_minutes: 60, upgrade_cost: { items: { scrap_metal: 8, cloth: 4 }, power: 10 } }
+      3: { unlock_tier: 3, hidden_signal_bonus_pct: 10, wanderer_chance_bonus_pct: 20, power_upkeep_per_day: 3, upgrade_duration_minutes: 180, upgrade_cost: { items: { scrap_metal: 12, electronic_parts: 5, battery_cell: 2 }, power: 16 } }
+      4: { unlock_tier: 4, hidden_signal_bonus_pct: 15, wanderer_chance_bonus_pct: 30, power_upkeep_per_day: 4, upgrade_duration_minutes: 360, upgrade_cost: { items: { alloy_plate: 6, electronic_parts: 8, battery_cell: 4 }, power: 24 } }
 
   water_purifier:
     name: "Máy Lọc Nước"
     levels:
-      1: { water_per_day: 4, rad_clean_per_hour: 0 }
-      2: { water_per_day: 8, rad_clean_per_hour: 0, upgrade_duration_minutes: 60, upgrade_cost: { items: { scrap_metal: 7, cloth: 5 }, power: 8 } }
-      3: { water_per_day: 13, rad_clean_per_hour: 5, upgrade_duration_minutes: 180, upgrade_cost: { items: { scrap_metal: 10, electronic_parts: 4, alloy_plate: 2 }, power: 14 } }
-      4: { water_per_day: 18, rad_clean_per_hour: 8, upgrade_duration_minutes: 360, upgrade_cost: { items: { alloy_plate: 6, electronic_parts: 6, energy_core: 1 }, power: 20 } }
+      1: { water_per_day: 4, rad_clean_per_hour: 0, power_upkeep_per_day: 1 }
+      2: { water_per_day: 10, rad_clean_per_hour: 0, power_upkeep_per_day: 2, upgrade_duration_minutes: 60, upgrade_cost: { items: { scrap_metal: 7, cloth: 5 }, power: 8 } }
+      3: { water_per_day: 18, rad_clean_per_hour: 5, power_upkeep_per_day: 3, upgrade_duration_minutes: 180, upgrade_cost: { items: { scrap_metal: 10, electronic_parts: 4, alloy_plate: 2 }, power: 14 } }
+      4: { water_per_day: 28, rad_clean_per_hour: 8, power_upkeep_per_day: 4, upgrade_duration_minutes: 360, upgrade_cost: { items: { alloy_plate: 6, electronic_parts: 6, energy_core: 1 }, power: 20 } }
 
   hydroponic_garden:
     name: "Vườn Thủy Canh"
     levels:
-      1: { food_per_day: 4 }
-      2: { food_per_day: 8, upgrade_duration_minutes: 60, upgrade_cost: { items: { scrap_metal: 6, cloth: 6 }, power: 8 } }
-      3: { food_per_day: 12, upgrade_duration_minutes: 180, upgrade_cost: { items: { scrap_metal: 10, electronic_parts: 4, clean_water: 3 }, power: 14 } }
-      4: { food_per_day: 17, upgrade_duration_minutes: 360, upgrade_cost: { items: { alloy_plate: 5, electronic_parts: 5, energy_core: 1 }, power: 20 } }
+      1: { food_per_day: 4, power_upkeep_per_day: 1 }
+      2: { food_per_day: 10, power_upkeep_per_day: 2, upgrade_duration_minutes: 60, upgrade_cost: { items: { scrap_metal: 6, cloth: 6 }, power: 8 } }
+      3: { food_per_day: 18, power_upkeep_per_day: 3, upgrade_duration_minutes: 180, upgrade_cost: { items: { scrap_metal: 10, electronic_parts: 4, clean_water: 3 }, power: 14 } }
+      4: { food_per_day: 28, power_upkeep_per_day: 4, upgrade_duration_minutes: 360, upgrade_cost: { items: { alloy_plate: 5, electronic_parts: 5, energy_core: 1 }, power: 20 } }
 
   workbench:
     name: "Bàn Chế Tạo"
     levels:
-      1: { max_recipe_tier: 1, repair_discount_pct: 0 }
-      2: { max_recipe_tier: 2, repair_discount_pct: 0, upgrade_duration_minutes: 60, upgrade_cost: { items: { scrap_metal: 8, cloth: 4 }, power: 8 } }
-      3: { max_recipe_tier: 3, repair_discount_pct: 20, upgrade_duration_minutes: 180, upgrade_cost: { items: { alloy_plate: 4, electronic_parts: 5, scrap_metal: 8 }, power: 14 } }
-      4: { max_recipe_tier: 4, repair_discount_pct: 35, upgrade_duration_minutes: 360, upgrade_cost: { items: { alloy_plate: 8, electronic_parts: 7, energy_core: 1 }, power: 22 } }
+      1: { max_recipe_tier: 1, repair_discount_pct: 0, power_upkeep_per_day: 1 }
+      2: { max_recipe_tier: 2, repair_discount_pct: 0, power_upkeep_per_day: 2, upgrade_duration_minutes: 60, upgrade_cost: { items: { scrap_metal: 8, cloth: 4 }, power: 8 } }
+      3: { max_recipe_tier: 3, repair_discount_pct: 20, power_upkeep_per_day: 3, upgrade_duration_minutes: 180, upgrade_cost: { items: { alloy_plate: 4, electronic_parts: 5, scrap_metal: 8 }, power: 14 } }
+      4: { max_recipe_tier: 4, repair_discount_pct: 35, power_upkeep_per_day: 4, upgrade_duration_minutes: 360, upgrade_cost: { items: { alloy_plate: 8, electronic_parts: 7, energy_core: 1 }, power: 22 } }
 
   solar_grid:
     name: "Lưới Pin & Phòng Thủ"
     levels:
       1: { power_per_day: 6, defense_max_bonus: 15 }
-      2: { power_per_day: 11, defense_max_bonus: 30, upgrade_duration_minutes: 60, upgrade_cost: { items: { scrap_metal: 8, battery_cell: 2, electronic_parts: 3 }, power: 6 } }
-      3: { power_per_day: 16, defense_max_bonus: 45, upgrade_duration_minutes: 180, upgrade_cost: { items: { alloy_plate: 5, battery_cell: 4, electronic_parts: 6 }, power: 10 } }
-      4: { power_per_day: 22, defense_max_bonus: 60, upgrade_duration_minutes: 360, upgrade_cost: { items: { alloy_plate: 8, battery_cell: 6, energy_core: 1 }, power: 14 } }
+      2: { power_per_day: 14, defense_max_bonus: 30, upgrade_duration_minutes: 60, upgrade_cost: { items: { scrap_metal: 8, battery_cell: 2, electronic_parts: 3 }, power: 6 } }
+      3: { power_per_day: 24, defense_max_bonus: 45, upgrade_duration_minutes: 180, upgrade_cost: { items: { alloy_plate: 5, battery_cell: 4, electronic_parts: 6 }, power: 10 } }
+      4: { power_per_day: 36, defense_max_bonus: 60, upgrade_duration_minutes: 360, upgrade_cost: { items: { alloy_plate: 8, battery_cell: 6, energy_core: 1 }, power: 14 } }
+
+  living_quarters:
+    name: "Khu Trú Ẩn Dân Cư"
+    levels:
+      1: { resident_capacity_bonus: 4, community_trust_per_day: 0, power_upkeep_per_day: 1, upgrade_duration_minutes: 45, upgrade_cost: { items: { scrap_metal: 6, cloth: 6 }, power: 6 } }
+      2: { resident_capacity_bonus: 8, community_trust_per_day: 1, power_upkeep_per_day: 2, upgrade_duration_minutes: 90, upgrade_cost: { items: { scrap_metal: 9, cloth: 8, clean_water: 2 }, power: 10 } }
+      3: { resident_capacity_bonus: 14, community_trust_per_day: 2, power_upkeep_per_day: 3, upgrade_duration_minutes: 180, upgrade_cost: { items: { alloy_plate: 4, cloth: 10, electronic_parts: 4 }, power: 14 } }
+      4: { resident_capacity_bonus: 24, unlimited_resident_cap: true, community_trust_per_day: 3, power_upkeep_per_day: 4, upgrade_duration_minutes: 300, upgrade_cost: { items: { alloy_plate: 7, electronic_parts: 6, energy_core: 1 }, power: 20 } }
+
+  barracks:
+    name: "Doanh Trại Thực Địa"
+    levels:
+      1: { scavenger_capacity_bonus: 3, passive_stamina_per_hour_bonus: 2, power_upkeep_per_day: 1, upgrade_duration_minutes: 45, upgrade_cost: { items: { scrap_metal: 7, cloth: 5 }, power: 6 } }
+      2: { scavenger_capacity_bonus: 6, passive_stamina_per_hour_bonus: 4, power_upkeep_per_day: 2, upgrade_duration_minutes: 90, upgrade_cost: { items: { scrap_metal: 10, cloth: 7, alloy_plate: 2 }, power: 10 } }
+      3: { scavenger_capacity_bonus: 12, passive_stamina_per_hour_bonus: 6, power_upkeep_per_day: 3, upgrade_duration_minutes: 180, upgrade_cost: { items: { alloy_plate: 5, electronic_parts: 4, battery_cell: 2 }, power: 14 } }
+      4: { scavenger_capacity_bonus: 20, unlimited_scavenger_cap: true, passive_stamina_per_hour_bonus: 8, power_upkeep_per_day: 4, upgrade_duration_minutes: 300, upgrade_cost: { items: { alloy_plate: 8, electronic_parts: 6, energy_core: 1 }, power: 20 } }
+
+  medical_bay:
+    name: "Trạm Xá Boong-ke"
+    levels:
+      1: { passive_hp_per_hour_bonus: 1, med_heal_bonus_pct: 10, rad_clean_per_hour: 0, power_upkeep_per_day: 1, upgrade_duration_minutes: 45, upgrade_cost: { items: { cloth: 6, herbal_medkit: 2, scrap_metal: 4 }, power: 6 } }
+      2: { passive_hp_per_hour_bonus: 2, med_heal_bonus_pct: 20, rad_clean_per_hour: 1, power_upkeep_per_day: 2, upgrade_duration_minutes: 90, upgrade_cost: { items: { cloth: 8, herbal_medkit: 3, electronic_parts: 3 }, power: 10 } }
+      3: { passive_hp_per_hour_bonus: 3, med_heal_bonus_pct: 30, rad_clean_per_hour: 2, power_upkeep_per_day: 3, upgrade_duration_minutes: 180, upgrade_cost: { items: { alloy_plate: 3, electronic_parts: 5, rad_away: 2 }, power: 14 } }
+      4: { passive_hp_per_hour_bonus: 5, med_heal_bonus_pct: 45, rad_clean_per_hour: 3, power_upkeep_per_day: 4, upgrade_duration_minutes: 300, upgrade_cost: { items: { alloy_plate: 6, electronic_parts: 6, energy_core: 1 }, power: 20 } }
+
+  storage_depot:
+    name: "Kho Dự Trữ Trung Tâm"
+    levels:
+      1: { resource_cap_bonus: 30, power_upkeep_per_day: 1, upgrade_duration_minutes: 45, upgrade_cost: { items: { scrap_metal: 8, cloth: 4 }, power: 6 } }
+      2: { resource_cap_bonus: 60, power_upkeep_per_day: 1, upgrade_duration_minutes: 90, upgrade_cost: { items: { scrap_metal: 12, alloy_plate: 3 }, power: 10 } }
+      3: { resource_cap_bonus: 100, power_upkeep_per_day: 2, upgrade_duration_minutes: 180, upgrade_cost: { items: { alloy_plate: 6, electronic_parts: 4 }, power: 14 } }
+      4: { resource_cap_bonus: 150, power_upkeep_per_day: 2, upgrade_duration_minutes: 300, upgrade_cost: { items: { alloy_plate: 9, electronic_parts: 6, battery_cell: 4 }, power: 18 } }
+
+  bunker_fortification:
+    name: "Pháo Đài Cửa Hầm"
+    levels:
+      1: { defense_max_bonus: 15, defense_per_day: 2, power_upkeep_per_day: 1, upgrade_duration_minutes: 45, upgrade_cost: { items: { scrap_metal: 9, alloy_plate: 1 }, power: 6 } }
+      2: { defense_max_bonus: 30, defense_per_day: 4, power_upkeep_per_day: 2, upgrade_duration_minutes: 90, upgrade_cost: { items: { scrap_metal: 12, alloy_plate: 3, electronic_parts: 2 }, power: 10 } }
+      3: { defense_max_bonus: 50, defense_per_day: 6, power_upkeep_per_day: 2, upgrade_duration_minutes: 180, upgrade_cost: { items: { alloy_plate: 6, electronic_parts: 4, battery_cell: 2 }, power: 14 } }
+      4: { defense_max_bonus: 75, defense_per_day: 9, power_upkeep_per_day: 3, upgrade_duration_minutes: 300, upgrade_cost: { items: { alloy_plate: 10, electronic_parts: 6, energy_core: 1 }, power: 18 } }
 
 condition_rules:
   damaged_output_multiplier: 0.5

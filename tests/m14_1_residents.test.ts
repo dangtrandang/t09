@@ -36,7 +36,7 @@ describe('M14.1 Bunker residents, job assignments, capacity 4->8 & wanderer arri
     expect(body.roster.scavengers).toHaveLength(4);
     expect(body.community.residents).toHaveLength(4);
     expect(body.community.capacity).toBe(4);
-    expect(body.community.max_capacity).toBe(8);
+    expect(body.community.unlimited_capacity).toBe(false);
     expect(body.community.assigned_guard_count).toBe(1);
     expect(body.community.relationships.length).toBeGreaterThanOrEqual(4);
 

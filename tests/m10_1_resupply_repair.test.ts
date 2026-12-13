@@ -108,7 +108,7 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
 
     const recovered = (await app.inject({ method: 'GET', url: '/api/state' })).json();
     expect(recovered.station.resources.is_hibernating).toBe(0);
-    expect(recovered.station.buildings.every((b: any) => b.status === 'ACTIVE')).toBe(true);
+    expect(recovered.station.buildings.filter((b: any) => b.level > 0).every((b: any) => b.status === 'ACTIVE')).toBe(true);
 
     // 4. Resupply power via energy_core: 25 + 40 = 65
     const resCore = await app.inject({
@@ -258,6 +258,6 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
       is_hibernating: false,
     });
     const state = (await app.inject({ method: 'GET', url: '/api/state' })).json();
-    expect(state.station.buildings.every((b: any) => b.status === 'ACTIVE')).toBe(true);
+    expect(state.station.buildings.filter((b: any) => b.level > 0).every((b: any) => b.status === 'ACTIVE')).toBe(true);
   });
 });

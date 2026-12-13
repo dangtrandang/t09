@@ -28,7 +28,7 @@ import {
   localizeGearName,
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
-import { CraftOutputIcon, GearSlotIcon, TacticalSilhouette } from './CraftOutputIcon';
+import { BuildingSketchIcon, CraftOutputIcon, GearSlotIcon, TacticalSilhouette } from './CraftOutputIcon';
 import { InvestigationPanel } from './InvestigationPanel';
 import { computeSuggestedResupply } from '../lib/resupply';
 import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
@@ -65,7 +65,6 @@ export function ActivityDossier({
   const res = data.station.resources;
   const scavengers: any[] = data.roster.scavengers ?? [];
   const livingScavengers = scavengers.filter(s => s.status !== 'DEAD' && s.status !== 'DISCHARGED' && Number(s.hp) > 0);
-  const recoveringScavengers = livingScavengers.filter(s => Boolean(s.passive_recovery?.active));
   const deceasedScavengers = scavengers.filter(s => s.status !== 'DISCHARGED' && (s.status === 'DEAD' || Number(s.hp) <= 0));
   const idleScavengers = livingScavengers.filter(s => s.status === 'IDLE');
   const zones: any[] = data.zones ?? [];
@@ -92,6 +91,7 @@ export function ActivityDossier({
   const [dischargeConfirmId,setDischargeConfirmId]=useState<string>('');
   const [supplyFilter, setSupplyFilter] = useState<'ALL' | 'RSS_SIGNAL' | 'EXPEDITION' | 'CRAFT' | 'NPC_TRADE' | 'STATION_VAULT'>('ALL');
   const [scrollToSupply, setScrollToSupply] = useState(false);
+  const [manualResupplyOpen, setManualResupplyOpen] = useState(false);
 
   useEffect(() => {
     if (!scrollToSupply || activeTab !== 'world') return;
@@ -808,148 +808,230 @@ export function ActivityDossier({
 
       <div className="dossier-body">
         {activeTab === 'station' && (() => {
-          const resupplySection = (
-            <section className={`resupply-panel ${anyLowResource ? 'is-urgent' : ''}`} aria-label="Tiếp tế khẩn cho Trạm 09">
+          const eco = data.station?.daily_economy ?? null;
+          const broadcastCost = Number(data.catalogs?.station_actions?.broadcast_call?.power_cost ?? 6);
+          const hasPendingWanderer = (data.priority_queue?.wanderer_arrivals ?? []).length > 0;
+          const broadcastReason = hasPendingWanderer
+            ? 'Đang có người xin trú chờ duyệt tại Khay Việc Cần Ký.'
+            : res.power_stasis
+              ? 'Tê liệt Điện đang khóa phát sóng.'
+              : Number(res.power) < broadcastCost
+                ? `Thiếu Điện: cần ${broadcastCost}, hiện có ${res.power}.`
+                : null;
+          const fmtNet = (n: number) => (n > 0 ? `+${n}` : String(n));
+          const builtCount = (data.station.buildings ?? []).filter((b: any) => Number(b.level) > 0).length;
+          const totalBuildings = (data.station.buildings ?? []).length;
+          const scavCapText = data.recruitment?.unlimited ? '∞' : String(data.recruitment?.max_living ?? 6);
+          const resCapText = data.community?.unlimited_capacity ? '∞' : String(data.community?.capacity ?? 4);
+          const STARTER_BUILDING_ART = new Set(['radio_station', 'water_purifier', 'hydroponic_garden', 'workbench', 'solar_grid']);
+
+          const stationControlPanel = (
+            <section className={`resupply-panel station-control-panel ${anyLowResource ? 'is-urgent' : ''}`} aria-label="Điều phối 4 Tài nguyên Trạm 09">
               <div className="resupply-head">
                 <div>
-                  <h3>Tiếp tế khẩn cho Trạm 09</h3>
-                  <p className="muted">Nạp vật tư kho vào Trạm · Tự gỡ Tê liệt từ mốc <strong>20</strong>.</p>
+                  <h3>Điều phối 4 Tài nguyên Trạm 09</h3>
+                  <p className="muted">
+                    Quân số: <strong>{livingScavengers.length}/{scavCapText} Scavenger</strong> · Cộng đồng: <strong>{data.community?.living_count ?? 0}/{resCapText} Cư dân</strong> · Tự gỡ Tê liệt từ mốc <strong>20</strong>.
+                  </p>
                 </div>
-                <div className="resupply-head-actions">
-                  {anyStasis && <span className="stamp stamp-danger">CẦN TIẾP TẾ GỠ TÊ LIỆT</span>}
-                  {activeResupplyPlan.items.length > 0 && (
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      disabled={busyKey === 'quick-resupply'}
-                      onClick={() =>
-                        onAction(
-                          'quick-resupply',
-                          '/api/actions/station/resupply',
-                          { items: activeResupplyPlan.items.map(i => ({ itemId: i.itemId, quantity: i.quantity })) },
-                          `Đã tiếp tế nhanh cho Trạm 09: ${activeResupplyPlan.summaryText}.`
-                        )
-                      }
-                    >
-                      {busyKey === 'quick-resupply' ? 'Đang nạp...' : activeResupplyPlan.actionLabel}
-                    </button>
-                  )}
-                </div>
+                {anyStasis && <span className="stamp stamp-danger">CẦN TIẾP TẾ GỠ TÊ LIỆT</span>}
               </div>
-              <div className="resupply-grid">
-                {resupplyEntries.map(entry => {
-                  const gain = Number(itemCat[entry.itemId]?.effects?.[entry.effectKey] ?? 0);
-                  const have = inventoryMap.get(entry.itemId) ?? 0;
-                  const currentVal = Number(res[entry.resourceKey] ?? 0);
-                  const maxVal = Number(res[entry.maxKey] ?? 100);
-                  const inStasis = Boolean(res[entry.stasisKey]);
-                  const isFull = currentVal >= maxVal;
-                  const missingToMax = Math.max(0, maxVal - currentVal);
-                  const quickQty =
-                    have >= 2 && !isFull
-                      ? Math.min(
-                          have,
-                          Math.max(
-                            2,
-                            currentVal < 20
-                              ? Math.ceil((20 - currentVal) / gain)
-                              : Math.min(3, Math.ceil(missingToMax / gain))
-                          ),
-                          Math.max(1, Math.ceil(missingToMax / gain))
-                        )
-                      : 0;
-                  const singleKey = `resupply-${entry.itemId}-1`;
-                  const bulkKey = `resupply-${entry.itemId}-${quickQty}`;
-                  return (
-                    <article className={`resupply-card ${inStasis ? 'is-stasis' : ''}`} key={entry.itemId}>
-                      <div className="resupply-card-top">
-                        <strong>{itemName(entry.itemId)}</strong>
-                        <span className="resupply-stock">Trong kho: <strong>{have}</strong></span>
-                      </div>
-                      <div className="resupply-meter">
-                        <span>{entry.resLabel}: <strong>{currentVal}/{maxVal}</strong></span>
-                        {inStasis && <span className="resupply-tag-danger">TÊ LIỆT</span>}
-                      </div>
-                      <div className="resupply-actions">
-                        <button
-                          type="button"
-                          className={`btn btn-sm ${inStasis && have > 0 ? 'btn-primary' : ''}`}
-                          disabled={have < 1 || isFull || busyKey === singleKey || busyKey === bulkKey || busyKey === 'quick-resupply'}
-                          onClick={() =>
-                            onAction(
-                              singleKey,
-                              '/api/actions/station/resupply',
-                              { itemId: entry.itemId, quantity: 1 },
-                              `Đã nạp ${itemName(entry.itemId)} (+${Math.min(missingToMax, gain)} ${entry.resLabel}) cho Trạm 09.`
+
+              {eco && (
+                <div className="economy-forecast-strip" aria-label="Dự báo tiêu hao và sản xuất mỗi ngày">
+                  <div className={`eco-pill ${eco.water.net < 0 ? 'is-deficit' : 'is-surplus'}`}>
+                    <span className="eco-label">Nước/ngày</span>
+                    <strong>{fmtNet(eco.water.net)}</strong>
+                    <small>+{eco.water.prod} / -{eco.water.drain}</small>
+                  </div>
+                  <div className={`eco-pill ${eco.food.net < 0 ? 'is-deficit' : 'is-surplus'}`}>
+                    <span className="eco-label">Lương thực/ngày</span>
+                    <strong>{fmtNet(eco.food.net)}</strong>
+                    <small>+{eco.food.prod} / -{eco.food.drain}</small>
+                  </div>
+                  <div className={`eco-pill ${eco.power.net < 0 ? 'is-deficit' : 'is-surplus'}`}>
+                    <span className="eco-label">Điện/ngày</span>
+                    <strong>{fmtNet(eco.power.net)}</strong>
+                    <small>+{eco.power.prod} / -{eco.power.drain}</small>
+                  </div>
+                  <div className="eco-pill is-defense">
+                    <span className="eco-label">Phòng thủ</span>
+                    <strong>{res.defense}/{res.defense_max}</strong>
+                    <small>{eco.defense.prod > 0 ? `+${eco.defense.prod}/ngày` : 'Thủ công'}</small>
+                  </div>
+                </div>
+              )}
+
+              <div className="station-quick-actions">
+                {activeResupplyPlan.items.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={busyKey === 'quick-resupply'}
+                    onClick={() =>
+                      onAction(
+                        'quick-resupply',
+                        '/api/actions/station/resupply',
+                        { items: activeResupplyPlan.items.map(i => ({ itemId: i.itemId, quantity: i.quantity })) },
+                        `Đã tiếp tế nhanh cho Trạm 09: ${activeResupplyPlan.summaryText}.`
+                      )
+                    }
+                  >
+                    {busyKey === 'quick-resupply' ? 'Đang nạp...' : activeResupplyPlan.actionLabel}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={Boolean(fortifyReason) || busyKey === 'fortify'}
+                  title={fortifyReason || `Phế liệu ${fortifyScrap}/${fortifyConfig.cost.items.scrap_metal} · Điện ${res.power}/${fortifyConfig.cost.power}`}
+                  onClick={() =>
+                    onAction('fortify', '/api/actions/station/building', { action: 'fortify' }, 'Đã gia cố phòng thủ Trạm 09.')
+                  }
+                >
+                  {busyKey === 'fortify'
+                    ? 'Đang gia cố...'
+                    : `Gia cố phòng thủ (+${fortifyConfig.cost.defense_gain})`}
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={Boolean(broadcastReason) || busyKey === 'broadcast-call'}
+                  title={broadcastReason || `Phát sóng Radio (-${broadcastCost} Điện) gọi người sống sót tới cửa hầm`}
+                  onClick={() =>
+                    onAction(
+                      'broadcast-call',
+                      '/api/actions/station/broadcast-call',
+                      {},
+                      'Đã phát sóng Radio — một người sống sót đã tới cửa hầm (xem Khay Việc Cần Ký).'
+                    )
+                  }
+                >
+                  {busyKey === 'broadcast-call' ? 'Đang phát sóng...' : `Phát sóng gọi dân (-${broadcastCost} Điện)`}
+                </button>
+
+                <button
+                  type="button"
+                  className={`btn btn-sm station-drawer-toggle ${manualResupplyOpen ? 'is-open' : ''}`}
+                  aria-expanded={manualResupplyOpen}
+                  onClick={() => setManualResupplyOpen(v => !v)}
+                >
+                  {manualResupplyOpen ? 'Thu gọn nạp lẻ ▴' : 'Nạp lẻ từng món ▾'}
+                </button>
+              </div>
+
+              {manualResupplyOpen && (
+                <div className="resupply-drawer">
+                  <div className="resupply-drawer-meta">
+                    <span>
+                      <strong>Gia cố phòng thủ:</strong>{' '}
+                      {fortifyReason ? (
+                        <span className="action-lock-reason">{fortifyReason}</span>
+                      ) : (
+                        <>Phế liệu {fortifyScrap}/{fortifyConfig.cost.items.scrap_metal} · Điện {res.power}/{fortifyConfig.cost.power}</>
+                      )}
+                    </span>
+                    {broadcastReason && <span className="action-lock-reason">Phát sóng: {broadcastReason}</span>}
+                  </div>
+                  <div className="resupply-grid">
+                    {resupplyEntries.map(entry => {
+                      const gain = Number(itemCat[entry.itemId]?.effects?.[entry.effectKey] ?? 0);
+                      const have = inventoryMap.get(entry.itemId) ?? 0;
+                      const currentVal = Number(res[entry.resourceKey] ?? 0);
+                      const maxVal = Number(res[entry.maxKey] ?? 100);
+                      const inStasis = Boolean(res[entry.stasisKey]);
+                      const isFull = currentVal >= maxVal;
+                      const missingToMax = Math.max(0, maxVal - currentVal);
+                      const quickQty =
+                        have >= 2 && !isFull
+                          ? Math.min(
+                              have,
+                              Math.max(
+                                2,
+                                currentVal < 20
+                                  ? Math.ceil((20 - currentVal) / gain)
+                                  : Math.min(3, Math.ceil(missingToMax / gain))
+                              ),
+                              Math.max(1, Math.ceil(missingToMax / gain))
                             )
-                          }
-                        >
-                          {isFull ? `${entry.resLabel} đã đầy` : `Nạp +${gain} ${entry.resLabel}`}
-                        </button>
-                        {quickQty >= 2 && (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            disabled={busyKey === singleKey || busyKey === bulkKey || busyKey === 'quick-resupply'}
-                            onClick={() =>
-                              onAction(
-                                bulkKey,
-                                '/api/actions/station/resupply',
-                                { itemId: entry.itemId, quantity: quickQty },
-                                `Đã nạp nhanh ${itemName(entry.itemId)} ×${quickQty} (+${Math.min(missingToMax, gain * quickQty)} ${entry.resLabel}).`
-                              )
-                            }
-                          >
-                            Nạp ×{quickQty} (+{Math.min(missingToMax, gain * quickQty)})
-                          </button>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
+                          : 0;
+                      const singleKey = `resupply-${entry.itemId}-1`;
+                      const bulkKey = `resupply-${entry.itemId}-${quickQty}`;
+                      return (
+                        <article className={`resupply-card ${inStasis ? 'is-stasis' : ''}`} key={entry.itemId}>
+                          <div className="resupply-card-top">
+                            <span className="resupply-item-title">
+                              <CraftOutputIcon itemId={entry.itemId} label={itemName(entry.itemId)} size="xs" />
+                              <strong>{itemName(entry.itemId)}</strong>
+                            </span>
+                            <span className="resupply-stock">Trong kho: <strong>{have}</strong></span>
+                          </div>
+                          <div className="resupply-meter">
+                            <span>{entry.resLabel}: <strong>{currentVal}/{maxVal}</strong></span>
+                            {inStasis && <span className="resupply-tag-danger">TÊ LIỆT</span>}
+                          </div>
+                          <div className="resupply-actions">
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${inStasis && have > 0 ? 'btn-primary' : ''}`}
+                              disabled={have < 1 || isFull || busyKey === singleKey || busyKey === bulkKey || busyKey === 'quick-resupply'}
+                              onClick={() =>
+                                onAction(
+                                  singleKey,
+                                  '/api/actions/station/resupply',
+                                  { itemId: entry.itemId, quantity: 1 },
+                                  `Đã nạp ${itemName(entry.itemId)} (+${Math.min(missingToMax, gain)} ${entry.resLabel}) cho Trạm 09.`
+                                )
+                              }
+                            >
+                              {isFull ? `${entry.resLabel} đã đầy` : `Nạp +${gain} ${entry.resLabel}`}
+                            </button>
+                            {quickQty >= 2 && (
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                disabled={busyKey === singleKey || busyKey === bulkKey || busyKey === 'quick-resupply'}
+                                onClick={() =>
+                                  onAction(
+                                    bulkKey,
+                                    '/api/actions/station/resupply',
+                                    { itemId: entry.itemId, quantity: quickQty },
+                                    `Đã nạp nhanh ${itemName(entry.itemId)} ×${quickQty} (+${Math.min(missingToMax, gain * quickQty)} ${entry.resLabel}).`
+                                  )
+                                }
+                              >
+                                Nạp ×{quickQty} (+{Math.min(missingToMax, gain * quickQty)})
+                              </button>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </section>
           );
           return (
           <div className="tab-section">
-            {anyLowResource && resupplySection}
+            {anyLowResource && stationControlPanel}
             <SketchFrame
               category="station"
               id="command_desk"
               title="Bàn chỉ huy Trạm 09"
               subtitle="Không gian hầm sinh tồn trung tâm"
             />
-            {recoveringScavengers.length > 0 && (
-              <div className="passive-recovery-strip" role="status">
-                <strong>Đang hồi phục tự nhiên tại Trạm:</strong>{' '}
-                <span>{recoveringScavengers.map(s => s.name).join(', ')}</span>
-                <span className="muted"> · +6 Thể lực/h · +{(res.water_stasis && res.food_stasis) ? 1 : 2} Máu/h · +2 Tinh thần/h{res.water_stasis ? '' : ' · -1 Xạ/2h'}</span>
-              </div>
-            )}
-            {!anyLowResource && resupplySection}
+            {!anyLowResource && stationControlPanel}
             <div className="section-toolbar">
-              <h2>Công trình Trạm 09</h2>
-              <div className="fortify-control">
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={Boolean(fortifyReason) || busyKey === 'fortify'}
-                  onClick={() =>
-                    onAction('fortify', '/api/actions/station/building', { action: 'fortify' }, 'Đã gia cố phòng thủ Trạm 09.')
-                  }
-                >
-                  {busyKey === 'fortify' ? 'Đang gia cố...' : `Gia cố phòng thủ (+${fortifyConfig.cost.defense_gain})`}
-                </button>
-                <small className={`fortify-meta ${fortifyReason ? 'action-lock-reason' : ''}`}>
-                  {fortifyReason || `Phế liệu ${fortifyScrap}/${fortifyConfig.cost.items.scrap_metal} · Điện ${res.power}/${fortifyConfig.cost.power}`}
-                </small>
-              </div>
+              <h2>Công trình Trạm 09 ({builtCount}/{totalBuildings} đang vận hành)</h2>
             </div>
 
             {Boolean(res.power_stasis) && (
               <div className="lock-banner">
                 <span className="stamp stamp-danger">KHÓA DO TÊ LIỆT ĐIỆN</span>
-                <span>Cần hồi phục Điện lên từ 20 trở lên để nâng cấp công trình.</span>
+                <span>Cần hồi phục Điện lên từ 20 trở lên để xây dựng hoặc nâng cấp công trình.</span>
               </div>
             )}
 
@@ -959,55 +1041,87 @@ export function ActivityDossier({
                 const name = def?.name || 'Công trình';
                 const upgradeKey = `upgrade-${b.building_id}`;
                 const repairKey = `repair-${b.building_id}`;
-                const isMax = Number(b.level) >= 4;
+                const levelNum = Number(b.level);
+                const isNotBuilt = levelNum <= 0;
+                const isMax = levelNum >= 4;
                 const upgradeCost=b.upgrade_cost??null;
                 const upgradeItems=Object.entries(upgradeCost?.items??{}).map(([id,qty])=>({id,qty:Number(qty),have:inventoryMap.get(id)??0}));
                 const upgradeShortages=upgradeItems.filter(x=>x.have<x.qty);
                 const upgradePower=Number(upgradeCost?.power??0);
                 const lockedByActiveUpgrade=Boolean(activeUpgrade&&activeUpgrade.target_id!==b.building_id);const activeUpgradeRemaining=activeUpgrade?formatCountdown(Number(activeUpgrade.finishes_at_utc_ms),nowMs):'';const activeUpgradeReal=activeUpgrade?formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale):'';
-                const upgradeReason=isMax?'Đã đạt cấp tối đa 4/4.':lockedByActiveUpgrade?`Đang thi công nâng cấp ${buildingCat[activeUpgrade.target_id]?.name||activeUpgrade.meta?.building_name||activeUpgrade.target_id} — còn ${activeUpgradeRemaining}${activeUpgradeReal?` (${activeUpgradeReal} ở ${timeScale}x)`:''}.`:activeUpgrade?'Công trình này đang được nâng cấp.':res.power_stasis?'Tê liệt Điện đang khóa nâng cấp.':upgradeShortages.length?`Thiếu ${upgradeShortages.map(x=>`${itemName(x.id)} ×${x.qty-x.have}`).join(', ')}.`:Number(res.power)<upgradePower?`Thiếu Điện: cần ${upgradePower}, hiện có ${res.power}.`:null;
+                const upgradeReason=isMax?'Đã đạt cấp tối đa 4/4.':lockedByActiveUpgrade?`Đang thi công ${buildingCat[activeUpgrade.target_id]?.name||activeUpgrade.meta?.building_name||activeUpgrade.target_id} — còn ${activeUpgradeRemaining}${activeUpgradeReal?` (${activeUpgradeReal} ở ${timeScale}x)`:''}.`:activeUpgrade?'Công trình này đang được thi công.':res.power_stasis?'Tê liệt Điện đang khóa xây/nâng cấp.':upgradeShortages.length?`Thiếu ${upgradeShortages.map(x=>`${itemName(x.id)} ×${x.qty-x.have}`).join(', ')}.`:Number(res.power)<upgradePower?`Thiếu Điện: cần ${upgradePower}, hiện có ${res.power}.`:null;
                 const repairCost=b.repair_cost??null;
                 const repairItems=Object.entries(repairCost?.items??{}).map(([id,qty])=>({id,qty:Number(qty),have:inventoryMap.get(id)??0}));
                 const repairShortages=repairItems.filter(x=>x.have<x.qty);
                 const repairPower=Number(repairCost?.power??0);
                 const repairReason=repairShortages.length?`Thiếu ${repairShortages.map(x=>`${itemName(x.id)} ×${x.qty-x.have}`).join(', ')}.`:Number(res.power)<repairPower?`Thiếu Điện: cần ${repairPower}, hiện có ${res.power}.`:null;
-                const effectLabels:Record<string,string>={water_per_day:'Nước/ngày',food_per_day:'Lương thực/ngày',power_per_day:'Điện/ngày',hidden_signal_bonus_pct:'Tín hiệu bí mật',rad_clean_per_hour:'Khử xạ/giờ',max_recipe_tier:'Cấp công thức tối đa',defense_max_bonus:'Sức chứa phòng thủ',repair_discount_pct:'Giảm chi phí sửa chữa'};
-                const effectText=Object.entries(b.next_effects??{}).filter(([,v]:any)=>Number(v.delta)!==0).map(([key,v]:any)=>key==='unlock_tier'?`Mở khóa khu vực cấp ${v.to}`:key==='max_recipe_tier'?`Mở khóa công thức cấp ${v.to}`:`${effectLabels[key]??key} ${Number(v.delta)>0?'+':''}${v.delta}${key.includes('_pct')?'%':''}`).join(' · ')||'Không có hiệu quả tăng thêm';
+                const effectLabels:Record<string,string>={
+                  water_per_day:'Nước/ngày',
+                  food_per_day:'Lương thực/ngày',
+                  power_per_day:'Điện/ngày',
+                  defense_per_day:'Phòng thủ hồi/ngày',
+                  power_upkeep_per_day:'Tải điện/ngày',
+                  hidden_signal_bonus_pct:'Tín hiệu bí mật',
+                  wanderer_chance_bonus_pct:'Tỷ lệ người xin trú',
+                  rad_clean_per_hour:'Khử xạ/giờ',
+                  max_recipe_tier:'Cấp công thức tối đa',
+                  defense_max_bonus:'Trần Phòng thủ',
+                  repair_discount_pct:'Giảm chi phí sửa chữa',
+                  resident_capacity_bonus:'Chỗ ở Cư dân',
+                  community_trust_per_day:'Niềm tin cộng đồng/ngày',
+                  scavenger_capacity_bonus:'Quân số Scavenger',
+                  passive_stamina_per_hour_bonus:'Hồi Thể lực tại Trạm/giờ',
+                  passive_hp_per_hour_bonus:'Hồi Máu tại Trạm/giờ',
+                  med_heal_bonus_pct:'Hiệu quả thuốc/sơ cứu',
+                  resource_cap_bonus:'Trần kho Nước/Lương/Điện',
+                };
+                const effectText=Object.entries(b.next_effects??{}).filter(([,v]:any)=>Number(v.delta)!==0).map(([key,v]:any)=>{
+                  if(key==='unlock_tier')return `Mở khóa khu vực cấp ${v.to}`;
+                  if(key==='max_recipe_tier')return `Mở khóa công thức cấp ${v.to}`;
+                  if(key==='unlimited_resident_cap')return 'Mở KHÔNG GIỚI HẠN chỗ ở Cư dân';
+                  if(key==='unlimited_scavenger_cap')return 'Mở KHÔNG GIỚI HẠN quân số Scavenger';
+                  if(key==='power_upkeep_per_day')return `Tải điện -${v.delta}/ngày`;
+                  return `${effectLabels[key]??key} ${Number(v.delta)>0?'+':''}${v.delta}${key.includes('_pct')?'%':''}`;
+                }).join(' · ')||'Không có hiệu quả tăng thêm';
                 return (
-                  <article className="folio-entry building-card" key={b.building_id}>
-                    <SketchFrame category="buildings" id={b.building_id} title={name} compact />
+                  <article className={`folio-entry building-card ${isNotBuilt ? 'is-unbuilt' : ''}`} key={b.building_id}>
+                    {STARTER_BUILDING_ART.has(b.building_id) ? (
+                      <SketchFrame category="buildings" id={b.building_id} title={name} compact />
+                    ) : (
+                      <BuildingSketchIcon buildingId={b.building_id} label={name} />
+                    )}
                     <div className="building-body">
                       <div className="card-head">
                         <h3>{name}</h3>
-                        <span className="stamp stamp-steel">Cấp {b.level}/4</span>
+                        <span className={`stamp ${isNotBuilt ? '' : 'stamp-steel'}`}>
+                          {isNotBuilt ? 'CHƯA XÂY' : `Cấp ${b.level}/4`}
+                        </span>
                       </div>
                       <p className="meta-line">
                         Trạng thái: <strong>{BUILDING_STATUS_LABELS[b.status] || b.status}</strong>
+                        {!isNotBuilt && <> · Tình trạng: <strong>{CONDITION_LABELS[b.condition] || b.condition}</strong></>}
                       </p>
-                      <p className="meta-line">
-                        Tình trạng: <strong>{CONDITION_LABELS[b.condition] || b.condition}</strong>
-                      </p>
-                      {!isMax && <div className="upgrade-preview"><strong>Cấp {b.next_level}:</strong><span>{effectText} · {Number(b.upgrade_duration_minutes)>=60?`${Number(b.upgrade_duration_minutes)/60} giờ`:`${b.upgrade_duration_minutes} phút`}</span><strong>Chi phí:</strong><span>{upgradeItems.map(x=><span key={x.id} className={x.have<x.qty?'cost-shortage':''}>{itemName(x.id)} ×{x.qty} ({x.have})</span>)}{upgradePower>0&&<span className={Number(res.power)<upgradePower?'cost-shortage':''}>Điện ×{upgradePower} ({res.power})</span>}</span></div>}
-                      {activeUpgrade?.target_id===b.building_id&&<div className="station-job-banner"><strong>ĐANG THI CÔNG NÂNG CẤP · CẤP {activeUpgrade.target_level}</strong><span>Còn {formatCountdown(Number(activeUpgrade.finishes_at_utc_ms),nowMs)}{formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale)?` · ${formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale)} ở ${timeScale}x`:''}</span><progress max="100" value={Math.min(100,Math.max(0,((nowMs-Number(activeUpgrade.started_at_utc_ms))/(Number(activeUpgrade.finishes_at_utc_ms)-Number(activeUpgrade.started_at_utc_ms)))*100))}/></div>}
+                      {!isMax && <div className="upgrade-preview"><strong>{isNotBuilt ? 'Xây Cấp 1:' : `Cấp ${b.next_level}:`}</strong><span>{effectText} · {Number(b.upgrade_duration_minutes)>=60?`${Number(b.upgrade_duration_minutes)/60} giờ`:`${b.upgrade_duration_minutes} phút`}</span><strong>Chi phí:</strong><span>{upgradeItems.map(x=><span key={x.id} className={x.have<x.qty?'cost-shortage':''}>{itemName(x.id)} ×{x.qty} ({x.have})</span>)}{upgradePower>0&&<span className={Number(res.power)<upgradePower?'cost-shortage':''}>Điện ×{upgradePower} ({res.power})</span>}</span></div>}
+                      {activeUpgrade?.target_id===b.building_id&&<div className="station-job-banner"><strong>{activeUpgrade.target_level === 1 ? 'ĐANG XÂY DỰNG · CẤP 1' : `ĐANG THI CÔNG NÂNG CẤP · CẤP ${activeUpgrade.target_level}`}</strong><span>Còn {formatCountdown(Number(activeUpgrade.finishes_at_utc_ms),nowMs)}{formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale)?` · ${formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale)} ở ${timeScale}x`:''}</span><progress max="100" value={Math.min(100,Math.max(0,((nowMs-Number(activeUpgrade.started_at_utc_ms))/(Number(activeUpgrade.finishes_at_utc_ms)-Number(activeUpgrade.started_at_utc_ms)))*100))}/></div>}
                       {isMax && <p className="muted">Công trình đã đạt cấp tối đa 4/4.</p>}
                       <div className="inline-actions">
                         <button
                           type="button"
-                          className="btn"
+                          className={`btn ${isNotBuilt && !upgradeReason ? 'btn-primary' : ''}`}
                           disabled={Boolean(upgradeReason) || busyKey === upgradeKey}
                           onClick={() =>
                             onAction(
                               upgradeKey,
                               '/api/actions/station/building',
-                              { action: 'upgrade', buildingId: b.building_id },
-                              `Đã nâng cấp ${name}.`
+                              { action: isNotBuilt ? 'build' : 'upgrade', buildingId: b.building_id },
+                              isNotBuilt ? `Đã khởi công xây dựng ${name}.` : `Đã khởi công nâng cấp ${name}.`
                             )
                           }
                         >
-                          {isMax ? 'Đã tối đa' : res.power_stasis ? 'Khóa do Tê liệt' : upgradeShortages.length||Number(res.power)<upgradePower ? 'Thiếu vật tư' : 'Nâng cấp'}
+                          {isMax ? 'Đã tối đa' : res.power_stasis ? 'Khóa do Tê liệt' : upgradeShortages.length||Number(res.power)<upgradePower ? 'Thiếu vật tư' : isNotBuilt ? 'Xây dựng' : 'Nâng cấp'}
                         </button>
                         {upgradeReason && <small className="action-lock-reason">{upgradeReason}</small>}
-                        {b.condition !== 'INTACT' && (<>
+                        {!isNotBuilt && b.condition !== 'INTACT' && (<>
                           <button
                             type="button"
                             className="btn"
@@ -1233,7 +1347,7 @@ export function ActivityDossier({
             <h2>Đội ngũ Trạm 09</h2>
             <div className="roster-subtabs" role="tablist" aria-label="Hồ sơ đội ngũ">
               <button type="button" role="tab" aria-selected={rosterView==='active'} className={rosterView==='active'?'is-active':''} onClick={()=>setRosterView('active')}>Đội hình hiện tại ({livingScavengers.length})</button>
-              <button type="button" role="tab" aria-selected={rosterView==='residents'} className={rosterView==='residents'?'is-active':''} onClick={()=>setRosterView('residents')}>Cư dân Trạm ({data.community?.living_count??0}/{data.community?.capacity??4}){(data.community?.wanderer_arrivals?.length??0)>0?` · +${data.community.wanderer_arrivals.length}`:''}</button>
+              <button type="button" role="tab" aria-selected={rosterView==='residents'} className={rosterView==='residents'?'is-active':''} onClick={()=>setRosterView('residents')}>Cư dân Trạm ({data.community?.living_count??0}/{data.community?.unlimited_capacity ? '∞' : (data.community?.capacity??4)}){(data.community?.wanderer_arrivals?.length??0)>0?` · +${data.community.wanderer_arrivals.length}`:''}</button>
               <button type="button" role="tab" aria-selected={rosterView==='recruit'} className={rosterView==='recruit'?'is-active':''} onClick={()=>setRosterView('recruit')}>Ứng viên chiêu mộ ({recruitCandidates.length})</button>
               <button type="button" role="tab" aria-selected={rosterView==='legacy'} className={`${rosterView==='legacy'?'is-active':''} ${deceasedScavengers.length?'has-deceased':''}`} onClick={()=>setRosterView('legacy')}>Di sản · Đã hy sinh ({deceasedScavengers.length})</button>
             </div>
@@ -1313,7 +1427,7 @@ export function ActivityDossier({
                       <div>
                         <h3>Cộng đồng Boong-ke Trạm 09</h3>
                         <p className="meta-line">
-                          Sĩ số: <strong>{community.living_count}/{community.capacity}</strong> chỗ ở (tối đa {community.max_capacity} khi nâng Máy Lọc Nước &amp; Vườn Thủy Canh) · Bảo vệ thủ Trạm: <strong>{community.assigned_guard_count}</strong>
+                          Sĩ số: <strong>{community.living_count}/{community.unlimited_capacity ? '∞' : community.capacity}</strong> chỗ ở ({community.unlimited_capacity ? 'Không giới hạn — Khu Trú Ẩn Cấp 4' : 'Xây/nâng Khu Trú Ẩn Dân Cư để mở rộng, Cấp 4 không giới hạn'}) · Bảo vệ thủ Trạm: <strong>{community.assigned_guard_count}</strong>
                         </p>
                       </div>
                       <span className="stamp stamp-ok">REALCHILL · AN TOÀN OFFLINE</span>
@@ -1408,7 +1522,7 @@ export function ActivityDossier({
                   </div>
                 </section>
               );
-            })() : rosterView==='recruit' ? <section className="recruit-pool" aria-label="Ứng viên chiêu mộ"><div className="recruit-pool-heading"><div><h3>Ứng viên chiêu mộ · Trạm Radio</h3><p>Làm mới đợt ứng viên sau: <strong>{poolCountdown}</strong></p></div><span className="stamp stamp-steel">{recruitCandidates.length} HỒ SƠ</span></div><p className="recruit-capacity">Quân số: <strong>{livingScavengers.length}/{data.recruitment?.max_living??6} người còn sống</strong> · Chi phí lấy từ kho Trạm.</p>{recruitCandidates.length===0?<p className="muted">Đợt hiện tại đã được tiếp nhận hết. Hồ sơ mới sau {poolCountdown}.</p>:<div className="candidate-grid">{recruitCandidates.map((candidate:any)=>{const cost=candidate.cost??{water:0,food:0,items:{}};const missingItems=Object.entries(cost.items??{}).filter(([id,qty])=>(inventoryMap.get(id)??0)<Number(qty));const missingResources=[Number(res.water)<Number(cost.water)?`Thiếu Nước: cần ${cost.water}, có ${res.water}`:'',Number(res.food)<Number(cost.food)?`Thiếu Lương thực: cần ${cost.food}, có ${res.food}`:''].filter(Boolean);const blocked:string[]=[];if(livingScavengers.length>=(data.recruitment?.max_living??6))blocked.push(`Đã đầy quân số (${livingScavengers.length}/${data.recruitment?.max_living??6}).`);if(res.water_stasis)blocked.push('Tê liệt Nước khóa tiếp nhận.');if(res.food_stasis)blocked.push('Tê liệt Lương thực khóa tiếp nhận.');blocked.push(...missingResources);if(missingItems.length)blocked.push(`Thiếu ${missingItems.map(([id,qty])=>`${itemName(id)} ×${Number(qty)-(inventoryMap.get(id)??0)}`).join(', ')}.`);const reqKey=`recruit-${candidate.id}`;const cRar=String(candidate.rarity||'R');const cPerks:string[]=candidate.perks??[];return <article className="candidate-card dossier-sheet" key={candidate.id}><SketchFrame category="scavengers" id={candidate.portrait_key || candidate.id} fallbackId={candidate.background_id} title={candidate.name} subtitle={bgCat[candidate.background_id]?.name||'Ứng viên'} compact/><div className="candidate-details"><div className="card-head"><div className="name-with-rarity"><span className={`rarity-badge rarity-${cRar.toLowerCase()}`}>{cRar}</span><h3>{candidate.name}</h3></div><span className="stamp stamp-steel">ỨNG VIÊN</span></div><p><strong>Giới tính:</strong> {candidate.gender==='female'?'Nữ':'Nam'} · <strong>Nghề:</strong> {bgCat[candidate.background_id]?.name||candidate.background_id} · <strong>Tính cách:</strong> {(candidate.traits??[]).map((t:string)=>TRAIT_LABELS[t]||t).join(', ')}</p><p>{candidate.intro}</p><div className="candidate-stats">Máu {candidate.stats.hp}/{candidate.stats.max_hp??100} · Thể lực {candidate.stats.stamina}/{candidate.stats.max_stamina??100} · Lực {candidate.stats.base_combat_power??20} · {formatSpeedLabel(candidate.stats.speed_pct??0)} · Loot +{candidate.stats.loot_bonus_pct??0}%</div>{cPerks.length>0&&<div className="candidate-perks"><strong>Nội tại:</strong> {cPerks.map(pid=>perkCat[pid]?.name||pid).join(', ')}</div>}<div className="candidate-cost"><strong>Chi phí tiếp nhận:</strong><span className={Number(res.water)<Number(cost.water)?'cost-shortage':''}>Nước ×{cost.water} (có {res.water})</span><span className={Number(res.food)<Number(cost.food)?'cost-shortage':''}>Lương thực ×{cost.food} (có {res.food})</span>{Object.entries(cost.items??{}).map(([id,qty])=><span key={id} className={(inventoryMap.get(id)??0)<Number(qty)?'cost-shortage':''}>{itemName(id)} ×{qty} (có {inventoryMap.get(id)??0})</span>)}</div><button type="button" className="btn btn-primary" disabled={Boolean(blocked.length)||busyKey===reqKey} onClick={()=>onAction(reqKey,'/api/actions/station/recruit',{candidateId:candidate.id},`Đã tiếp nhận ${candidate.name} vào Trạm 09.`)}>{busyKey===reqKey?'Đang tiếp nhận...':'Tiếp nhận vào Trạm'}</button><small className={blocked.length?'action-lock-reason':'recruit-hint'}>{busyKey===reqKey?'Đang xử lý yêu cầu...':blocked.length?blocked.join(' '):'Đủ điều kiện tiếp nhận ứng viên.'}</small></div></article>})}</div>}</section> : <section className="legacy-grid" aria-label="Hồ sơ tưởng niệm">
+            })() : rosterView==='recruit' ? <section className="recruit-pool" aria-label="Ứng viên chiêu mộ"><div className="recruit-pool-heading"><div><h3>Ứng viên chiêu mộ · Trạm Radio</h3><p>Làm mới đợt ứng viên sau: <strong>{poolCountdown}</strong></p></div><span className="stamp stamp-steel">{recruitCandidates.length} HỒ SƠ</span></div><p className="recruit-capacity">Quân số: <strong>{livingScavengers.length}/{data.recruitment?.unlimited ? '∞' : (data.recruitment?.max_living??6)} người còn sống</strong> · {data.recruitment?.unlimited ? 'Doanh Trại Cấp 4 — Không giới hạn quân số' : 'Xây/nâng Doanh Trại Thực Địa để mở rộng (Cấp 4 không giới hạn)'} · Chi phí lấy từ kho Trạm.</p>{recruitCandidates.length===0?<p className="muted">Đợt hiện tại đã được tiếp nhận hết. Hồ sơ mới sau {poolCountdown}.</p>:<div className="candidate-grid">{recruitCandidates.map((candidate:any)=>{const cost=candidate.cost??{water:0,food:0,items:{}};const missingItems=Object.entries(cost.items??{}).filter(([id,qty])=>(inventoryMap.get(id)??0)<Number(qty));const missingResources=[Number(res.water)<Number(cost.water)?`Thiếu Nước: cần ${cost.water}, có ${res.water}`:'',Number(res.food)<Number(cost.food)?`Thiếu Lương thực: cần ${cost.food}, có ${res.food}`:''].filter(Boolean);const blocked:string[]=[];if(!data.recruitment?.unlimited && livingScavengers.length>=(data.recruitment?.max_living??6))blocked.push(`Đã đầy quân số (${livingScavengers.length}/${data.recruitment?.max_living??6}) — xây/nâng Doanh Trại Thực Địa để mở rộng.`);if(res.water_stasis)blocked.push('Tê liệt Nước khóa tiếp nhận.');if(res.food_stasis)blocked.push('Tê liệt Lương thực khóa tiếp nhận.');blocked.push(...missingResources);if(missingItems.length)blocked.push(`Thiếu ${missingItems.map(([id,qty])=>`${itemName(id)} ×${Number(qty)-(inventoryMap.get(id)??0)}`).join(', ')}.`);const reqKey=`recruit-${candidate.id}`;const cRar=String(candidate.rarity||'R');const cPerks:string[]=candidate.perks??[];return <article className="candidate-card dossier-sheet" key={candidate.id}><SketchFrame category="scavengers" id={candidate.portrait_key || candidate.id} fallbackId={candidate.background_id} title={candidate.name} subtitle={bgCat[candidate.background_id]?.name||'Ứng viên'} compact/><div className="candidate-details"><div className="card-head"><div className="name-with-rarity"><span className={`rarity-badge rarity-${cRar.toLowerCase()}`}>{cRar}</span><h3>{candidate.name}</h3></div><span className="stamp stamp-steel">ỨNG VIÊN</span></div><p><strong>Giới tính:</strong> {candidate.gender==='female'?'Nữ':'Nam'} · <strong>Nghề:</strong> {bgCat[candidate.background_id]?.name||candidate.background_id} · <strong>Tính cách:</strong> {(candidate.traits??[]).map((t:string)=>TRAIT_LABELS[t]||t).join(', ')}</p><p>{candidate.intro}</p><div className="candidate-stats">Máu {candidate.stats.hp}/{candidate.stats.max_hp??100} · Thể lực {candidate.stats.stamina}/{candidate.stats.max_stamina??100} · Lực {candidate.stats.base_combat_power??20} · {formatSpeedLabel(candidate.stats.speed_pct??0)} · Loot +{candidate.stats.loot_bonus_pct??0}%</div>{cPerks.length>0&&<div className="candidate-perks"><strong>Nội tại:</strong> {cPerks.map(pid=>perkCat[pid]?.name||pid).join(', ')}</div>}<div className="candidate-cost"><strong>Chi phí tiếp nhận:</strong><span className={Number(res.water)<Number(cost.water)?'cost-shortage':''}>Nước ×{cost.water} (có {res.water})</span><span className={Number(res.food)<Number(cost.food)?'cost-shortage':''}>Lương thực ×{cost.food} (có {res.food})</span>{Object.entries(cost.items??{}).map(([id,qty])=><span key={id} className={(inventoryMap.get(id)??0)<Number(qty)?'cost-shortage':''}>{itemName(id)} ×{qty} (có {inventoryMap.get(id)??0})</span>)}</div><button type="button" className="btn btn-primary" disabled={Boolean(blocked.length)||busyKey===reqKey} onClick={()=>onAction(reqKey,'/api/actions/station/recruit',{candidateId:candidate.id},`Đã tiếp nhận ${candidate.name} vào Trạm 09.`)}>{busyKey===reqKey?'Đang tiếp nhận...':'Tiếp nhận vào Trạm'}</button><small className={blocked.length?'action-lock-reason':'recruit-hint'}>{busyKey===reqKey?'Đang xử lý yêu cầu...':blocked.length?blocked.join(' '):'Đủ điều kiện tiếp nhận ứng viên.'}</small></div></article>})}</div>}</section> : <section className="legacy-grid" aria-label="Hồ sơ tưởng niệm">
               {deceasedScavengers.length===0?<p className="muted">Chưa có nhân sự hy sinh. Mong rằng hồ sơ này sẽ luôn trống.</p>:deceasedScavengers.map((f:any)=><article className="legacy-card dossier-sheet" key={f.id}><SketchFrame category="scavengers" id={f.portrait_key || f.id} fallbackId={f.background_id} title={f.name} subtitle={bgCat[f.background_id]?.name||'Nhân sự'} compact/><div className="legacy-content"><div className="card-head"><h3>{f.name}</h3><span className="stamp stamp-danger">ĐÃ HY SINH</span></div><p><strong>Nghề nghiệp:</strong> {bgCat[f.background_id]?.name||'Nhân sự'}</p><p><strong>Nơi tử nạn:</strong> {f.zone_name||'Chưa xác định'}</p><p><strong>Thời điểm:</strong> {f.died_at_utc_ms?formatDayClock(Number(f.died_at_utc_ms)):'Chưa ghi nhận'}</p><p><strong>Chuyến đi cuối:</strong> {f.cause||f.last_trip||'Chưa rõ nguyên nhân'}</p><p><strong>Nguyên nhân / ghi nhận:</strong> {f.last_trip||'Không có báo cáo chi tiết'}</p><div className="legacy-beacon"><strong>Di vật:</strong> {f.beacon?.recovered?'Đã thu hồi về kho Trạm 09':f.beacon?.active?<>Đang phát tín hiệu tại {f.zone_name}: {(f.gear??[]).map((g:any)=>localizeGearName(g.name)).join(', ')||'không còn trang bị' } — cử người tới để thu hồi.</>:'Không còn tín hiệu di vật.'}</div></div></article>)}
             </section>}
           </div>
