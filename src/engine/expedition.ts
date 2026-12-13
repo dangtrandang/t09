@@ -26,6 +26,7 @@ const gearCfg = YAML.parse(fs.readFileSync(path.resolve(process.cwd(), 'config/g
 const bgFile = YAML.parse(fs.readFileSync(path.resolve(process.cwd(), 'config/backgrounds.yaml'), 'utf8')) as any;
 const backgrounds = bgFile.backgrounds as any;
 const weatherCodes = YAML.parse(fs.readFileSync(path.resolve(process.cwd(), 'config/weather_p2.yaml'), 'utf8')).weather_codes as any;
+const leadershipMapping = YAML.parse(fs.readFileSync(path.resolve(process.cwd(), 'config/leadership_tags.yaml'), 'utf8')).leadership_tags.mapping as Record<string, string[]>;
 const HOUR = 3_600_000;
 const ELECTRIC_ITEMS = new Set(['electronic_parts', 'battery_cell', 'energy_core']);
 const BAD_WEATHERS = new Set(['TOXIC_FOG', 'ACID_RAIN', 'STATIC_STORM', 'SOLAR_FLARE', 'ANOMALY_SPIKE', 'RAIDER_ALERT']);
@@ -733,6 +734,9 @@ export function resolveEncounter(
     applyGearWear(db, e.world_id, e.scavenger_id, result.gearWear, profile.wearReductionPct);
 
     const ledger = new EventLedger(db);
+    const commanderTags = !isAutonomy
+      ? ((leadershipMapping[`commander_${action.toLowerCase()}`] ?? []) as any)
+      : [];
     ledger.append({
       worldId: e.world_id,
       eventType: 'ENCOUNTER_RESOLVED',
@@ -743,6 +747,7 @@ export function resolveEncounter(
       facts: { expeditionId, threat, action },
       outcome: result,
       consequences: { hp, stamina },
+      leadershipTags: commanderTags,
     });
 
     if (dead) {

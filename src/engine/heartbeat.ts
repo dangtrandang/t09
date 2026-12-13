@@ -2,6 +2,7 @@ import type { GameDatabase } from '../db/connection.js';
 import { EventLedger } from './ledger.js';
 import { escalateDueCrises } from './crisis.js';
 import { getResidentRoleBonuses } from './residents.js';
+import { computeStationIdentity } from './identity.js';
 
 export interface HeartbeatResult { water:number; food:number; power:number; defense:number; water_stasis:boolean; food_stasis:boolean; power_stasis:boolean; is_hibernating:boolean; actionLocks:string[]; nowUtcMs:number; }
 export interface WeatherDelta { water_delta?:number; food_delta?:number; power_delta?:number; }
@@ -45,7 +46,8 @@ export function applyHeartbeat(database:GameDatabase,worldId:string,nowUtcMs:num
   if (resBonuses.livingCount > 0 && !oldFlags.power_stasis) {
     const maintDef = resBonuses.maintenanceDefenseBonus;
     const guardDef = defense < Math.floor(defMax * 0.6) ? resBonuses.guardDefenseRecovery : 0;
-    defense = Math.min(defMax, defense + maintDef + guardDef);
+    const identityDef = computeStationIdentity(database, worldId).modifiers.dailyDefenseBonus;
+    defense = Math.min(defMax, defense + maintDef + guardDef + identityDef);
   }
   const flags=recomputeStasis({water,food,power,...oldFlags});
   database.db.prepare('UPDATE base_resources SET water=?,food=?,power=?,defense=?,water_stasis=?,food_stasis=?,power_stasis=?,is_hibernating=? WHERE world_id=?').run(water,food,power,defense,+flags.water_stasis,+flags.food_stasis,+flags.power_stasis,+flags.is_hibernating,worldId);

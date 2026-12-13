@@ -1511,7 +1511,28 @@ export function ActivityDossier({
               )}
             </section>
 
-            <h2>Sáu phong cách lãnh đạo</h2>
+            <h2>Bản sắc Trạm 09 &amp; Sáu phong cách lãnh đạo</h2>
+            {data.station_identity && (
+              <section className="identity-banner dossier-sheet" aria-label="Bản sắc Trạm 09">
+                <div className="card-head">
+                  <div>
+                    <h3>{data.station_identity.name}</h3>
+                    <p className="meta-line">{data.station_identity.tagline}</p>
+                  </div>
+                  <span className="stamp stamp-steel">
+                    {data.station_identity.total_decisions} QUYẾT ĐỊNH · NIỀM TIN TB {data.station_identity.average_resident_trust}
+                  </span>
+                </div>
+                <div className="identity-effects">
+                  {(data.station_identity.pros ?? []).map((p: string, i: number) => (
+                    <span key={`ip-${i}`} className="wchip wchip-pro">▲ {p}</span>
+                  ))}
+                  {(data.station_identity.cons ?? []).map((c: string, i: number) => (
+                    <span key={`ic-${i}`} className="wchip wchip-con">▼ {c}</span>
+                  ))}
+                </div>
+              </section>
+            )}
             <div className="ledger-section">
               {Object.entries(data.leadership_profile ?? {}).map(([k, v]) => (
                 <div className="bar-row" key={k}>
@@ -1523,6 +1544,61 @@ export function ActivityDossier({
                 </div>
               ))}
             </div>
+
+            {data.broadcast_endings && (
+              <section className="endings-sheet dossier-sheet" aria-label="Hồi kết Tháp Phát Sóng">
+                <div className="card-head">
+                  <h2>Hồi kết "Ngày Tắt Lưới" · Tháp Phát Sóng</h2>
+                  <span className={`stamp ${data.broadcast_endings.completed_ending ? 'stamp-ok' : data.broadcast_endings.ready ? 'stamp-warn' : 'stamp-steel'}`}>
+                    {data.broadcast_endings.completed_ending
+                      ? 'ĐÃ PHÁT TẦN SỐ CUỐI'
+                      : data.broadcast_endings.ready
+                        ? 'SẴN SÀNG PHÁT SÓNG'
+                        : `RADIO LV${data.broadcast_endings.radio_level}/4 · BĂNG ${data.broadcast_endings.decoded_tapes}/${data.broadcast_endings.total_tapes}`}
+                  </span>
+                </div>
+                {data.broadcast_endings.completed_ending && (
+                  <div className="ending-completed-box">
+                    <strong>{data.broadcast_endings.completed_ending.title}</strong>
+                    <p>{data.broadcast_endings.completed_ending.epilogue}</p>
+                    <small className="meta-line">
+                      Bản sắc lúc phát sóng: {data.broadcast_endings.completed_ending.station_identity_name} — Trạm 09 vẫn tiếp tục vận hành sau hồi kết.
+                    </small>
+                  </div>
+                )}
+                <div className="endings-grid">
+                  {(data.broadcast_endings.endings ?? []).map((ed: any) => {
+                    const busyId = `ending-${ed.id}`;
+                    const isCurrent = data.broadcast_endings.completed_ending?.ending_id === ed.id;
+                    return (
+                      <article className={`ending-card ${ed.unlocked ? 'is-unlocked' : 'is-locked'}`} key={ed.id}>
+                        <h4>{ed.title}</h4>
+                        <p className="meta-line">{ed.summary}</p>
+                        {!ed.unlocked ? (
+                          <small className="action-lock-reason">{ed.requirement}</small>
+                        ) : (
+                          <button
+                            type="button"
+                            className={`btn ${isCurrent ? '' : 'btn-primary'}`}
+                            disabled={busyKey === busyId}
+                            onClick={() =>
+                              onAction(
+                                busyId,
+                                '/api/actions/station/ending-broadcast',
+                                { endingId: ed.id },
+                                `Đã phát sóng Tần Số Cuối: ${ed.title}.`,
+                              )
+                            }
+                          >
+                            {busyKey === busyId ? 'Đang phát sóng...' : isCurrent ? 'Phát lại thông điệp này' : 'Phát sóng từ Tháp Phát Sóng'}
+                          </button>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             <h2>Nhân vật bên ngoài (NPC)</h2>
             <div className="cards-grid">

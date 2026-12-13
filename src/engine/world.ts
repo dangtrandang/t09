@@ -9,6 +9,7 @@ import { addThreatPressure, reduceThreatPressure } from './crisis.js';
 import { getResidentRoleBonuses, runDailyResidentTick } from './residents.js';
 import { evaluateAndTriggerInternalConflict } from './conflicts.js';
 import { generateCrimeCase } from './investigation.js';
+import { computeStationIdentity } from './identity.js';
 import { rollInstancedGear } from './expedition.js';
 import {
   getInventoryQty,
@@ -158,7 +159,8 @@ export function tradeWithNpc(db: GameDatabase, worldId: string, npcId: string, o
       spent,
       gained,
     });
-    const trust = Math.min(100, Math.max(-100, state.trust_score + offer.trust_gain));
+    const idNpcBonus = computeStationIdentity(db, worldId).modifiers.npcTradeTrustBonus;
+    const trust = Math.min(100, Math.max(-100, state.trust_score + offer.trust_gain + idNpcBonus));
     db.db
       .prepare('UPDATE external_npcs SET trust_score=?,attitude=?,memory_summary_json=?,last_traded_day_key=?,updated_at_utc_ms=? WHERE world_id=? AND npc_id=?')
       .run(

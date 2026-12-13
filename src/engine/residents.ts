@@ -4,6 +4,7 @@ import YAML from 'yaml';
 import type { GameDatabase } from '../db/connection.js';
 import { EventLedger } from './ledger.js';
 import { DeterministicRng } from './rng.js';
+import { computeStationIdentity } from './identity.js';
 import {
   getInventoryQty,
   getResourceSnapshot,
@@ -285,7 +286,9 @@ export function spawnWandererArrival(
     const dayKey = new Date(nowUtcMs + 3_600_000).toISOString().slice(0, 10);
     const rng = new DeterministicRng(worldSeedOf(db, worldId));
     if (!options.force) {
-      const chance = Number(residentsCfg.rules?.wanderer_daily_chance_pct ?? 45);
+      const idMods = computeStationIdentity(db, worldId).modifiers;
+      const baseChance = Number(residentsCfg.rules?.wanderer_daily_chance_pct ?? 45);
+      const chance = clamp(baseChance + idMods.wandererChanceDelta, 10, 85);
       const roll = rng.int(1, 100, 'wanderer_chance', dayKey, 0);
       if (roll > chance) return null;
     }
@@ -361,6 +364,7 @@ export function runDailyResidentTick(
     const hasMedical = residents.some((r) => r.status === 'ACTIVE' && r.job_role === 'MEDICAL');
     const anyStasis = Boolean(stasis.water_stasis || stasis.food_stasis || stasis.power_stasis);
     const severeStasis = Boolean(stasis.water_stasis && stasis.food_stasis);
+    const identityTrustDrift = anyStasis ? 0 : computeStationIdentity(db, worldId).modifiers.dailyTrustDelta;
 
     for (const r of residents) {
       const needs = jsonParse<{ rest: number; safety: number; supply: number }>(r.needs_json, {
@@ -377,7 +381,7 @@ export function runDailyResidentTick(
         safety: clamp(needs.safety + safetyDelta, 25, 100),
         supply: clamp(needs.supply + supplyDelta, 20, 100),
       };
-      const trustDelta = severeStasis ? -2 : anyStasis ? -1 : r.job_role === 'RESTING' ? 1 : 0;
+      const trustDelta = (severeStasis ? -2 : anyStasis ? -1 : r.job_role === 'RESTING' ? 1 : 0) + identityTrustDrift;
       const nextTrust = clamp(Number(r.trust) + trustDelta, 15, 100);
       const nextLoyalty = clamp(Number(r.loyalty) + (severeStasis ? -1 : 0), 15, 100);
       let nextStatus: ResidentStatus = r.status;

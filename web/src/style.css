@@ -4278,6 +4278,71 @@ pre {
   font-weight: 600;
 }
 
+/* M14.5 Station Identity & Broadcast Endings */
+.identity-banner {
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-left: 3px solid var(--green);
+}
+
+.identity-banner h3 {
+  margin: 0 0 2px;
+}
+
+.identity-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.endings-sheet {
+  padding: 16px 18px;
+  margin: 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ending-completed-box {
+  padding: 12px 14px;
+  background: rgba(58, 102, 72, 0.1);
+  border: 1px solid rgba(58, 102, 72, 0.45);
+  border-left: 3px solid var(--green);
+}
+
+.ending-completed-box p {
+  margin: 6px 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.endings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+
+.ending-card {
+  padding: 12px 14px;
+  border: 1px solid var(--rule-strong);
+  background: #f5efe0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ending-card h4 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.ending-card.is-locked {
+  opacity: 0.78;
+}
+
 @media (max-width: 600px) {
   .residents-grid {
     grid-template-columns: 1fr;

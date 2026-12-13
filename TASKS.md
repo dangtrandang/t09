@@ -25,10 +25,10 @@
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
 - **Ngày cập nhật:** 2026-12-13
-- **Trạng thái hiện tại:** **Hoàn tất `M14.4` (Tội phạm, Điều tra `Case Facts` bất biến & Tư pháp trên Web)** — Migration `018_m14_4_crime_cases.sql`, `src/engine/investigation.ts` + `src/services/witnessDialogue.ts` sinh bộ `Case Facts` bất biến trên Server trước (không lộ `culprit_id` ra client khi đang `OPEN`), lời khai nhân chứng bị ràng buộc nghiêm ngặt trong `witness_knowledge[]`, hỗ trợ giám định vật chứng, đối chất, tuyên án (`WARNING | RESTITUTION | DETAIN | EXILE | DISMISS_CASE`) kèm hậu quả kết án oan (giảm mạnh niềm tin nạn nhân/đồng minh/cộng đồng và hung thủ thật tiếp tục hoạt động ngầm), UI `InvestigationModal` trên Web & nút test `/admin`.
+- **Trạng thái hiện tại:** **Hoàn tất `M14.5` (Bản sắc Trạm 09 `Station Identity`, đồng bộ `leadership_tags` & Kết cục mở tại Tháp Phát Sóng)** — tạo `src/engine/identity.ts` tổng hợp 6 `leadership_tags` + niềm tin cộng đồng thành 6 bản sắc động (`EMERGING`, `HUMANE_SANCTUARY`, `MILITARY_BASTION`, `PRAGMATIC_HUB`, `IRON_AUTOCRACY`, `FRACTURED_COMMUNE`) có tác động gameplay thật lên người xin trú, giao dịch NPC, niềm tin hằng ngày & phòng thủ; bổ sung `leadership_tags` trong `resolveEncounter()` (`expedition.ts`); bổ sung 3 Hồi kết mở tại `broadcast_tower` (`POST /api/actions/station/ending-broadcast`) + UI trực quan trong Tab Thế giới & Sổ cái.
 - **Trạng thái `ASSETS-FINAL`:** **HOÀN TẤT (`1/1`)** — Đã sinh và nén `.webp` (540×720) thành công cả `mechanic.webp` (52.6 KB), `night_guard.webp` (58.2 KB) và bộ 10 chân dung đa dạng `diverse_01.webp` → `diverse_10.webp` (40–52 KB/ảnh).
-- **Mốc / Task ID đang mở:** Chuyển tiếp sang **`M14.5`** (Bản sắc Trạm 09 `Station Identity`, đồng bộ `leadership_tags` & Kết cục mở tại `broadcast_tower`).
-- **Test / Build gần nhất:** `validate:config` PASS (17 YAML) · `typecheck` PASS · `npm test` PASS (26/26 files, **96/96 tests**) · `npm run build` PASS.
+- **Mốc / Task ID đang mở:** Chuyển tiếp sang **`M14.6`** (Nghiệm thu toàn diện, Balance Simulation, Chrome CDP Desktop/Mobile QA & chốt hoàn tất `M14`).
+- **Test / Build gần nhất:** `validate:config` PASS (17 YAML) · `typecheck` PASS · `npm test` PASS (27/27 files, **99/99 tests**) · `npm run build` PASS.
 
 ---
 
@@ -277,7 +277,7 @@
   - **File dự kiến:** `src/db/migrations/013_*.sql`, `src/engine/investigation.ts`, `src/services/witnessDialogue.ts`, `src/api/app.ts`, `web/src/components/InvestigationModal.tsx` (hoặc tab chuyên biệt).
   - **Tiêu chí hoàn thành (DoD):** Vụ án nhất quán 100% với `Case Facts`; kết án đúng và kết án oan cho hậu quả khác biệt rõ ràng và được ghi vào `event_ledger`.
 
-- [ ] **`M14.5` — Bản sắc Trạm 09 (`Station Identity`) & Đồng bộ `leadership_tags`**
+- [x] **`M14.5` — Bản sắc Trạm 09 (`Station Identity`) & Đồng bộ `leadership_tags`**
   - **Nội dung:**
     - Bổ sung ghi `leadership_tags` còn thiếu trong `resolveEncounter()` (`src/engine/expedition.ts`) và toàn bộ quyết định cư dân/xung đột/tư pháp theo `config/leadership_tags.yaml`.
     - Tính toán **Bản sắc Trạm 09 (`Station Identity`)** động từ tổng hợp 6 `leadership_tags` trong `event_ledger` (Nhân đạo / Quân sự kỷ luật / Thương mại thực dụng / Độc tài kiểm soát / Chia rẽ), tác động ngược lên thái độ NPC ngoài, tỷ lệ người xin trú và phản ứng cư dân.
@@ -308,5 +308,5 @@
 | **`M11`** | **Giai đoạn A** | UX Boong-ke, Dọn Wall-of-text, Tối ưu Ảnh & Tự hồi phục | Hoàn tất | `6 / 6` |
 | **`M12`** | **Giai đoạn B** | Scavenger `R/SR/SSR`, Thức Tỉnh & Cân bằng Chiến đấu | Hoàn tất | `6 / 6` |
 | **`M13` + `M13.9–11`** | **Giai đoạn C** | RSS/LLM Web Config, Sóng ngắn đếm ngược, Sổ Kiểm Kê Vật Tư, Story Tapes, Blind Vault, 10 Chân dung đa dạng & FX Thời tiết 2 lớp | Hoàn tất | `100%` |
-| **`M14`** | **Giai đoạn D** | Dân cư, Thủ Trạm 2 lớp, Xung đột & Station Identity | Đang triển khai | `4 / 6` |
+| **`M14`** | **Giai đoạn D** | Dân cư, Thủ Trạm 2 lớp, Xung đột & Station Identity | Đang triển khai | `5 / 6` |
 | **`ASSETS-FINAL`** | Bổ sung | `mechanic` & `night_guard` (`30/30` gốc) + 10 ảnh đa dạng (`40` `.webp`) | Hoàn tất | `1 / 1` |
