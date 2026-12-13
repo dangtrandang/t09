@@ -7,6 +7,7 @@ import { DeterministicRng } from './rng.js';
 import { applyHeartbeat } from './heartbeat.js';
 import { addThreatPressure, reduceThreatPressure } from './crisis.js';
 import { getResidentRoleBonuses, runDailyResidentTick } from './residents.js';
+import { evaluateAndTriggerInternalConflict } from './conflicts.js';
 import { rollInstancedGear } from './expedition.js';
 import {
   getInventoryQty,
@@ -426,5 +427,6 @@ export function dailyWorldTick(db: GameDatabase, worldId: string, nowUtcMs: numb
   }
   const external = advanceExternalWorld(db, worldId, nowUtcMs);
   const community = runDailyResidentTick(db, worldId, nowUtcMs, heartbeat);
-  return { weather, heartbeat, external, community };
+  const conflict = evaluateAndTriggerInternalConflict(db, worldId, nowUtcMs);
+  return { weather, heartbeat, external, community, conflict };
 }

@@ -174,7 +174,7 @@ Giao diện chính chia thành:
 - **Khu vực:** lưới khu vực, loot/rủi ro/điều kiện mở khóa và modal lập lệnh thám hiểm có bảng lợi/hại thời tiết, thời gian/thể lực/xạ dự kiến.
 - **Chế tạo:** kho vật tư & trang bị (kèm nút **`Xem nhật ký nhập/xuất kho →`** nhảy thẳng sang Sổ Kiểm Kê), biểu tượng thành phẩm và tiến độ món đang chế tạo.
 - **Thế giới & Sổ cái:** **Sổ Kiểm Kê Vật Tư & Tài Nguyên** (đối soát minh bạch mọi biến động Tiêu hao `-` / Thực nhận `+` kèm số `Trước → Sau` theo giờ mô phỏng và bộ lọc nhanh theo nguồn), biểu đồ lãnh đạo, NPC, hồ sơ Blind Vault, kho 8 chương Story Tapes (giải mã tuần tự, không nhập văn bản thủ công) và lưu trữ Sóng ngắn Đài 09.
-- **Khay Việc Cần Ký:** điện tín, báo cáo chuyến đi, **Phiếu kết quả xử lý Sóng ngắn** (Việt hóa 100%, hiển thị rõ biến động `+/-` kèm `Trước → Sau`, trúng/trượt xác suất 35% Tinh thạch và nút `Đã xem · Lưu sổ`), **Người xin trú (`WANDERER_ARRIVAL`)** ngoài cửa hầm (chọn Tiếp nhận vào Trạm / Tiếp tế rồi từ chối / Từ chối thẳng), **Tín hiệu Đài 09 có thời lượng rõ ràng & đồng hồ đếm ngược sống `MM:SS`** (tự hoàn tất qua `advanceTimeline` ở `1x–100x` + đẩy Web Push), Crisis, lệnh CHỜ CHỈ THỊ (bao gồm lựa chọn Blind Vault riêng) và báo cáo Autonomy.
+- **Khay Việc Cần Ký:** điện tín, báo cáo chuyến đi, **Phiếu kết quả xử lý Sóng ngắn** (Việt hóa 100%, hiển thị rõ biến động `+/-` kèm `Trước → Sau`, trúng/trượt xác suất 35% Tinh thạch và nút `Đã xem · Lưu sổ`), **Người xin trú (`WANDERER_ARRIVAL`)**, **Xung đột nội bộ Trạm 09** (5 nhóm Tài nguyên / Lợi ích / Quan hệ / Tư tưởng / Quyền lực liên kết với áp lực Phiến quân & Quạ Đỏ), **Cảnh báo sớm (`MITIGATE_THREAT`)**, **Tín hiệu Đài 09 có thời lượng rõ ràng & đồng hồ đếm ngược sống `MM:SS`** (tự hoàn tất qua `advanceTimeline` ở `1x–100x` + đẩy Web Push), Crisis, lệnh CHỜ CHỈ THỊ (bao gồm lựa chọn Blind Vault riêng) và báo cáo Autonomy.
 - **Quản trị & Mô phỏng (`/admin`):** thời gian, Heartbeat, kịch bản thử, **bộ chọn nhanh kiểm thử Thời tiết & Giờ trong ngày (`Ban ngày / Hoàng hôn / Ban đêm`)**, cấu hình feeds thời tiết/RSS/LLM (báo rõ `Đã sinh bằng AI ([model])` hoặc cảnh báo đỏ nêu rõ lý do lỗi LLM khi fallback) và thống kê Blind Vault chỉ đếm trạng thái; không lộ payload `SEALED`.
 
 Giao diện có thanh điều hướng mobile và được kiểm tra responsive. Playlist nền có nút bài trước/kế tiếp, phát lặp theo danh sách và báo lỗi rõ khi không thể tải/phát âm thanh.
@@ -226,7 +226,7 @@ Các lệnh thường dùng:
 | `npm run simulate:balance` | Chạy mô phỏng audit cân bằng. |
 | `npm start` | Chạy server đã build. |
 
-Trước khi đẩy thay đổi, quy trình chuẩn chạy `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`). Test bao phủ migration, state/engine, timeline, API, xác thực, M11/M12, M13–M13.11 và **M14.1–M14.2** (cư dân boong-ke 4→8, phân công 5 vai trò, người xin trú `WANDERER_ARRIVAL`, bất biến `Realchill` 30 ngày offline, `CombatResolver` 2 lớp thủ Trạm & phòng ngừa sớm `MITIGATE_THREAT`), cùng PWA/Web Push; hiện có **92 tests trên 24 file**. Migrations hiện tại từ `001_init.sql` đến `016_m14_1_residents.sql`; migration tiếp theo bắt đầu `017_`. Không sửa migration đã chạy trên production.
+Trước khi đẩy thay đổi, quy trình chuẩn chạy `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`). Test bao phủ migration, state/engine, timeline, API, xác thực, M11/M12, M13–M13.11 và **M14.1–M14.3** (cư dân boong-ke 4→8, phân công 5 vai trò, người xin trú `WANDERER_ARRIVAL`, bất biến `Realchill` 30 ngày offline, `CombatResolver` 2 lớp thủ Trạm, phòng ngừa sớm `MITIGATE_THREAT` và 5 nhóm xung đột nội/ngoại trạm), cùng PWA/Web Push; hiện có **94 tests trên 25 file**. Migrations hiện tại từ `001_init.sql` đến `017_m14_3_internal_conflicts.sql`; migration tiếp theo bắt đầu `018_`. Không sửa migration đã chạy trên production.
 
 ## Docker, Dockge và GHCR
 
@@ -245,7 +245,7 @@ Trong UI Dockge, thao tác Update cần kéo image mới; nếu workflow chưa t
 
 - **Gameplay/config:** `config/*.yaml`, được load/validate lúc server khởi động. Thay đổi config phải qua `npm run validate:config`.
 - **Database:** SQLite; mặc định local là `data/t09.sqlite`, container dùng `/app/data/realchill.db`.
-- **Migrations:** hiện tới `016_m14_1_residents.sql` (M14.1 bổ sung bảng `residents`, `resident_relationships`, `wanderer_arrivals`); migration tiếp theo bắt đầu `017_`. Các migration cũ là lịch sử schema; không sửa ngược migration đã triển khai.
+- **Migrations:** hiện tới `017_m14_3_internal_conflicts.sql` (M14.3 bổ sung bảng `internal_conflicts`); migration tiếp theo bắt đầu `018_`. Các migration cũ là lịch sử schema; không sửa ngược migration đã triển khai.
 - **Logs:** `docker compose logs`; Event Ledger là lịch sử sự kiện trong DB, không thay thế backup.
 - **Backup:** dừng/đóng băng ghi nếu có thể rồi sao lưu file SQLite cùng các file `-wal`/`-shm` khi tồn tại, hoặc dùng SQLite backup API thích hợp. Không đặt database production trong container filesystem không có volume.
 
@@ -265,7 +265,7 @@ Các route hiện hành nằm trong `src/api/app.ts` (không nhầm với API ve
 | `POST /api/actions/order` | Trả lời sự kiện hiện trường. |
 | `POST /api/actions/heartbeat` | Chạy nhịp sinh tồn thủ công. |
 | `POST /api/actions/station/*` | Công trình (`building`), tiếp tế khẩn 1 chạm/lẻ (`resupply`), sửa độ bền trang bị (`repair-gear`), chế tạo (`craft`), trang bị (`equip`), hồi phục (`heal`, `rest`), đột phá Người Thức Tỉnh (`awaken`), chiêu mộ (`recruit`) và giải ngũ (`discharge`). |
-| `POST /api/actions/residents/:id/assign`, `POST /api/actions/wanderers/:id/resolve` | Phân công 5 vai trò (+ Nghỉ ngơi) cho cư dân boong-ke và duyệt hồ sơ người xin trú (`ACCEPT` / `AID_AND_DECLINE` / `REJECT`). |
+| `POST /api/actions/residents/:id/assign`, `POST /api/actions/wanderers/:id/resolve`, `POST /api/actions/conflicts/:id/resolve` | Phân công 5 vai trò (+ Nghỉ ngơi) cho cư dân boong-ke, duyệt hồ sơ người xin trú và xử lý 5 nhóm xung đột nội/ngoại trạm. |
 | `POST /api/actions/crisis/:id/resolve`, `POST /api/actions/threat/:system/mitigate` | Giải quyết Khủng hoảng qua `CombatResolver` 2 lớp và triển khai phòng ngừa sớm (`MITIGATE_THREAT`) khi có dấu hiệu cảnh báo. |
 | `/api/admin/ingest-settings` (GET/POST), `/api/admin/llm/models` (POST), `/api/admin/llm/test` (POST), `/api/admin/rss/test` (POST) | Đọc/lưu RSS + LLM bền vững trong SQLite, tải danh sách model từ Google Gemini / OpenAI / OpenAI-Compatible, kiểm thử kết nối LLM và nguồn RSS/Atom; GET không trả API key nguyên văn, key rỗng giữ key cũ, chỉ `clear_api_key: true` mới xóa. Bảo vệ bằng `ADMIN_TOKEN` (nếu cấu hình) và Commander auth. |
 | `/api/admin/*` | Điều khiển mô phỏng, cấu hình, thống kê Blind Vault; `/api/admin/world-feeds` tương thích cấu hình RSS/LLM/địa điểm cũ và `/api/admin/weather/refresh` làm mới tín hiệu. Cần token nếu máy chủ cấu hình `ADMIN_TOKEN`. |

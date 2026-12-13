@@ -84,6 +84,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
   const worldNewsSignals: any[] = pending.world_news_signals ?? [];
   const worldNewsReports: any[] = (pending.world_news_reports ?? []).filter((r: any) => !r.acknowledged);
   const wandererArrivals: any[] = pending.wanderer_arrivals ?? [];
+  const internalConflicts: any[] = pending.internal_conflicts ?? [];
   const foreshadowingAlerts: any[] = pending.foreshadowing_alerts ?? [];
   const returnReports: any[] = (pending.return_reports ?? []).filter((r:any) => !r.acknowledged);
   const telegraph: string | null = data.station.telegraph_esp32 ?? null;
@@ -116,6 +117,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
     worldNewsSignals.length > 0 ||
     worldNewsReports.length > 0 ||
     wandererArrivals.length > 0 ||
+    internalConflicts.length > 0 ||
     foreshadowingAlerts.length > 0;
 
   return (
@@ -131,6 +133,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
             worldNewsSignals.length +
             worldNewsReports.length +
             wandererArrivals.length +
+            internalConflicts.length +
             foreshadowingAlerts.length}
         </span>
       </div>
@@ -399,6 +402,58 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                     <span>Từ chối thẳng</span>
                     <small>Không tốn tài nguyên</small>
                   </button>
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {internalConflicts.length > 0 && (
+        <section className="priority-group internal-conflicts">
+          <div className="group-title">Xung đột nội bộ Trạm 09 ({internalConflicts.length})</div>
+          {internalConflicts.map((cf: any) => {
+            const resMap = new Map<string, string>(
+              (data.community?.residents ?? []).map((r: any) => [r.id, r.name]),
+            );
+            const involvedNames = (cf.involved_resident_ids ?? [])
+              .map((id: string) => resMap.get(id) || id)
+              .join(' · ');
+            return (
+              <article className="desk-slip conflict-card" key={cf.id}>
+                <div className="card-head">
+                  <h3>{cf.title}</h3>
+                  <span className="stamp stamp-danger">{cf.category_label || cf.category}</span>
+                </div>
+                <p className="card-desc">{cf.description}</p>
+                <p className="meta-line">
+                  Nguyên nhân: {cf.cause_summary}
+                  {involvedNames ? ` · Liên quan: ${involvedNames}` : ''}
+                  {cf.external_link_type ? ` · Liên kết ngoài: ${threats[cf.external_link_type]?.name || npcs[cf.external_link_type]?.name || cf.external_link_type}` : ''}
+                </p>
+                <div className="choice-stack">
+                  {(cf.options ?? []).map((opt: any) => {
+                    const busyId = `conf-${cf.id}-${opt.id}`;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className="btn"
+                        disabled={busyKey === busyId}
+                        onClick={() =>
+                          onAction(
+                            busyId,
+                            `/api/actions/conflicts/${cf.id}/resolve`,
+                            { optionId: opt.id },
+                            `Đã giải quyết xung đột "${cf.title}".`,
+                          )
+                        }
+                      >
+                        <strong>{opt.label}</strong>
+                        <small>{opt.summary}</small>
+                      </button>
+                    );
+                  })}
                 </div>
               </article>
             );

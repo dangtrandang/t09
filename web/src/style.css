@@ -4180,6 +4180,25 @@ pre {
   border-left: 3px solid var(--amber, #9a6b2b);
 }
 
+.conflict-card {
+  border-left: 3px solid var(--red, #9a312b);
+}
+
+.conflict-card .choice-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.conflict-card .choice-stack button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+}
+
 @media (max-width: 600px) {
   .residents-grid {
     grid-template-columns: 1fr;

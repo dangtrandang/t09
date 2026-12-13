@@ -103,6 +103,8 @@ describe('M14.2 2-layer Base CombatResolver & MITIGATE_THREAT', () => {
   it('supports MITIGATE_THREAT during foreshadowing via engine and HTTP API, reducing pressure and effective threat', async () => {
     db = new GameDatabase(':memory:');
     app = buildServer({ db, clock: () => START, logger: false });
+    await app.inject({ method: 'GET', url: '/api/state' });
+    db.db.prepare("UPDATE threat_states SET pressure=0, state='DORMANT' WHERE world_id='station-09'").run();
 
     // Increase mutant_beast pressure to FORESHADOW_1 (45)
     const inc = await app.inject({

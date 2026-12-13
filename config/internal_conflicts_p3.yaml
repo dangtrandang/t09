@@ -1,0 +1,198 @@
+rules:
+  max_pending_conflicts: 1
+  cooldown_days: 2
+  daily_trigger_chance_pct: 32
+  low_trust_power_threshold: 48
+
+categories:
+  RESOURCE: "Tranh chấp Tài nguyên"
+  INTEREST: "Xung đột Lợi ích"
+  RELATIONSHIP: "Mâu thuẫn Quan hệ"
+  IDEOLOGY: "Xung đột Tư tưởng"
+  POWER: "Thách thức Quyền lực"
+
+templates:
+  - id: "res_ration_dispute"
+    category: "RESOURCE"
+    title: "Tranh cãi khẩu phần nước và lương khô"
+    description: "Kho dự trữ xuống thấp khiến tổ bảo trì và tổ trực gác tranh cãi gay gắt về suất nước sạch ca đêm."
+    cause_summary: "Phát sinh do nguồn nước/lương thực Trạm đang eo hẹp hoặc vừa chạm ngưỡng cảnh báo."
+    external_link_type: null
+    severity: 1
+    options:
+      - id: "open_emergency_share"
+        label: "Mở kho chia thêm khẩu phần công bằng"
+        summary: "Tốn 4 Nước & 4 Lương thực · +8 Niềm tin, +10 Quan hệ"
+        cost: { water: 4, food: 4 }
+        trust_delta_involved: 8
+        trust_delta_others: 4
+        loyalty_delta: 4
+        affinity_delta: 10
+        leadership_tags: ["HUMANE"]
+      - id: "strict_audit_rations"
+        label: "Niêm yết định mức minh bạch theo ca trực"
+        summary: "Không tốn kho · +3 Niềm tin, +2 Quan hệ"
+        cost: {}
+        trust_delta_involved: 3
+        trust_delta_others: 2
+        loyalty_delta: 2
+        affinity_delta: 2
+        leadership_tags: ["PRAGMATIC"]
+      - id: "enforce_lockdown_rations"
+        label: "Áp kỷ luật sắt, cắt suất người phản đối"
+        summary: "Giữ kho · -7 Niềm tin nhóm liên quan, -8 Quan hệ"
+        cost: {}
+        trust_delta_involved: -7
+        trust_delta_others: -2
+        loyalty_delta: -4
+        affinity_delta: -8
+        leadership_tags: ["RUTHLESS"]
+
+  - id: "int_scavenger_bonus"
+    category: "INTEREST"
+    title: "Bất bình về ưu tiên vật tư cho đội Scavenger"
+    description: "Một số cư dân cho rằng đội đi thám hiểm được hưởng khẩu phần thuốc và cà phê tốt hơn người trực hầm."
+    cause_summary: "Phát sinh từ sự chênh lệch quyền lợi giữa lực lượng thực địa và khối hậu cần nội trạm."
+    external_link_type: null
+    severity: 1
+    options:
+      - id: "share_welfare_pack"
+        label: "Trích 3 Lương thực lập quỹ phúc lợi chung"
+        summary: "Tốn 3 Lương thực · +7 Niềm tin, +8 Trung thành"
+        cost: { food: 3 }
+        trust_delta_involved: 7
+        trust_delta_others: 4
+        loyalty_delta: 8
+        affinity_delta: 6
+        leadership_tags: ["HUMANE"]
+      - id: "explain_hazard_pay"
+        label: "Công khai báo cáo rủi ro thực địa & giữ nguyên chế độ"
+        summary: "Không tốn kho · +2 Trung thành, -2 Niềm tin nhẹ"
+        cost: {}
+        trust_delta_involved: -2
+        trust_delta_others: 2
+        loyalty_delta: 2
+        affinity_delta: 0
+        leadership_tags: ["PRAGMATIC"]
+      - id: "prioritize_field_strict"
+        label: "Khẳng định đội thực địa luôn là ưu tiên tuyệt đối"
+        summary: "Tăng kỷ luật · -6 Niềm tin dân, -6 Quan hệ"
+        cost: {}
+        trust_delta_involved: -6
+        trust_delta_others: -3
+        loyalty_delta: -2
+        affinity_delta: -6
+        leadership_tags: ["AGGRESSIVE"]
+
+  - id: "rel_old_grudge"
+    category: "RELATIONSHIP"
+    title: "Căng thẳng cá nhân bùng phát tại hành lang kho"
+    description: "Hai cư dân vốn bất đồng quan điểm nay lời qua tiếng lại về việc ai làm thất thoát dụng cụ sửa chữa."
+    cause_summary: "Phát sinh từ cặp quan hệ đang Căng thẳng / Đối đầu trong nội bộ Trạm 09."
+    external_link_type: null
+    severity: 1
+    options:
+      - id: "mediate_together"
+        label: "Hòa giải trực tiếp và xếp lịch làm chung có giám sát"
+        summary: "Tốn 2 Nước (trà họp hầm) · +14 Quan hệ, +5 Niềm tin"
+        cost: { water: 2 }
+        trust_delta_involved: 5
+        trust_delta_others: 2
+        loyalty_delta: 3
+        affinity_delta: 14
+        leadership_tags: ["HUMANE"]
+      - id: "separate_shifts"
+        label: "Tách ca trực riêng để tránh va chạm"
+        summary: "Không tốn kho · +4 Quan hệ, ổn định nhanh"
+        cost: {}
+        trust_delta_involved: 2
+        trust_delta_others: 1
+        loyalty_delta: 1
+        affinity_delta: 4
+        leadership_tags: ["CAUTIOUS"]
+      - id: "reprimand_both"
+        label: "Phạt trực phụ cả hai để răn đe toàn Trạm"
+        summary: "Không tốn kho · -5 Niềm tin, -4 Quan hệ"
+        cost: {}
+        trust_delta_involved: -5
+        trust_delta_others: -1
+        loyalty_delta: -2
+        affinity_delta: -4
+        leadership_tags: ["RUTHLESS"]
+
+  - id: "ideo_raider_policy"
+    category: "IDEOLOGY"
+    title: "Tranh luận gay gắt: Đóng cửa tuyệt đối hay thỏa hiệp với Quạ Đỏ?"
+    description: "Tin đồn trinh sát Phiến quân quanh khu cảng khiến nội bộ chia hai phe: phe chủ trương thương lượng giữ yên ổn, phe đòi khóa chặt cửa hầm."
+    cause_summary: "Liên kết trực tiếp từ sức ép Phiến Quân Lang Thang & đường dây Quạ Đỏ ngoài trạm."
+    external_link_type: "roaming_raiders"
+    severity: 2
+    options:
+      - id: "open_shelter_vow"
+        label: "Cam kết giữ cửa cho người tị nạn nhưng không nhượng bộ Phiến quân"
+        summary: "+6 Niềm tin dân · +6 Áp lực Phiến quân"
+        cost: {}
+        trust_delta_involved: 6
+        trust_delta_others: 5
+        loyalty_delta: 5
+        affinity_delta: 4
+        threat_delta: { system: "roaming_raiders", delta: 6 }
+        leadership_tags: ["HUMANE"]
+      - id: "backchannel_red_crow"
+        label: "Gửi tín hiệu thương thảo thực dụng qua Quạ Đỏ"
+        summary: "Tốn 3 Điện · +6 Tin cậy Quạ Đỏ, -12 Áp lực Phiến quân, -3 Niềm tin phe cứng rắn"
+        cost: { power: 3 }
+        trust_delta_involved: -3
+        trust_delta_others: 1
+        loyalty_delta: 0
+        affinity_delta: -4
+        threat_delta: { system: "roaming_raiders", delta: -12 }
+        npc_trust_delta: { npc_id: "red_crow", delta: 6 }
+        leadership_tags: ["PRAGMATIC"]
+      - id: "lockdown_perimeter"
+        label: "Thiết quân luật vòng ngoài, siết kiểm soát sóng radio"
+        summary: "Tốn 2 Điện · -8 Áp lực Phiến quân, -4 Niềm tin phe ôn hòa"
+        cost: { power: 2 }
+        trust_delta_involved: -4
+        trust_delta_others: -1
+        loyalty_delta: 2
+        affinity_delta: -2
+        threat_delta: { system: "roaming_raiders", delta: -8 }
+        leadership_tags: ["CAUTIOUS"]
+
+  - id: "pow_silent_strike"
+    category: "POWER"
+    title: "Nhóm cư dân bất mãn đòi họp chất vấn Chỉ huy"
+    description: "Áp lực kéo dài và tin đồn bị cài người khiến một nhóm cư dân dọa ngưng ca nếu Trạm trưởng không công khai kế hoạch phòng thủ."
+    cause_summary: "Phát sinh khi niềm tin nội bộ sụt giảm hoặc chịu tác động gián tiếp từ sức ép ngoài trạm."
+    external_link_type: "red_crow"
+    severity: 2
+    options:
+      - id: "council_transparency"
+        label: "Mở họp toàn Trạm, chia sẻ quyền giám sát kho"
+        summary: "Tốn 3 Nước & 3 Lương thực · +10 Niềm tin, +8 Trung thành, +8 Quan hệ"
+        cost: { water: 3, food: 3 }
+        trust_delta_involved: 10
+        trust_delta_others: 6
+        loyalty_delta: 8
+        affinity_delta: 8
+        leadership_tags: ["HUMANE"]
+      - id: "negotiate_concession"
+        label: "Đàm phán riêng với người đại diện để hạ nhiệt"
+        summary: "Tốn 2 Điện · +5 Niềm tin, -6 Áp lực Phiến quân"
+        cost: { power: 2 }
+        trust_delta_involved: 5
+        trust_delta_others: 2
+        loyalty_delta: 4
+        affinity_delta: 2
+        threat_delta: { system: "roaming_raiders", delta: -6 }
+        leadership_tags: ["PRAGMATIC"]
+      - id: "crackdown_dissent"
+        label: "Trấn áp thẳng tay, cảnh cáo trục xuất kẻ kích động"
+        summary: "Không tốn kho · -10 Niềm tin, -8 Trung thành, +4 Áp lực nội bộ"
+        cost: {}
+        trust_delta_involved: -10
+        trust_delta_others: -5
+        loyalty_delta: -8
+        affinity_delta: -10
+        leadership_tags: ["RUTHLESS"]

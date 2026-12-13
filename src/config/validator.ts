@@ -20,6 +20,8 @@ export function validateCrossReferences(c: Configs): void {
  const starterIds = new Set((c.residents_p3.starter_residents as any[]).map((r: any) => r.id));
  for(const rel of c.residents_p3.starter_relationships as any[]) { assertRef(starterIds.has(rel.a) && starterIds.has(rel.b) && rel.a !== rel.b, `invalid starter relationship ${rel.a} <-> ${rel.b}`); }
  for(const w of c.residents_p3.wanderer_pool as any[]) { for(const itemId of Object.keys(w.gift_items ?? {})) assertRef(items.has(itemId), `wanderer ${w.id} gift_item ${itemId}`); }
+ const npcIds = new Set(Object.keys(c.external_npcs_p2.npcs));
+ for(const tpl of c.internal_conflicts_p3.templates as any[]) { for(const opt of tpl.options as any[]) { if(opt.npc_trust_delta) assertRef(npcIds.has(opt.npc_trust_delta.npc_id), `conflict ${tpl.id} unknown npc ${opt.npc_trust_delta.npc_id}`); } }
  const tags = c.leadership_tags.leadership_tags;
  for(const [key,value] of Object.entries(tags.mapping) as [string,any][]) { assertRef(validMappingKeys.has(key),`unknown leadership mapping trigger/action ${key}`); if(Array.isArray(value)) for(const tag of value) assertRef(allowedTags.has(tag),`leadership mapping ${key} has invalid tag ${tag}`); }
  const autonomy = c.autonomy_matrix.autonomy_matrix; const lines = autonomy.telegraph_template.replace(/\\n/g,'\n').split(/\r?\n/).length;

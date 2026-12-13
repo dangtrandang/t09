@@ -13,8 +13,8 @@
   - `M7–M8`: Hiển thị chi phí nâng cấp & điều kiện mở khu vực, bể ứng viên tuyển mộ xoay vòng 12h (`recruit_pool_candidates`), hàng đợi thi công nâng cấp & chế tạo theo thời gian thực (`station_jobs`).
   - `M9`: Xác thực Chỉ huy (HttpOnly cookie), giải ngũ Scavenger, chân dung 1:1, icon chế tạo, unlock audio trên mobile.
   - `M10–M10.1`: Android installable PWA, VAPID Web Push + Background timeline ticker, Tiếp tế Trạm 09 từ kho (kèm thanh gợi ý 1-click) & sửa độ bền trang bị bằng `repair_kit`.
-- **Database Migration cuối cùng hiện có:** `src/db/migrations/016_m14_1_residents.sql`
-  - **Bắt buộc:** Mọi migration mới tiếp theo bắt đầu `017_` trở đi. Không sửa các migration `001_`–`016_` đã áp dụng.
+- **Database Migration cuối cùng hiện có:** `src/db/migrations/017_m14_3_internal_conflicts.sql`
+  - **Bắt buộc:** Mọi migration mới tiếp theo bắt đầu `018_` trở đi. Không sửa các migration `001_`–`017_` đã áp dụng.
 - **Trạng thái Ảnh minh họa (`web/public/assets/sketches/`):**
   - Đã hoàn tất **`40` ảnh `.webp`** (đủ **`30/30` slot gốc** gồm cả `mechanic.webp` & `night_guard.webp`, cộng thêm **`10` chân dung Scavenger đa dạng** `diverse_01.webp` → `diverse_10.webp`; tổng dung lượng **`1.82 MB`**, `0` lỗi 404).
 
@@ -25,10 +25,10 @@
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
 - **Ngày cập nhật:** 2026-12-13
-- **Trạng thái hiện tại:** **Hoàn tất `M14.2` (`CombatResolver` 2 lớp Thủ Trạm & lệnh `MITIGATE_THREAT`)** — tạo `src/engine/combatResolver.ts` tách bạch Lớp 1 Vòng ngoài (`defense` vs `effectiveThreatScore` sau `prepared_mitigation_pct`, có thể gây `DAMAGED`/`CONTAMINATED` công trình không hạ level) và Lớp 2 Nội tuyến (Scavenger `IDLE` `hp > 30` + `assignedGuardCount` cư dân Bảo vệ, tuân thủ sàn an toàn `hp >= 15` và tài nguyên `>= 10`), bổ sung `mitigateThreat()` + route `POST /api/actions/threat/:system/mitigate`, UI Cảnh báo sớm + bảng Tương quan 2 lớp trên `PriorityDesk`.
+- **Trạng thái hiện tại:** **Hoàn tất `M14.3` (5 nhóm Xung đột Nội bộ & Liên kết Xung đột Ngoài trạm)** — Migration `017_m14_3_internal_conflicts.sql`, `config/internal_conflicts_p3.yaml`, `src/engine/conflicts.ts` hỗ trợ đủ 5 nhóm (`RESOURCE`, `INTEREST`, `RELATIONSHIP`, `IDEOLOGY`, `POWER`), phát sinh có nhân quả theo trạng thái Trạm/quan hệ/áp lực Phiến quân & Quạ Đỏ, tôn trọng `Realchill` (`max_pending=1`, không tự xử thua offline), route `POST /api/actions/conflicts/:id/resolve` + thẻ Xung đột nội bộ trên `PriorityDesk` + nút test `/admin`.
 - **Trạng thái `ASSETS-FINAL`:** **HOÀN TẤT (`1/1`)** — Đã sinh và nén `.webp` (540×720) thành công cả `mechanic.webp` (52.6 KB), `night_guard.webp` (58.2 KB) và bộ 10 chân dung đa dạng `diverse_01.webp` → `diverse_10.webp` (40–52 KB/ảnh).
-- **Mốc / Task ID đang mở:** Chuyển tiếp sang **`M14.3`** (5 nhóm Xung đột Nội bộ & Liên kết Xung đột Ngoài trạm).
-- **Test / Build gần nhất:** `validate:config` PASS (16 YAML) · `typecheck` PASS · `npm test` PASS (24/24 files, **92/92 tests**) · `npm run build` PASS.
+- **Mốc / Task ID đang mở:** Chuyển tiếp sang **`M14.4`** (Tội phạm, Điều tra `Case Facts` & Tư pháp trên Web).
+- **Test / Build gần nhất:** `validate:config` PASS (17 YAML) · `typecheck` PASS · `npm test` PASS (25/25 files, **94/94 tests**) · `npm run build` PASS.
 
 ---
 
@@ -261,7 +261,7 @@
   - **File dự kiến:** `src/engine/combatResolver.ts`, `src/engine/crisis.ts`, `src/api/app.ts`, `web/src/components/PriorityDesk.tsx`.
   - **Tiêu chí hoàn thành (DoD):** `Gia cố phòng thủ` và cư dân Bảo vệ có tác dụng rõ ràng khi thủ Trạm; công trình có thể bị `DAMAGED`/`CONTAMINATED` và sửa lại được bằng `repairBuilding`; Base Defender không bao giờ tụt dưới `15 HP`.
 
-- [ ] **`M14.3` — 5 nhóm Xung đột Nội bộ & Liên kết Xung đột Ngoài trạm**
+- [x] **`M14.3` — 5 nhóm Xung đột Nội bộ & Liên kết Xung đột Ngoài trạm**
   - **Nội dung:**
     - Xây dựng máy trạng thái xung đột nội bộ (`internal_conflicts`) phát sinh có điều kiện từ lịch sử vận hành, thiếu hụt tài nguyên, thiên vị, hoặc sức ép bên ngoài (5 nhóm: Tài nguyên, Lợi ích, Quan hệ, Tư tưởng, Quyền lực/chống đối).
     - Nối liên kết xung đột trong/ngoài trạm (VD: Phiến quân cài người / áp lực từ `red_crow` kích hoạt mâu thuẫn tư tưởng hoặc gián điệp trong Trạm).
@@ -308,5 +308,5 @@
 | **`M11`** | **Giai đoạn A** | UX Boong-ke, Dọn Wall-of-text, Tối ưu Ảnh & Tự hồi phục | Hoàn tất | `6 / 6` |
 | **`M12`** | **Giai đoạn B** | Scavenger `R/SR/SSR`, Thức Tỉnh & Cân bằng Chiến đấu | Hoàn tất | `6 / 6` |
 | **`M13` + `M13.9–11`** | **Giai đoạn C** | RSS/LLM Web Config, Sóng ngắn đếm ngược, Sổ Kiểm Kê Vật Tư, Story Tapes, Blind Vault, 10 Chân dung đa dạng & FX Thời tiết 2 lớp | Hoàn tất | `100%` |
-| **`M14`** | **Giai đoạn D** | Dân cư, Thủ Trạm 2 lớp, Xung đột & Station Identity | Đang triển khai | `2 / 6` |
+| **`M14`** | **Giai đoạn D** | Dân cư, Thủ Trạm 2 lớp, Xung đột & Station Identity | Đang triển khai | `3 / 6` |
 | **`ASSETS-FINAL`** | Bổ sung | `mechanic` & `night_guard` (`30/30` gốc) + 10 ảnh đa dạng (`40` `.webp`) | Hoàn tất | `1 / 1` |

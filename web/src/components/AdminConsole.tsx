@@ -477,6 +477,15 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
             >
               Gọi người xin trú
             </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                callAdmin('spawn-conflict', '/api/admin/spawn-conflict', { category: 'IDEOLOGY' }, 'Đã kích hoạt 1 xung đột nội bộ có liên kết ngoài trạm.')
+              }
+            >
+              Tạo xung đột nội bộ
+            </button>
           </div>
         </div>
         <div className="admin-weather-preview">
