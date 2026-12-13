@@ -486,6 +486,15 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
             >
               Tạo xung đột nội bộ
             </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                callAdmin('spawn-case', '/api/admin/spawn-case', { crimeType: 'THEFT' }, 'Đã mở 1 hồ sơ điều tra Case Facts trên Khay Việc Cần Ký.')
+              }
+            >
+              Mở hồ sơ điều tra
+            </button>
           </div>
         </div>
         <div className="admin-weather-preview">

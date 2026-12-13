@@ -4199,6 +4199,85 @@ pre {
   gap: 2px;
 }
 
+.crime-case-card {
+  border-left: 3px solid #7d1e1b;
+}
+
+.investigation-modal {
+  max-width: 780px;
+  width: min(94vw, 780px);
+  max-height: 88vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px;
+}
+
+.inv-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--rule-strong);
+}
+
+.inv-block h4 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.inv-timeline {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.inv-evidence-list,
+.inv-witness-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.inv-card {
+  border: 1px solid var(--rule-strong);
+  background: #f5efe0;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inv-clue-text,
+.inv-quote {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.inv-quote {
+  font-style: italic;
+}
+
+.inv-verdict-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.inv-verdict-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 @media (max-width: 600px) {
   .residents-grid {
     grid-template-columns: 1fr;

@@ -1,0 +1,630 @@
+import type { GameDatabase } from '../db/connection.js';
+import type { LeadershipTag } from '../config/schemas.js';
+import { addThreatPressure, reduceThreatPressure } from './crisis.js';
+import { EventLedger } from './ledger.js';
+import { DeterministicRng } from './rng.js';
+import {
+  buildWitnessStatement,
+  type WitnessKnowledgeRecord,
+  type WitnessStatement,
+} from '../services/witnessDialogue.js';
+import {
+  getResourceSnapshot,
+  makeResourceDelta,
+  recordSupplyLedger,
+} from './supplyLedger.js';
+
+export type CrimeType = 'THEFT' | 'SABOTAGE' | 'BRAWL' | 'ESPIONAGE';
+export type VerdictSentence = 'WARNING' | 'RESTITUTION' | 'DETAIN' | 'EXILE' | 'DISMISS_CASE';
+
+export interface CaseEvidence {
+  id: string;
+  title: string;
+  location: string;
+  detail: string;
+}
+
+export interface CaseFacts {
+  crime_type: CrimeType;
+  victim_id: string | null;
+  victim_name: string;
+  culprit_id: string;
+  culprit_name: string;
+  motive: string;
+  opportunity: string;
+  method: string;
+  timeline: Array<{ time: string; event: string }>;
+  witnesses: string[];
+  evidence: CaseEvidence[];
+  witness_knowledge: WitnessKnowledgeRecord[];
+  contradictions: Array<{
+    claim_by: string;
+    contradicted_by_evidence_id: string;
+    explanation: string;
+  }>;
+}
+
+const DAY_MS = 86_400_000;
+
+const ROLE_VI: Record<string, string> = {
+  MAINTENANCE: 'Kỹ thuật bảo trì',
+  MEDICAL: 'Y tế boong-ke',
+  LOGISTICS: 'Kho & Hậu cần',
+  FARM_WATER: 'Trồng trọt & Lọc nước',
+  GUARD: 'Bảo vệ thủ Trạm',
+  RESTING: 'Nghỉ ngơi / Dự bị',
+};
+
+const CRIME_META: Record<
+  CrimeType,
+  {
+    label: string;
+    title: string;
+    summary: string;
+    location: string;
+    method: string;
+    motive: string;
+    ev1Title: string;
+    ev2Title: string;
+    ev3Title: string;
+  }
+> = {
+  THEFT: {
+    label: 'Trộm cắp kho vật tư',
+    title: 'Vụ thất thoát vật tư tại Kho Trung Tâm',
+    summary: 'Ổ khóa phụ kho hậu cần bị mở lúc nửa đêm; 2 khẩu phần dự trữ và 1 hộp phụ tùng biến mất không ghi sổ.',
+    location: 'Kho Hậu Cần Tầng B1',
+    method: 'Dùng chìa phụ sao chép và ngắt công tắc đèn hành lang trong 15 phút.',
+    motive: 'Lo sợ Trạm sắp cạn nguồn, muốn tích trữ riêng phòng thân.',
+    ev1Title: 'Dấu chìa khóa mới trên ổ kho phụ',
+    ev2Title: 'Sổ ca trực bị gạch xóa lúc 23:05',
+    ev3Title: 'Mảnh vải dính dầu máy rơi cạnh kệ đồ hộp',
+  },
+  SABOTAGE: {
+    label: 'Phá hoại thiết bị',
+    title: 'Sự cố tháo lỏng van áp suất Máy Lọc Nước',
+    summary: 'Van xả khẩn cấp của phòng kỹ thuật bị nới lỏng có chủ đích vào ca đêm, suýt làm tràn bể lọc.',
+    location: 'Phòng Máy Lọc Nước',
+    method: 'Dùng cờ-lê chuẩn nới ốc van chính rồi khóa trái cửa thông gió.',
+    motive: 'Bất mãn với phân công ca trực và muốn gây sức ép lên Trạm trưởng.',
+    ev1Title: 'Vết trầy cờ-lê còn mới trên van áp suất',
+    ev2Title: 'Ghi chép áp suất sụt đột ngột lúc 23:10',
+    ev3Title: 'Dấu giày dính rêu ẩm dẫn về khu nghỉ ca',
+  },
+  ESPIONAGE: {
+    label: 'Tuồn tin cho Phiến quân',
+    title: 'Tín hiệu phát lén tần số Trạm 09 ra bên ngoài',
+    summary: 'Bộ ghi sóng tự động phát hiện một đoạn mã Morse ngắn truyền tọa độ tuần tra từ phòng Radio lúc 23:15.',
+    location: 'Phòng Máy Phát Sóng Ngắn',
+    method: 'Cắm nối tay phát cầm tay vào ăng-ten phụ khi đài chính đang ở chế độ chờ.',
+    motive: 'Bị đầu mối ngoài trạm uy hiếp hoặc thỏa thuận ngầm để đổi đường rút an toàn.',
+    ev1Title: 'Bản ghi lưu lượng sóng ngắn phát ra lúc 23:15',
+    ev2Title: 'Đầu giắc nối tự chế giấu dưới bàn phát',
+    ev3Title: 'Mẩu giấy ghi tần số trùng lịch tuần tra hôm trước',
+  },
+  BRAWL: {
+    label: 'Ẩu đả gây thương tích',
+    title: 'Vụ xô xát nghiêm trọng tại hành lang sinh hoạt',
+    summary: 'Một cư dân bị đẩy ngã chấn thương vai trong ca đổi trực tối qua; hiện trường bị dọn vội trước khi báo cáo.',
+    location: 'Hành Lang Khu Sinh Hoạt',
+    method: 'Tranh cãi lớn tiếng rồi xô đẩy khi không có người can ngăn.',
+    motive: 'Mâu thuẫn âm ỉ lâu ngày bùng phát sau ca trực căng thẳng.',
+    ev1Title: 'Đèn pin vỡ nằm sát góc tường hành lang',
+    ev2Title: 'Vết va đập trên tủ sắt ở độ cao vai',
+    ev3Title: 'Lời xác nhận chấn thương từ phòng y tế lúc 23:25',
+  },
+};
+
+function jsonParse<T>(raw: string | null | undefined, fallback: T): T {
+  try {
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function clamp(n: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+export function generateCrimeCase(
+  db: GameDatabase,
+  worldId: string,
+  nowUtcMs: number,
+  options: { force?: boolean; crimeType?: CrimeType } = {},
+) {
+  return db.transaction(() => {
+    const openCount = Number(
+      (db.db.prepare("SELECT COUNT(*) AS n FROM crime_cases WHERE world_id=? AND status='OPEN'").get(worldId) as any)?.n ?? 0,
+    );
+    if (openCount >= 1) return null;
+
+    const residents = db.db
+      .prepare("SELECT * FROM residents WHERE world_id=? AND status IN ('ACTIVE','INJURED') ORDER BY joined_at_utc_ms ASC, id ASC")
+      .all(worldId) as any[];
+    if (residents.length < 3) return null;
+
+    const seed = String((db.db.prepare('SELECT world_seed FROM worlds WHERE id=?').get(worldId) as any)?.world_seed ?? 'seed');
+    const rng = new DeterministicRng(seed);
+    const dayKey = new Date(nowUtcMs + 3_600_000).toISOString().slice(0, 10);
+
+    if (!options.force) {
+      const earliestJoined = Math.min(...residents.map((r) => Number(r.joined_at_utc_ms ?? nowUtcMs)));
+      if (nowUtcMs - earliestJoined < DAY_MS) return null;
+      const lastCase = db.db.prepare('SELECT MAX(created_at_utc_ms) AS t FROM crime_cases WHERE world_id=?').get(worldId) as any;
+      if (lastCase?.t && nowUtcMs - Number(lastCase.t) < 3 * DAY_MS) return null;
+
+      const avgTrust = residents.reduce((s, r) => s + Number(r.trust ?? 60), 0) / residents.length;
+      const raiderPressure = Number(
+        (db.db.prepare("SELECT pressure FROM threat_states WHERE world_id=? AND threat_system='roaming_raiders'").get(worldId) as any)
+          ?.pressure ?? 0,
+      );
+      const tenseCount = Number(
+        (db.db.prepare("SELECT COUNT(*) AS n FROM resident_relationships WHERE world_id=? AND affinity <= -15").get(worldId) as any)
+          ?.n ?? 0,
+      );
+      // Only permit crime naturally when social stress exceeds threshold (Group B #4)
+      const stressed = avgTrust <= 52 || raiderPressure >= 40 || tenseCount > 0;
+      if (!stressed) return null;
+      if (rng.int(1, 100, 'crime_roll', dayKey, 0) > 25) return null;
+    }
+
+    const crimeType: CrimeType =
+      options.crimeType ??
+      rng.pick(['THEFT', 'SABOTAGE', 'ESPIONAGE', 'BRAWL'] as CrimeType[], 'crime_type', dayKey, options.force ? Math.floor(nowUtcMs / 1000) : 0);
+    const meta = CRIME_META[crimeType];
+
+    // Pick culprit deterministically: prefer residents with secrets or lowest trust/loyalty
+    const scored = [...residents].sort((a, b) => {
+      const aSec = jsonParse<string[]>(a.secrets_json, []).length > 0 ? -18 : 0;
+      const bSec = jsonParse<string[]>(b.secrets_json, []).length > 0 ? -18 : 0;
+      return Number(a.trust) + aSec - (Number(b.trust) + bSec);
+    });
+    const culprit = scored[0]!;
+    const others = residents.filter((r) => r.id !== culprit.id);
+    const victim = crimeType === 'BRAWL' ? others[0]! : null;
+    const keyWitness = others.find((r) => r.id !== victim?.id) ?? others[0]!;
+    const distantWitnesses = others.filter((r) => r.id !== keyWitness.id);
+
+    const culpritRoleLabel = ROLE_VI[culprit.job_role] || culprit.job_role;
+    const caseId = `case-${rng.uint32('case_id', `${dayKey}:${crimeType}:${culprit.id}`, options.force ? nowUtcMs : 0).toString(16)}`;
+
+    const ev1Id = `${caseId}-ev1`;
+    const ev2Id = `${caseId}-ev2`;
+    const ev3Id = `${caseId}-ev3`;
+
+    const evidence: CaseEvidence[] = [
+      {
+        id: ev1Id,
+        title: meta.ev1Title,
+        location: meta.location,
+        detail: `Dấu vết tại ${meta.location} cho thấy người thực hiện thông thạo quy trình của nhóm ${culpritRoleLabel} và hành động vào khung 23:05–23:15.`,
+      },
+      {
+        id: ev2Id,
+        title: meta.ev2Title,
+        location: 'Bảng trực hành lang',
+        detail: `Bảng ghi giờ ra vào cho thấy ${culprit.name} rời phòng ngủ lúc 23:00 và chỉ quay lại sau 23:20 — trái ngược hoàn toàn nếu người này khai ở yên trong phòng.`,
+      },
+      {
+        id: ev3Id,
+        title: meta.ev3Title,
+        location: meta.location,
+        detail: `Đồ vật sót lại mang dấu hiệu quen thuộc của công việc ${culpritRoleLabel}; các nhân chứng ở khu khác đều có xác nhận ngoại phạm rõ ràng.`,
+      },
+    ];
+
+    const witnessKnowledge: WitnessKnowledgeRecord[] = [];
+    // Culprit gives deceptive alibi that contradicts ev2 & keyWitness
+    witnessKnowledge.push({
+      resident_id: culprit.id,
+      resident_name: culprit.name,
+      role: culpritRoleLabel,
+      was_present: true,
+      knows_facts: [`Khoảng 23:00 hành lang mất điện thoáng qua, tôi không thấy ai ở ${meta.location}.`],
+      alibi_claim: 'Từ 22:30 tới sáng tôi ngủ liền mạch trong khoang nghỉ, không hề bước ra hành lang.',
+      is_deceptive: true,
+      motivation: 'Che giấu hành vi và đánh lạc hướng điều tra.',
+    });
+
+    // Key witness actually saw movement near the location around 23:10
+    witnessKnowledge.push({
+      resident_id: keyWitness.id,
+      resident_name: keyWitness.name,
+      role: ROLE_VI[keyWitness.job_role] || keyWitness.job_role,
+      was_present: true,
+      knows_facts: [
+        `Lúc 23:10 tôi đi kiểm tra van nước và thấy bóng người mang đồ nghề của nhóm ${culpritRoleLabel} vội rẽ từ ${meta.location} ra.`,
+        `Người đó chắc chắn không ở trong khoang nghỉ vào khung 23:00–23:20 như lời khai ngoại phạm.`,
+      ],
+      alibi_claim: 'Tôi đang đi kiểm tra đường ống cuối ca tối, có ghi giờ trên bảng trực.',
+      is_deceptive: false,
+      motivation: 'Muốn làm rõ sự thật để Trạm 09 ổn định.',
+    });
+
+    // Distant witnesses were NOT present — strictly cannot invent facts they didn't witness!
+    for (const dw of distantWitnesses) {
+      witnessKnowledge.push({
+        resident_id: dw.id,
+        resident_name: dw.name,
+        role: ROLE_VI[dw.job_role] || dw.job_role,
+        was_present: false,
+        knows_facts: [],
+        alibi_claim:
+          victim && dw.id === victim.id
+            ? 'Tôi bị đẩy từ phía sau trong lúc hành lang tối nên không kịp nhìn rõ mặt người tấn công.'
+            : 'Tôi trực ở khoang phía đối diện suốt ca đêm cùng đồng đội nên không chứng kiến sự việc.',
+        is_deceptive: false,
+        motivation: 'Khai báo trung thực phần mình biết.',
+      });
+    }
+
+    const facts: CaseFacts = {
+      crime_type: crimeType,
+      victim_id: victim ? victim.id : null,
+      victim_name: victim ? victim.name : meta.location,
+      culprit_id: culprit.id,
+      culprit_name: culprit.name,
+      motive: meta.motive,
+      opportunity: `Khoảng 23:00–23:20 ca trực mỏng tại ${meta.location}.`,
+      method: meta.method,
+      timeline: [
+        { time: '22:45', event: 'Ca trực tối hoàn tất kiểm kê lần cuối, khu vực vẫn bình thường.' },
+        { time: '23:10', event: `Sự việc xảy ra tại ${meta.location}; xuất hiện người di chuyển vội ra hành lang.` },
+        { time: '23:25', event: 'Sự cố được phát hiện và báo khẩn lên bàn Chỉ huy Trạm 09.' },
+      ],
+      witnesses: witnessKnowledge.map((w) => w.resident_id),
+      evidence,
+      witness_knowledge: witnessKnowledge,
+      contradictions: [
+        {
+          claim_by: culprit.id,
+          contradicted_by_evidence_id: ev2Id,
+          explanation: `${culprit.name} khai ngủ yên từ 22:30 nhưng bảng giờ ra vào ghi nhận rời khoang lúc 23:00–23:20.`,
+        },
+      ],
+    };
+
+    db.db
+      .prepare(
+        `INSERT INTO crime_cases(
+          id, world_id, crime_type, title, summary, status, case_facts_json,
+          interviewed_witnesses_json, revealed_evidence_ids_json, created_at_utc_ms
+        ) VALUES(?,?,?,?,?,'OPEN',?,'[]','[]',?)`,
+      )
+      .run(caseId, worldId, crimeType, meta.title, meta.summary, JSON.stringify(facts), nowUtcMs);
+
+    new EventLedger(db).append({
+      worldId,
+      eventType: 'CRIME_CASE_OPENED',
+      actorType: 'SYSTEM',
+      occurredAtUtcMs: nowUtcMs,
+      seed: caseId,
+      summaryShort: `Mở hồ sơ điều tra: ${meta.title}`.slice(0, 140),
+      facts: { caseId, crimeType, location: meta.location, witnessCount: witnessKnowledge.length },
+      outcome: { status: 'OPEN' },
+      consequences: {},
+    });
+
+    return projectCrimeCaseForClient(db.db.prepare('SELECT * FROM crime_cases WHERE id=?').get(caseId));
+  });
+}
+
+export function inspectCaseEvidence(
+  db: GameDatabase,
+  worldId: string,
+  caseId: string,
+  evidenceId: string,
+  nowUtcMs: number,
+) {
+  return db.transaction(() => {
+    const row = db.db
+      .prepare("SELECT * FROM crime_cases WHERE id=? AND world_id=? AND status='OPEN'")
+      .get(caseId, worldId) as any;
+    if (!row) throw new Error('Không tìm thấy hồ sơ điều tra đang mở.');
+    const facts = jsonParse<CaseFacts>(row.case_facts_json, null as any);
+    const ev = facts.evidence.find((e) => e.id === evidenceId);
+    if (!ev) throw new Error('Không tìm thấy bằng chứng này trong hồ sơ.');
+
+    const revealed = new Set(jsonParse<string[]>(row.revealed_evidence_ids_json, []));
+    revealed.add(evidenceId);
+    db.db
+      .prepare('UPDATE crime_cases SET revealed_evidence_ids_json=? WHERE id=?')
+      .run(JSON.stringify([...revealed]), caseId);
+
+    new EventLedger(db).append({
+      worldId,
+      eventType: 'CRIME_EVIDENCE_INSPECTED',
+      actorType: 'COMMANDER',
+      occurredAtUtcMs: nowUtcMs,
+      seed: caseId,
+      summaryShort: `Giám định vật chứng: ${ev.title}`.slice(0, 140),
+      facts: { caseId, evidenceId, title: ev.title },
+      outcome: { inspected: true },
+      consequences: {},
+    });
+
+    return { evidence: ev, case: projectCrimeCaseForClient(db.db.prepare('SELECT * FROM crime_cases WHERE id=?').get(caseId)) };
+  });
+}
+
+export function questionWitness(
+  db: GameDatabase,
+  worldId: string,
+  caseId: string,
+  residentId: string,
+  nowUtcMs: number,
+) {
+  return db.transaction(() => {
+    const row = db.db
+      .prepare("SELECT * FROM crime_cases WHERE id=? AND world_id=? AND status='OPEN'")
+      .get(caseId, worldId) as any;
+    if (!row) throw new Error('Không tìm thấy hồ sơ điều tra đang mở.');
+    const facts = jsonParse<CaseFacts>(row.case_facts_json, null as any);
+    const knowledge = facts.witness_knowledge.find((w) => w.resident_id === residentId);
+    if (!knowledge) throw new Error('Cư dân này không nằm trong danh sách liên quan vụ án.');
+
+    const interviews = jsonParse<WitnessStatement[]>(row.interviewed_witnesses_json, []);
+    const existing = interviews.find((s) => s.resident_id === residentId);
+    const statement = existing ?? buildWitnessStatement(knowledge, nowUtcMs);
+    if (!existing) {
+      interviews.push(statement);
+      db.db
+        .prepare('UPDATE crime_cases SET interviewed_witnesses_json=? WHERE id=?')
+        .run(JSON.stringify(interviews), caseId);
+
+      new EventLedger(db).append({
+        worldId,
+        eventType: 'CRIME_WITNESS_QUESTIONED',
+        actorType: 'COMMANDER',
+        occurredAtUtcMs: nowUtcMs,
+        seed: caseId,
+        summaryShort: `Lấy lời khai ${knowledge.resident_name} cho vụ án`.slice(0, 140),
+        facts: { caseId, residentId, wasPresent: knowledge.was_present },
+        outcome: { statementRecorded: true },
+        consequences: {},
+      });
+    }
+
+    return { statement, case: projectCrimeCaseForClient(db.db.prepare('SELECT * FROM crime_cases WHERE id=?').get(caseId)) };
+  });
+}
+
+export function submitCaseVerdict(
+  db: GameDatabase,
+  worldId: string,
+  caseId: string,
+  accusedResidentId: string | null,
+  sentence: VerdictSentence,
+  nowUtcMs: number,
+) {
+  return db.transaction(() => {
+    const row = db.db
+      .prepare("SELECT * FROM crime_cases WHERE id=? AND world_id=? AND status='OPEN'")
+      .get(caseId, worldId) as any;
+    if (!row) throw new Error('Không tìm thấy hồ sơ điều tra đang mở.');
+    const facts = jsonParse<CaseFacts>(row.case_facts_json, null as any);
+
+    if (sentence === 'DISMISS_CASE') {
+      db.db
+        .prepare("UPDATE residents SET trust=MAX(0, trust-3), updated_at_utc_ms=? WHERE world_id=? AND status IN ('ACTIVE','INJURED')")
+        .run(nowUtcMs, worldId);
+      const verdict = {
+        accused_resident_id: null,
+        sentence,
+        was_correct: false,
+        culprit_at_large: true,
+        summary: 'Khép hồ sơ do thiếu chứng cứ; không ai bị oan nhưng cộng đồng vẫn còn bất an.',
+      };
+      db.db
+        .prepare("UPDATE crime_cases SET status='CLOSED_DISMISSED', resolved_at_utc_ms=?, verdict_json=? WHERE id=?")
+        .run(nowUtcMs, JSON.stringify(verdict), caseId);
+      new EventLedger(db).append({
+        worldId,
+        eventType: 'CRIME_CASE_DISMISSED',
+        actorType: 'COMMANDER',
+        occurredAtUtcMs: nowUtcMs,
+        seed: caseId,
+        summaryShort: `Khép hồ sơ "${row.title}" do chưa đủ chứng cứ`.slice(0, 140),
+        facts: { caseId, sentence },
+        outcome: verdict,
+        consequences: { trustDeltaAll: -3 },
+        leadershipTags: ['CAUTIOUS'],
+      });
+      return { caseId, status: 'CLOSED_DISMISSED', verdict, leadershipTags: ['CAUTIOUS'] };
+    }
+
+    if (!accusedResidentId) throw new Error('Cần chọn nghi phạm để tuyên án.');
+    const accused = db.db
+      .prepare('SELECT * FROM residents WHERE id=? AND world_id=?')
+      .get(accusedResidentId, worldId) as any;
+    if (!accused) throw new Error('Không tìm thấy cư dân bị buộc tội.');
+
+    const wasCorrect = accusedResidentId === facts.culprit_id;
+    let status: 'CLOSED_CORRECT' | 'CLOSED_WRONGFUL' = wasCorrect ? 'CLOSED_CORRECT' : 'CLOSED_WRONGFUL';
+    let tags: LeadershipTag[] =
+      sentence === 'EXILE'
+        ? ['RUTHLESS']
+        : sentence === 'DETAIN'
+          ? ['PRAGMATIC']
+          : sentence === 'WARNING'
+            ? ['HUMANE']
+            : ['PRAGMATIC'];
+
+    // Apply sentence to accused resident
+    if (sentence === 'DETAIN') {
+      db.db
+        .prepare("UPDATE residents SET status='DETAINED', job_role='RESTING', updated_at_utc_ms=? WHERE id=?")
+        .run(nowUtcMs, accusedResidentId);
+    } else if (sentence === 'EXILE') {
+      db.db
+        .prepare("UPDATE residents SET status='EXILED', job_role='RESTING', updated_at_utc_ms=? WHERE id=?")
+        .run(nowUtcMs, accusedResidentId);
+    }
+
+    const consequences: Record<string, unknown> = {};
+    let summary: string;
+
+    if (wasCorrect) {
+      const communityTrustGain = sentence === 'EXILE' ? 4 : 7;
+      db.db
+        .prepare(
+          "UPDATE residents SET trust=MIN(100, trust+?), loyalty=MIN(100, loyalty+4), updated_at_utc_ms=? WHERE world_id=? AND id<>? AND status IN ('ACTIVE','INJURED')",
+        )
+        .run(communityTrustGain, nowUtcMs, worldId, accusedResidentId);
+      if (sentence === 'RESTITUTION') {
+        const beforeRes = getResourceSnapshot(db, worldId);
+        const foodMax = Number((db.db.prepare('SELECT food_max FROM base_resources WHERE world_id=?').get(worldId) as any)?.food_max ?? 100);
+        const gainFood = Math.min(3, Math.max(0, foodMax - beforeRes.food));
+        if (gainFood > 0) {
+          db.db.prepare('UPDATE base_resources SET food=food+? WHERE world_id=?').run(gainFood, worldId);
+          recordSupplyLedger(db, {
+            worldId,
+            simTimestamp: nowUtcMs,
+            sourceType: 'STATION',
+            sourceId: caseId,
+            sourceTitle: `Thu hồi bồi thường · ${row.title}`,
+            gained: [makeResourceDelta('food', gainFood, beforeRes.food, beforeRes.food + gainFood)],
+          });
+        }
+      }
+      if (facts.crime_type === 'ESPIONAGE') {
+        reduceThreatPressure(db, worldId, 'roaming_raiders', 12, nowUtcMs);
+        consequences.raiderPressureDelta = -12;
+      }
+      consequences.communityTrustGain = communityTrustGain;
+      summary = `Xét xử chính xác ${accused.name} (${sentence}). Sự thật được làm sáng tỏ, niềm tin cộng đồng Trạm 09 tăng lên.`;
+    } else {
+      // Wrongful conviction: heavy trust drop, allies outraged, real culprit still at large!
+      tags = ['RUTHLESS'];
+      db.db
+        .prepare('UPDATE residents SET trust=MAX(0, trust-25), loyalty=MAX(0, loyalty-25), updated_at_utc_ms=? WHERE id=?')
+        .run(nowUtcMs, accusedResidentId);
+      db.db
+        .prepare(
+          "UPDATE residents SET trust=MAX(0, trust-9), loyalty=MAX(0, loyalty-6), updated_at_utc_ms=? WHERE world_id=? AND id<>? AND status IN ('ACTIVE','INJURED')",
+        )
+        .run(nowUtcMs, worldId, accusedResidentId);
+
+      // Allies of the wrongly accused lose even more trust
+      const allies = db.db
+        .prepare(
+          "SELECT resident_a_id, resident_b_id FROM resident_relationships WHERE world_id=? AND (resident_a_id=? OR resident_b_id=?) AND relation_label IN ('ALLY','MENTOR')",
+        )
+        .all(worldId, accusedResidentId, accusedResidentId) as Array<{ resident_a_id: string; resident_b_id: string }>;
+      for (const rel of allies) {
+        const allyId = rel.resident_a_id === accusedResidentId ? rel.resident_b_id : rel.resident_a_id;
+        db.db
+          .prepare('UPDATE residents SET trust=MAX(0, trust-10), updated_at_utc_ms=? WHERE id=?')
+          .run(nowUtcMs, allyId);
+      }
+
+      // Real culprit remains free and keeps causing damage (clamped at Realchill Floor 10)
+      if (facts.crime_type === 'ESPIONAGE') {
+        addThreatPressure(db, worldId, 'roaming_raiders', 12, nowUtcMs);
+        consequences.raiderPressureDelta = 12;
+      } else {
+        const beforeRes = getResourceSnapshot(db, worldId);
+        const lostFood = Math.min(3, Math.max(0, beforeRes.food - 10));
+        if (lostFood > 0) {
+          db.db.prepare('UPDATE base_resources SET food=food-? WHERE world_id=?').run(lostFood, worldId);
+          recordSupplyLedger(db, {
+            worldId,
+            simTimestamp: nowUtcMs,
+            sourceType: 'STATION',
+            sourceId: caseId,
+            sourceTitle: `Thất thoát tiếp diễn (kết án oan) · ${row.title}`,
+            spent: [makeResourceDelta('food', -lostFood, beforeRes.food, beforeRes.food - lostFood)],
+          });
+          consequences.continuedSupplyLoss = lostFood;
+        }
+      }
+      consequences.wrongfulConviction = true;
+      consequences.culpritAtLarge = true;
+      summary = `Kết án oan ${accused.name}! Uy tín Chỉ huy giảm mạnh và hung thủ thật vẫn đang tự do hoạt động ngầm trong Trạm.`;
+    }
+
+    const verdict = {
+      accused_resident_id: accusedResidentId,
+      accused_name: accused.name,
+      sentence,
+      was_correct: wasCorrect,
+      culprit_at_large: !wasCorrect,
+      real_culprit_name: wasCorrect ? facts.culprit_name : null,
+      summary,
+      consequences,
+    };
+
+    db.db
+      .prepare('UPDATE crime_cases SET status=?, resolved_at_utc_ms=?, verdict_json=? WHERE id=?')
+      .run(status, nowUtcMs, JSON.stringify(verdict), caseId);
+
+    new EventLedger(db).append({
+      worldId,
+      eventType: wasCorrect ? 'CRIME_VERDICT_CORRECT' : 'CRIME_VERDICT_WRONGFUL',
+      actorType: 'COMMANDER',
+      occurredAtUtcMs: nowUtcMs,
+      seed: caseId,
+      summaryShort: `${wasCorrect ? 'Phá án đúng' : 'Kết án oan'}: ${accused.name} (${sentence})`.slice(0, 140),
+      facts: { caseId, accusedResidentId, sentence, wasCorrect },
+      outcome: verdict,
+      consequences,
+      leadershipTags: tags,
+    });
+
+    return { caseId, status, verdict, leadershipTags: tags };
+  });
+}
+
+export function projectCrimeCaseForClient(row: any) {
+  if (!row) return null;
+  const facts = jsonParse<CaseFacts>(row.case_facts_json, null as any);
+  const revealedIds = new Set(jsonParse<string[]>(row.revealed_evidence_ids_json, []));
+  const interviews = jsonParse<WitnessStatement[]>(row.interviewed_witnesses_json, []);
+  const verdict = jsonParse<any>(row.verdict_json, null);
+
+  return {
+    id: row.id,
+    crime_type: row.crime_type,
+    crime_label: CRIME_META[row.crime_type as CrimeType]?.label ?? row.crime_type,
+    title: row.title,
+    summary: row.summary,
+    status: row.status,
+    created_at_utc_ms: row.created_at_utc_ms,
+    resolved_at_utc_ms: row.resolved_at_utc_ms,
+    victim_name: facts?.victim_name ?? '',
+    timeline: facts?.timeline ?? [],
+    // Suspects/witnesses list WITHOUT revealing culprit_id or is_deceptive!
+    suspects: (facts?.witness_knowledge ?? []).map((w) => ({
+      resident_id: w.resident_id,
+      resident_name: w.resident_name,
+      role: w.role,
+      questioned: interviews.some((i) => i.resident_id === w.resident_id),
+    })),
+    evidence: (facts?.evidence ?? []).map((e) => ({
+      id: e.id,
+      title: e.title,
+      location: e.location,
+      inspected: revealedIds.has(e.id),
+      detail: revealedIds.has(e.id) ? e.detail : null,
+    })),
+    interviews,
+    verdict,
+  };
+}
+
+export function listOpenCrimeCases(db: GameDatabase, worldId: string) {
+  return (
+    db.db
+      .prepare("SELECT * FROM crime_cases WHERE world_id=? AND status='OPEN' ORDER BY created_at_utc_ms DESC")
+      .all(worldId) as any[]
+  ).map(projectCrimeCaseForClient);
+}
+
+export function listClosedCrimeCases(db: GameDatabase, worldId: string, limit = 8) {
+  return (
+    db.db
+      .prepare("SELECT * FROM crime_cases WHERE world_id=? AND status<>'OPEN' ORDER BY resolved_at_utc_ms DESC LIMIT ?")
+      .all(worldId, limit) as any[]
+  ).map(projectCrimeCaseForClient);
+}

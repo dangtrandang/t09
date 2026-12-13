@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   FEEDBACK_LABELS,
   GEAR_RARITY_LABELS,
@@ -16,6 +16,7 @@ import {
   localizeSignalChoice,
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
+import { InvestigationModal } from './InvestigationModal';
 import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
 import { cleanJourneyLogs } from '../lib/journey';
 
@@ -59,6 +60,7 @@ function formatDebriefOutcome(v: any, itemCat: Record<string, any>): string {
 }
 
 export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
+  const [openCaseId, setOpenCaseId] = useState<string | null>(null);
   const pending = data.priority_queue;
   const timeScale = Number(data.world?.time_scale || 1);
   const deadlines = [
@@ -85,7 +87,9 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
   const worldNewsReports: any[] = (pending.world_news_reports ?? []).filter((r: any) => !r.acknowledged);
   const wandererArrivals: any[] = pending.wanderer_arrivals ?? [];
   const internalConflicts: any[] = pending.internal_conflicts ?? [];
+  const crimeCases: any[] = pending.crime_cases ?? [];
   const foreshadowingAlerts: any[] = pending.foreshadowing_alerts ?? [];
+  const activeModalCase = crimeCases.find((c: any) => c.id === openCaseId) ?? null;
   const returnReports: any[] = (pending.return_reports ?? []).filter((r:any) => !r.acknowledged);
   const telegraph: string | null = data.station.telegraph_esp32 ?? null;
   const itemCat = data.catalogs?.items ?? {};
@@ -118,6 +122,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
     worldNewsReports.length > 0 ||
     wandererArrivals.length > 0 ||
     internalConflicts.length > 0 ||
+    crimeCases.length > 0 ||
     foreshadowingAlerts.length > 0;
 
   return (
@@ -134,6 +139,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
             worldNewsReports.length +
             wandererArrivals.length +
             internalConflicts.length +
+            crimeCases.length +
             foreshadowingAlerts.length}
         </span>
       </div>
@@ -403,6 +409,33 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
                     <small>Không tốn tài nguyên</small>
                   </button>
                 </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {crimeCases.length > 0 && (
+        <section className="priority-group crime-cases">
+          <div className="group-title">Hồ sơ Điều tra &amp; Tư pháp ({crimeCases.length})</div>
+          {crimeCases.map((cc: any) => {
+            const inspected = (cc.evidence ?? []).filter((e: any) => e.inspected).length;
+            const totalEv = (cc.evidence ?? []).length;
+            const questioned = (cc.interviews ?? []).length;
+            const totalSus = (cc.suspects ?? []).length;
+            return (
+              <article className="desk-slip crime-case-card" key={cc.id}>
+                <div className="card-head">
+                  <h3>{cc.title}</h3>
+                  <span className="stamp stamp-danger">{cc.crime_label || cc.crime_type}</span>
+                </div>
+                <p className="card-desc">{cc.summary}</p>
+                <p className="meta-line">
+                  Tiến độ điều tra: Vật chứng <strong>{inspected}/{totalEv}</strong> · Lời khai <strong>{questioned}/{totalSus}</strong>
+                </p>
+                <button type="button" className="btn btn-primary" onClick={() => setOpenCaseId(cc.id)}>
+                  Mở hồ sơ điều tra &amp; Xét xử
+                </button>
               </article>
             );
           })}
@@ -876,6 +909,14 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
             </details>
           )}
         </section>
+      )}
+      {activeModalCase && (
+        <InvestigationModal
+          crimeCase={activeModalCase}
+          busyKey={busyKey}
+          onAction={onAction}
+          onClose={() => setOpenCaseId(null)}
+        />
       )}
     </aside>
   );

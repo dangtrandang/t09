@@ -201,6 +201,7 @@ function App() {
     (pq.world_news_reports?.filter((r:any) => !r.acknowledged).length ?? 0) +
     (pq.wanderer_arrivals?.length ?? 0) +
     (pq.internal_conflicts?.length ?? 0) +
+    (pq.crime_cases?.length ?? 0) +
     (pq.foreshadowing_alerts?.length ?? 0) +
     (pq.external_npc_offers?.length ?? 0);
 
