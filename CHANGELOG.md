@@ -8,7 +8,7 @@ Tất cả các thay đổi đáng chú ý qua từng phiên bản / cột mốc
 ### Đã thêm
 - **4 NPC lang thang mới kèm chân dung mực nước Sepia (`540×720` `.webp`)**, nâng tổng số NPC bên ngoài từ `4` lên **8 NPC** (xoay vòng tối đa 4 đề nghị giao dịch/ngày, tự đồng bộ vào DB hiện có):
   - *Bà Bảy Hạt Giống* (`ba_bay_hat`), *Thầy Minh Khảo Cổ* (`thay_minh_xa`), *Cô Vy Đưa Thư* (`co_vy_shipper`), *Ông Tư Thợ Rèn* (`ong_tu_ren`).
-- **Bảng Tổng quan Vận hành & Tỷ lệ Cân bằng Game** trong `/admin` (`GET /api/admin/telemetry`): hiển thị chỉ số thế giới đang chạy (quân số `R/SR/SSR`, tổng chiến lực, cư dân, công trình, cân bằng/ngày) cùng tỉ lệ chiêu mộ, tỉ lệ rớt Tinh thạch `T1–T4`, độ khó chiến đấu, hao mòn trang bị & công thức áp lực tài nguyên.
+- **Bảng Tổng quan Vận hành & Tỷ lệ Cân bằng Game** trong `/admin` (`GET /api/admin/telemetry`): hiển thị chỉ số thế giới đang chạy (quân số `R/SR/SSR`, tổng chiến lực, cư dân, công trình, cân bằng/ngày) cùng tỉ lệ chiêu mộ, tỉ lệ rớt Tinh thạch theo **Cấp Khu vực 1 → 4** (ghi rõ không phải tỉ lệ nâng cấp; Thức Tỉnh 100% thành công), độ khó chiến đấu theo Cấp Khu vực, hao mòn trang bị & công thức áp lực tài nguyên.
 - **Dải hướng dẫn sức chứa & mở rộng** ngay đầu Tab **Đội ngũ** (hiển thị rõ trần mặc định Scavenger `6`, Cư dân `4` và lộ trình nâng cấp lên `∞` ở Cấp 4).
 - Bộ chọn loại án (xoay vòng ngẫu nhiên hoặc chỉ định) trong `/admin`.
 
