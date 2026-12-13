@@ -65,6 +65,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
     ...(pending.crises ?? []).map((x: any) => Number(x.soft_deadline_utc_ms)),
     ...(pending.waiting_orders ?? []).map((x: any) => Number(x.waiting_deadline_utc_ms)),
     ...(pending.external_npc_offers ?? []).map((x: any) => Number(x.expires_at_utc_ms)),
+    ...(pending.wanderer_arrivals ?? []).map((x: any) => Number(x.expires_at_utc_ms)),
     ...(pending.world_news_signals ?? [])
       .filter((x: any) => x.resolves_at_utc_ms != null)
       .map((x: any) => Number(x.resolves_at_utc_ms)),
@@ -82,6 +83,7 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
   const npcOffers: any[] = pending.external_npc_offers ?? [];
   const worldNewsSignals: any[] = pending.world_news_signals ?? [];
   const worldNewsReports: any[] = (pending.world_news_reports ?? []).filter((r: any) => !r.acknowledged);
+  const wandererArrivals: any[] = pending.wanderer_arrivals ?? [];
   const returnReports: any[] = (pending.return_reports ?? []).filter((r:any) => !r.acknowledged);
   const telegraph: string | null = data.station.telegraph_esp32 ?? null;
   const itemCat = data.catalogs?.items ?? {};
@@ -111,7 +113,8 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
     npcOffers.length > 0 ||
     returnReports.length > 0 ||
     worldNewsSignals.length > 0 ||
-    worldNewsReports.length > 0;
+    worldNewsReports.length > 0 ||
+    wandererArrivals.length > 0;
 
   return (
     <aside className="priority-desk" aria-label="Khay việc cần ký">
@@ -124,7 +127,8 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
             npcOffers.length +
             returnReports.length +
             worldNewsSignals.length +
-            worldNewsReports.length}
+            worldNewsReports.length +
+            wandererArrivals.length}
         </span>
       </div>
 
@@ -312,6 +316,93 @@ export function PriorityDesk({ data, busyKey, onAction }: PriorityDeskProps) {
       )}
 
       {/* 2. Khủng hoảng */}
+      {wandererArrivals.length > 0 && (
+        <section className="priority-group wanderer-arrivals">
+          <div className="group-title">Người xin trú ngoài cửa hầm ({wandererArrivals.length})</div>
+          {wandererArrivals.map((w: any) => {
+            const cap = data.community ?? {};
+            const full = Number(cap.living_count ?? 0) >= Number(cap.capacity ?? 4);
+            const roleName = cap.roles_catalog?.[w.suggested_role]?.name || w.suggested_role;
+            const remaining = `Còn ${formatCountdown(w.expires_at_utc_ms, nowMs)}${realRemainingLabel(Number(w.expires_at_utc_ms))}`;
+            const giftText = Object.entries(w.gift_items ?? {})
+              .map(([id, qty]) => `${itemLabel(id)} ×${qty}`)
+              .join(', ');
+            const acceptCostText = Object.entries(w.accept_cost ?? {})
+              .map(([k, qty]) => `${k === 'water' ? 'Nước' : k === 'food' ? 'Lương thực' : itemLabel(k)} ×${qty}`)
+              .join(' · ');
+            const aidCostText = Object.entries(w.aid_cost ?? {})
+              .map(([k, qty]) => `${k === 'water' ? 'Nước' : k === 'food' ? 'Lương thực' : itemLabel(k)} ×${qty}`)
+              .join(' · ');
+            return (
+              <article className="desk-slip wanderer-card" key={w.id}>
+                <div className="card-head">
+                  <h3>{w.name} ({w.age} tuổi)</h3>
+                  <span className="stamp stamp-warn">XIN TRÚ</span>
+                </div>
+                <p className="meta-line">
+                  Sở trường: <strong>{roleName}</strong> · Hạn chờ: <strong>{remaining}</strong>
+                </p>
+                <p className="card-desc">{w.story_pitch}</p>
+                <p className="meta-line">
+                  Xuất thân: {w.origin}
+                  {giftText ? ` · Mang theo: ${giftText}` : ''}
+                </p>
+                <div className="choice-stack">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={full || busyKey === `wan-acc-${w.id}`}
+                    onClick={() =>
+                      onAction(
+                        `wan-acc-${w.id}`,
+                        `/api/actions/wanderers/${w.id}/resolve`,
+                        { decision: 'ACCEPT' },
+                        `Đã tiếp nhận ${w.name} vào cộng đồng Trạm 09.`,
+                      )
+                    }
+                  >
+                    <span>Tiếp nhận vào Trạm</span>
+                    <small>{full ? `Đã đầy chỗ (${cap.living_count}/${cap.capacity})` : acceptCostText || 'Miễn phí'}</small>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busyKey === `wan-aid-${w.id}`}
+                    onClick={() =>
+                      onAction(
+                        `wan-aid-${w.id}`,
+                        `/api/actions/wanderers/${w.id}/resolve`,
+                        { decision: 'AID_AND_DECLINE' },
+                        `Đã tiếp tế lương khô cho ${w.name} rồi tiễn rời đi.`,
+                      )
+                    }
+                  >
+                    <span>Tiếp tế rồi từ chối</span>
+                    <small>{aidCostText ? `${aidCostText} · +2 Niềm tin dân` : '+2 Niềm tin dân'}</small>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busyKey === `wan-rej-${w.id}`}
+                    onClick={() =>
+                      onAction(
+                        `wan-rej-${w.id}`,
+                        `/api/actions/wanderers/${w.id}/resolve`,
+                        { decision: 'REJECT' },
+                        `Đã từ chối tiếp nhận ${w.name}.`,
+                      )
+                    }
+                  >
+                    <span>Từ chối thẳng</span>
+                    <small>Không tốn tài nguyên</small>
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
       {crises.length > 0 && (
         <section className="priority-group">
           <div className="group-title">2. Khủng hoảng ({crises.length})</div>

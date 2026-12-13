@@ -4045,3 +4045,129 @@ pre {
     animation: none !important;
   }
 }
+
+/* M14.1 Residents & Wanderers */
+.residents-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.residents-summary {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.residents-summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.residents-bonus-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bonus-chip {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 4px 9px;
+  border: 1px solid var(--rule-strong);
+  background: rgba(58, 102, 72, 0.08);
+  color: var(--ink);
+}
+
+.bonus-chip.is-cost {
+  background: rgba(154, 49, 43, 0.09);
+  border-color: rgba(154, 49, 43, 0.45);
+  color: #8b1e1a;
+}
+
+.residents-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.resident-card {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.resident-card-top {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.resident-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.resident-origin {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  margin: 0;
+  line-height: 1.45;
+}
+
+.resident-needs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink);
+}
+
+.resident-assign-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--rule-strong);
+}
+
+.resident-assign-row label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+
+.wanderer-card .choice-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.wanderer-card .choice-stack button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+}
+
+@media (max-width: 600px) {
+  .residents-grid {
+    grid-template-columns: 1fr;
+  }
+  .resident-card-top {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+}

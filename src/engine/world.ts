@@ -6,6 +6,7 @@ import { EventLedger } from './ledger.js';
 import { DeterministicRng } from './rng.js';
 import { applyHeartbeat } from './heartbeat.js';
 import { addThreatPressure, reduceThreatPressure } from './crisis.js';
+import { getResidentRoleBonuses, runDailyResidentTick } from './residents.js';
 import { rollInstancedGear } from './expedition.js';
 import {
   getInventoryQty,
@@ -414,13 +415,16 @@ export function dailyWorldTick(db: GameDatabase, worldId: string, nowUtcMs: numb
   const weather = getDeterministicWeather(db, worldId, nowUtcMs) as any;
   const modifiers = JSON.parse(weather.modifiers_json);
   const heartbeat = applyHeartbeat(db, worldId, nowUtcMs, modifiers);
-  // Apply daily weather threat_bias pressure to threat_states
+  // Apply daily weather threat_bias pressure to threat_states (mitigated slightly by resident guards)
+  const guardReduce = getResidentRoleBonuses(db, worldId).guardThreatDriftReduction;
   const bias = (modifiers?.threat_bias ?? {}) as Record<string, number>;
   for (const [sys, delta] of Object.entries(bias)) {
-    const val = Number(delta ?? 0);
+    const rawVal = Number(delta ?? 0);
+    const val = rawVal > 0 ? Math.max(0, rawVal - guardReduce) : rawVal;
     if (val > 0) addThreatPressure(db, worldId, sys, val, nowUtcMs);
     else if (val < 0) reduceThreatPressure(db, worldId, sys, -val, nowUtcMs);
   }
   const external = advanceExternalWorld(db, worldId, nowUtcMs);
-  return { weather, heartbeat, external };
+  const community = runDailyResidentTick(db, worldId, nowUtcMs, heartbeat);
+  return { weather, heartbeat, external, community };
 }

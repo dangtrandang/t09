@@ -17,6 +17,9 @@ export function validateCrossReferences(c: Configs): void {
  for(const entry of c.blind_vault_fallback.entries as any[]) for(const choice of entry.choices as any[]) for(const itemId of Object.keys(choice.outcome.items??{})) assertRef(items.has(itemId),`blind_vault ${entry.id} item ${itemId}`);
  const tapeChapters = new Set<number>();
  for(const t of c.story_tapes.tapes as any[]) { assertRef(!tapeChapters.has(t.chapter),`duplicate story_tape chapter ${t.chapter}`); tapeChapters.add(t.chapter); }
+ const starterIds = new Set((c.residents_p3.starter_residents as any[]).map((r: any) => r.id));
+ for(const rel of c.residents_p3.starter_relationships as any[]) { assertRef(starterIds.has(rel.a) && starterIds.has(rel.b) && rel.a !== rel.b, `invalid starter relationship ${rel.a} <-> ${rel.b}`); }
+ for(const w of c.residents_p3.wanderer_pool as any[]) { for(const itemId of Object.keys(w.gift_items ?? {})) assertRef(items.has(itemId), `wanderer ${w.id} gift_item ${itemId}`); }
  const tags = c.leadership_tags.leadership_tags;
  for(const [key,value] of Object.entries(tags.mapping) as [string,any][]) { assertRef(validMappingKeys.has(key),`unknown leadership mapping trigger/action ${key}`); if(Array.isArray(value)) for(const tag of value) assertRef(allowedTags.has(tag),`leadership mapping ${key} has invalid tag ${tag}`); }
  const autonomy = c.autonomy_matrix.autonomy_matrix; const lines = autonomy.telegraph_template.replace(/\\n/g,'\n').split(/\r?\n/).length;

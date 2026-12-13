@@ -18,6 +18,16 @@ const action = z.enum(['FIGHT','COUNTERMEASURE','RETREAT','NEGOTIATE']);
 const leadershipTag = z.enum(['HUMANE','PRAGMATIC','RUTHLESS','CAUTIOUS','AGGRESSIVE','DELEGATED']);
 const feedback = z.enum(['APPROVE','REPRIMAND','DISMISS']);
 const mappingKey = z.enum(['timeout_autonomy','commander_fight','commander_retreat','commander_negotiate','commander_countermeasure','commander_protect_civilians','commander_pay_tribute','commander_punitive_force','commander_cautious_withdrawal','approve','reprimand','dismiss']);
+const residentPersonality = z.enum(['STEADY','COMPASSIONATE','PRAGMATIC','STERN','ANXIOUS','IDEALIST']);
+const residentRole = z.enum(['MAINTENANCE','MEDICAL','LOGISTICS','FARM_WATER','GUARD','RESTING']);
+const residentRelationLabel = z.enum(['ALLY','MENTOR','NEUTRAL','TENSE','RIVAL']);
+const residentsP3Schema = obj({
+  rules: obj({ base_capacity: num, max_capacity: num, extra_resident_water_drain: num, extra_resident_food_drain: num, wanderer_daily_chance_pct: num, wanderer_expiry_hours: num }),
+  roles: z.record(residentRole, obj({ name: text, summary: text })),
+  starter_residents: z.array(obj({ id: text, name: text, age: num, origin: text, personality: residentPersonality, default_role: residentRole, trust: num, loyalty: num, portrait_key: text, goals: z.array(text), skills: numMap, secrets: z.array(text) })),
+  starter_relationships: z.array(obj({ a: text, b: text, affinity: num, label: residentRelationLabel })),
+  wanderer_pool: z.array(obj({ id: text, name: text, age: num, origin: text, personality: residentPersonality, suggested_role: residentRole, portrait_key: text, skills: numMap, goals: z.array(text), secrets: z.array(text), gift_items: itemQty, accept_cost: cost, aid_cost: cost, story_pitch: text })),
+});
 export const schemas = {
  resources: resourcesSchema,
  buildings: obj({ buildings: z.record(text,obj({ name:text, levels:z.record(text,level) })), condition_rules: obj({ damaged_output_multiplier:num, contaminated_output_multiplier:num, repair_costs:obj({ DAMAGED:z.record(text,cost), CONTAMINATED:z.record(text,cost) }) }) }),
@@ -38,7 +48,8 @@ export const schemas = {
  blind_vault_fallback: obj({ discovery:obj({ base_chance:num,min_chance:num,max_chance:num }),entries:z.array(obj({ id:text,kind:text,min_tier:num,max_tier:num,pages:z.array(text),choices:z.array(obj({ id:text,label:text,outcome:obj({ hp_delta:num,radiation_delta:num.optional(),items:itemQty,gear_bonus_rarity:z.enum(['common','uncommon','rare','epic']).optional() }) })) })) }),
  story_tapes: obj({ decode_cost:obj({ power:num }),tapes:z.array(obj({ id:text,chapter:num,title:text,zone_hint:text,speaker:text,lore_text:text })) }),
  autonomy_matrix: obj({ autonomy_matrix:obj({ timeouts:obj({ field_timeout_hours:z.literal(12),strategic_timeout_hours:z.literal(24) }),traits:z.array(trait),actions:z.array(action),base_weights:z.record(trait,z.record(action,num)),state_modifiers:obj({ hp_low:obj({ threshold:num,RETREAT:num,FIGHT:num }),supplies_low:obj({ threshold:num,COUNTERMEASURE:num,RETREAT:num }),threat_high:obj({ threshold:num,RETREAT:num,COUNTERMEASURE:num }) }),score_formula:text,tie_break:z.literal('deterministic_rng'),decision_factors_max:z.literal(3),risk_cap:obj({ prevent_instant_death_on_first_autonomy:bool,exceptions:z.array(text),preferred_consequences:z.array(text) }),feedback:obj({ APPROVE:obj({ morale:num,directive_bias:z.literal('reinforce') }),REPRIMAND:obj({ morale:num,directive_bias:z.literal('adjust') }),DISMISS:obj({ morale:num,directive_bias:z.literal('unchanged') }) }),telegraph_template:text,telegraph_max_lines:z.union([z.literal(3),z.literal(4)]) }) }),
- leadership_tags:obj({ leadership_tags:obj({ enum:z.tuple([z.literal('HUMANE'),z.literal('PRAGMATIC'),z.literal('RUTHLESS'),z.literal('CAUTIOUS'),z.literal('AGGRESSIVE'),z.literal('DELEGATED')]),pending_field:z.literal('leadership_tags_pending'),mapping:z.record(mappingKey,z.union([z.array(leadershipTag),z.literal('reinforce_decision_tags'),z.literal('adjust_directive_bias_only'),z.literal('no_change')])) }) })
+ leadership_tags:obj({ leadership_tags:obj({ enum:z.tuple([z.literal('HUMANE'),z.literal('PRAGMATIC'),z.literal('RUTHLESS'),z.literal('CAUTIOUS'),z.literal('AGGRESSIVE'),z.literal('DELEGATED')]),pending_field:z.literal('leadership_tags_pending'),mapping:z.record(mappingKey,z.union([z.array(leadershipTag),z.literal('reinforce_decision_tags'),z.literal('adjust_directive_bias_only'),z.literal('no_change')])) }) }),
+ residents_p3: residentsP3Schema,
 } as const;
 export type ConfigName = keyof typeof schemas;
 export type LeadershipTag = z.infer<typeof leadershipTag>;

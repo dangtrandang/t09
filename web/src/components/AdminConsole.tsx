@@ -459,6 +459,15 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
             >
               Tạo sự cố thử nghiệm
             </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                callAdmin('spawn-wanderer', '/api/admin/spawn-wanderer', {}, 'Đã gọi 1 người xin trú tới cửa hầm Trạm 09.')
+              }
+            >
+              Gọi người xin trú
+            </button>
           </div>
         </div>
         <div className="admin-weather-preview">

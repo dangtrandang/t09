@@ -7,7 +7,7 @@ import { validateCrossReferences } from '../src/config/validator.js';
 import { buildServer } from '../src/index.js';
 
 describe('config validation', () => {
-  it('loads all 15 configs', () => expect(Object.keys(loadAndValidateAllConfigs())).toHaveLength(15));
+  it('loads all 16 configs', () => expect(Object.keys(loadAndValidateAllConfigs())).toHaveLength(16));
   it('rejects missing cross-reference', () => { const c: any = loadAndValidateAllConfigs(); c.zones.zones.old_tenement.loot_table[0].item_id = 'missing_item'; expect(() => validateCrossReferences(c)).toThrow(/missing_item/); });
   it('accepts the ESP32 telegraph line limit', () => { const c: any = loadAndValidateAllConfigs(); expect(() => validateCrossReferences(c)).not.toThrow(); });
   it('rejects ESP32 telegraphs over four lines', () => { const c: any = loadAndValidateAllConfigs(); c.autonomy_matrix.autonomy_matrix.telegraph_template = 'one\\ntwo\\nthree\\nfour\\nfive'; expect(() => validateCrossReferences(c)).toThrow(/telegraph_esp32/); });
@@ -21,9 +21,9 @@ describe('config validation', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 't09-timeout-'));
     try { fs.cpSync(path.resolve('config'), dir, { recursive: true }); const f = path.join(dir, 'resources.yaml'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('field_timeout_hours: 12', 'field_timeout_hours: 36')); expect(() => loadAndValidateAllConfigs(dir)).toThrow(/Schema validation failed/); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
-  it('boots HTTP server and serves health with 15 configs', async () => {
+  it('boots HTTP server and serves health with 16 configs', async () => {
     const app = buildServer();
-    try { const address = await app.listen({ host: '127.0.0.1', port: 0 }); const response = await fetch(`${address}/health`); expect(response.status).toBe(200); const body = await response.json() as any; expect(body.status).toBe('ok'); expect(body.configsLoaded).toBe(15); }
+    try { const address = await app.listen({ host: '127.0.0.1', port: 0 }); const response = await fetch(`${address}/health`); expect(response.status).toBe(200); const body = await response.json() as any; expect(body.status).toBe('ok'); expect(body.configsLoaded).toBe(16); }
     finally { await app.close(); }
   });
 });
