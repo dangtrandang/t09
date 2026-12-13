@@ -22,6 +22,14 @@ export function validateCrossReferences(c: Configs): void {
  for(const w of c.residents_p3.wanderer_pool as any[]) { for(const itemId of Object.keys(w.gift_items ?? {})) assertRef(items.has(itemId), `wanderer ${w.id} gift_item ${itemId}`); }
  const npcIds = new Set(Object.keys(c.external_npcs_p2.npcs));
  for(const tpl of c.internal_conflicts_p3.templates as any[]) { for(const opt of tpl.options as any[]) { if(opt.npc_trust_delta) assertRef(npcIds.has(opt.npc_trust_delta.npc_id), `conflict ${tpl.id} unknown npc ${opt.npc_trust_delta.npc_id}`); } }
+ const speciesIds = new Set<string>();
+ for (const sp of c.bestiary.species as any[]) {
+   assertRef(!speciesIds.has(sp.id), `duplicate bestiary species ${sp.id}`);
+   speciesIds.add(sp.id);
+   assertRef(threats.has(sp.threat_system), `bestiary ${sp.id} unknown threat_system ${sp.threat_system}`);
+   for (const zId of sp.zones as string[]) assertRef(zones.has(zId), `bestiary ${sp.id} unknown zone ${zId}`);
+   for (const itemId of sp.drops as string[]) assertRef(items.has(itemId), `bestiary ${sp.id} unknown drop ${itemId}`);
+ }
  const tags = c.leadership_tags.leadership_tags;
  for(const [key,value] of Object.entries(tags.mapping) as [string,any][]) { assertRef(validMappingKeys.has(key),`unknown leadership mapping trigger/action ${key}`); if(Array.isArray(value)) for(const tag of value) assertRef(allowedTags.has(tag),`leadership mapping ${key} has invalid tag ${tag}`); }
  const autonomy = c.autonomy_matrix.autonomy_matrix; const lines = autonomy.telegraph_template.replace(/\\n/g,'\n').split(/\r?\n/).length;

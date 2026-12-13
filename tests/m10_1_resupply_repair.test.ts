@@ -43,13 +43,13 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
     const dispatchT1 = await app.inject({
       method: 'POST',
       url: '/api/actions/dispatch',
-      payload: { scavengerId: 'scav-loyal', zoneId: 'old_tenement' },
+      payload: { scavengerId: 'scav-cautious', zoneId: 'old_tenement' },
     });
     expect(dispatchT1.statusCode).toBe(200);
     const dispatchMarket = await app.inject({
       method: 'POST',
       url: '/api/actions/dispatch',
-      payload: { scavengerId: 'scav-reckless', zoneId: 'abandoned_market' },
+      payload: { scavengerId: 'scav-pragmatic', zoneId: 'abandoned_market' },
     });
     expect(dispatchMarket.statusCode).toBe(200);
 

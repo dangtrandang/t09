@@ -15,13 +15,14 @@ describe('M14.10 Clean World Reset, Starter R-Only Roster, Streamlined Justice, 
     db = undefined as any;
   });
 
-  it('starts newbies with 4 R-rarity scavengers and 8 roaming external NPCs', async () => {
+  it('starts newbies with 2 R-rarity scavengers (1:3 with 6 residents) and 8 roaming external NPCs', async () => {
     db = new GameDatabase(':memory:');
     app = buildServer({ db, clock: () => START, logger: false });
 
     const state = (await app.inject({ method: 'GET', url: '/api/state' })).json();
-    expect(state.roster.scavengers).toHaveLength(4);
+    expect(state.roster.scavengers).toHaveLength(2);
     expect(state.roster.scavengers.every((s: any) => s.rarity === 'R')).toBe(true);
+    expect(state.community.residents).toHaveLength(6);
     expect(state.external_npcs).toHaveLength(8);
     const npcIds = state.external_npcs.map((n: any) => n.npc_id);
     expect(npcIds).toEqual(expect.arrayContaining(['ba_bay_hat', 'thay_minh_xa', 'co_vy_shipper', 'ong_tu_ren']));
@@ -91,15 +92,19 @@ describe('M14.10 Clean World Reset, Starter R-Only Roster, Streamlined Justice, 
     const res = await app.inject({ method: 'GET', url: '/api/admin/telemetry' });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.live.scavengers_living).toBe(4);
-    expect(body.live.scavengers_by_rarity.R).toBe(4);
+    expect(body.live.scavengers_living).toBe(2);
+    expect(body.live.scavengers_by_rarity.R).toBe(2);
+    expect(body.live.residents_living).toBe(6);
     expect(body.live.external_npcs_count).toBe(8);
-    expect(body.live.buildings_total).toBe(10);
+    expect(body.live.buildings_total).toBe(11);
+    expect(body.live.world_tier).toBe(1);
+    expect(body.live.bestiary_total).toBe(12);
     expect(body.balance.recruit_rates.R).toBe(84);
-    expect(body.balance.enemy_mutation_ranks.COMMON.crystal_fight_pct).toBe(15);
-    expect(body.balance.enemy_mutation_ranks.ELITE.crystal_fight_pct).toBe(45);
-    expect(body.balance.enemy_mutation_ranks.ALPHA.crystal_fight_pct).toBe(85);
-    expect(body.balance.awakening_rates.stage_1_pct).toBe(70);
-    expect(body.balance.awakening_rates.stage_3_pct).toBe(30);
+    expect(body.balance.enemy_mutation_ranks.COMMON.crystal_fight_pct).toBe(12);
+    expect(body.balance.enemy_mutation_ranks.ELITE.crystal_fight_pct).toBe(35);
+    expect(body.balance.enemy_mutation_ranks.ALPHA.crystal_fight_pct).toBe(70);
+    expect(body.balance.enemy_mutation_ranks.APEX.crystal_fight_pct).toBe(100);
+    expect(body.balance.awakening_rates.stage_1_pct).toBe(75);
+    expect(body.balance.awakening_rates.stage_10_pct).toBe(15);
   });
 });

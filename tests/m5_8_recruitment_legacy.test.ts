@@ -15,14 +15,13 @@ describe('M5.8 recruitment and memorial regressions', () => {
     const first=await hire();
     expect(first.result.json().name).toBe(first.candidate.name);
     await hire();
-    await hire();
     const pool=(await app.inject({method:'GET',url:'/api/state'})).json().recruit_pool;
     const fullRoster=await app.inject({method:'POST',url:'/api/actions/station/recruit',payload:{candidateId:pool.candidates[0].id}});
     expect(fullRoster.statusCode).toBe(400);
     expect(fullRoster.json().error).toContain('Living roster is full');
     const state = (await app.inject({ method: 'GET', url: '/api/state' })).json();
-    expect(state.recruitment).toMatchObject({ max_living: 6, living_count: 6 });
-    expect(state.roster.scavengers.filter((s: any) => s.status !== 'DEAD' && s.hp > 0)).toHaveLength(6);
+    expect(state.recruitment).toMatchObject({ max_living: 3, living_count: 3 });
+    expect(state.roster.scavengers.filter((s: any) => s.status !== 'DEAD' && s.hp > 0)).toHaveLength(3);
   });
 
   it('returns the deceased location, death time, and recovered beacon state in world state', async () => {
@@ -39,6 +38,6 @@ describe('M5.8 recruitment and memorial regressions', () => {
     const state = (await app.inject({ method: 'GET', url: '/api/state' })).json();
     const legacy = state.fallen.find((s: any) => s.id === 'scav-cautious');
     expect(legacy).toMatchObject({ zone_name: 'Khu Tập Thể Cũ', died_at_utc_ms: deathAt, cause: 'Đụng độ trực diện với Thú Biến Dị', last_trip: 'Thám hiểm tại Khu Tập Thể Cũ', beacon: { recovered: true }, recovered_gear: [] });
-    expect(state.recruitment).toMatchObject({ max_living: 6, living_count: 3 });
+    expect(state.recruitment).toMatchObject({ max_living: 3, living_count: 1 });
   });
 });

@@ -7,7 +7,18 @@ import { DeterministicRng } from './rng.js';
 import { getActionLocks } from './heartbeat.js';
 import { addThreatPressure, reduceThreatPressure } from './crisis.js';
 import { discoverBlindVault } from './world.js';
-import { getPerkEffectSum, parsePerks } from './station.js';
+import { getPerkEffectSum, getWorldTier, getWorldTierEffects, parsePerks } from './station.js';
+import {
+  getBestiaryCatalog,
+  getBestiaryRankDef,
+  getBestiaryRankLabel,
+  getBestiarySpeciesById,
+  pickEncounterSpecies,
+  recordBestiaryDefeat,
+  recordBestiaryEncounter,
+  rollEnemyMutationRank as rollBestiaryRank,
+  type BestiaryRank,
+} from './bestiary.js';
 import {
   getInventoryQty,
   getResourceSnapshot,
@@ -64,30 +75,32 @@ const GEAR_NAMES: Record<string, Record<string, string[]>> = {
   },
 };
 
-export type EnemyMutationRank = 'COMMON' | 'ELITE' | 'ALPHA';
-export const ENEMY_MUTATION_RANKS: Record<EnemyMutationRank, { label: string; raiderLabel: string; powerMult: number; crystalChance: number; bonusSecondCrystalChance: number }> = {
-  COMMON: { label: 'Cá thể Thường', raiderLabel: 'Toán tuần tra', powerMult: 1.0, crystalChance: 0.15, bonusSecondCrystalChance: 0 },
-  ELITE: { label: 'Biến dị nặng', raiderLabel: 'Đội tinh nhuệ', powerMult: 1.45, crystalChance: 0.45, bonusSecondCrystalChance: 0 },
-  ALPHA: { label: 'Đầu đàn dị biến', raiderLabel: 'Đội xung kích đầu sỏ', powerMult: 1.95, crystalChance: 0.85, bonusSecondCrystalChance: 0.35 },
+export type EnemyMutationRank = BestiaryRank;
+const bestiaryCatalog = getBestiaryCatalog();
+export const ENEMY_MUTATION_RANKS: Record<EnemyMutationRank, { label: string; raiderLabel: string; powerMult: number; crystalChance: number; crystalCmChance: number; bonusSecondCrystalChance: number; minWorldTier: number }> = {
+  COMMON: { label: bestiaryCatalog.ranks.COMMON.label, raiderLabel: bestiaryCatalog.ranks.COMMON.raider_label, powerMult: bestiaryCatalog.ranks.COMMON.power_mult, crystalChance: bestiaryCatalog.ranks.COMMON.crystal_fight_pct / 100, crystalCmChance: bestiaryCatalog.ranks.COMMON.crystal_cm_pct / 100, bonusSecondCrystalChance: bestiaryCatalog.ranks.COMMON.bonus_crystal_chance, minWorldTier: bestiaryCatalog.ranks.COMMON.min_world_tier },
+  ELITE: { label: bestiaryCatalog.ranks.ELITE.label, raiderLabel: bestiaryCatalog.ranks.ELITE.raider_label, powerMult: bestiaryCatalog.ranks.ELITE.power_mult, crystalChance: bestiaryCatalog.ranks.ELITE.crystal_fight_pct / 100, crystalCmChance: bestiaryCatalog.ranks.ELITE.crystal_cm_pct / 100, bonusSecondCrystalChance: bestiaryCatalog.ranks.ELITE.bonus_crystal_chance, minWorldTier: bestiaryCatalog.ranks.ELITE.min_world_tier },
+  ALPHA: { label: bestiaryCatalog.ranks.ALPHA.label, raiderLabel: bestiaryCatalog.ranks.ALPHA.raider_label, powerMult: bestiaryCatalog.ranks.ALPHA.power_mult, crystalChance: bestiaryCatalog.ranks.ALPHA.crystal_fight_pct / 100, crystalCmChance: bestiaryCatalog.ranks.ALPHA.crystal_cm_pct / 100, bonusSecondCrystalChance: bestiaryCatalog.ranks.ALPHA.bonus_crystal_chance, minWorldTier: bestiaryCatalog.ranks.ALPHA.min_world_tier },
+  APEX: { label: bestiaryCatalog.ranks.APEX.label, raiderLabel: bestiaryCatalog.ranks.APEX.raider_label, powerMult: bestiaryCatalog.ranks.APEX.power_mult, crystalChance: bestiaryCatalog.ranks.APEX.crystal_fight_pct / 100, crystalCmChance: bestiaryCatalog.ranks.APEX.crystal_cm_pct / 100, bonusSecondCrystalChance: bestiaryCatalog.ranks.APEX.bonus_crystal_chance, minWorldTier: bestiaryCatalog.ranks.APEX.min_world_tier },
 };
 export const ZONE_POLLUTION_RANK_WEIGHTS: Record<number, { common: number; elite: number; alpha: number }> = {
-  1: { common: 72, elite: 23, alpha: 5 },
-  2: { common: 50, elite: 36, alpha: 14 },
-  3: { common: 28, elite: 44, alpha: 28 },
-  4: { common: 15, elite: 38, alpha: 47 },
+  1: { common: 69, elite: 24, alpha: 7 },
+  2: { common: 62, elite: 27, alpha: 11 },
+  3: { common: 55, elite: 30, alpha: 15 },
+  4: { common: 48, elite: 33, alpha: 19 },
 };
 const ZONE_HAZARD_MULT: Record<number, number> = { 1: 1.0, 2: 1.1, 3: 1.2, 4: 1.3 };
+const LEG_LABELS: Record<string, string> = {
+  OUTBOUND: 'Trên đường đi',
+  EXPLORE: 'Tại điểm thám hiểm',
+  RETURN: 'Trên đường về',
+};
 
-export function rollEnemyMutationRank(zoneTier: number, rng: DeterministicRng, expId: string): EnemyMutationRank {
-  const w = ZONE_POLLUTION_RANK_WEIGHTS[Math.max(1, Math.min(4, Math.round(zoneTier || 1)))] ?? ZONE_POLLUTION_RANK_WEIGHTS[1];
-  const roll = rng.int(1, 100, 'enemy-mutation-rank', expId, 0);
-  if (roll <= w.common) return 'COMMON';
-  if (roll <= w.common + w.elite) return 'ELITE';
-  return 'ALPHA';
+export function rollEnemyMutationRank(zoneTier: number, rng: DeterministicRng, expId: string, worldTier = 1): EnemyMutationRank {
+  return rollBestiaryRank(zoneTier, worldTier, rng, expId);
 }
 function getEnemyRankLabel(rank: EnemyMutationRank, threatId: string): string {
-  const def = ENEMY_MUTATION_RANKS[rank] ?? ENEMY_MUTATION_RANKS.COMMON;
-  return threatId === 'roaming_raiders' ? def.raiderLabel : def.label;
+  return getBestiaryRankLabel(rank, threatId);
 }
 
 function parsed<T>(s: string | null | undefined, fallback: T): T {
@@ -237,11 +250,20 @@ function getNegotiateCost(db: GameDatabase, worldId: string) {
   return { items: itemsCost, power: Number(base.power ?? 0), crowTrust };
 }
 
-function scaledEnemyRating(threatId: string, zoneTier: number, weatherCombatPct: number, enemyRank: EnemyMutationRank = 'COMMON'): number {
-  const baseRating = Number(combat.threat_ratings[threatId] ?? 36);
-  const rankMult = ENEMY_MUTATION_RANKS[enemyRank]?.powerMult ?? 1.0;
+function scaledEnemyRating(
+  threatId: string,
+  zoneTier: number,
+  weatherCombatPct: number,
+  enemyRank: EnemyMutationRank = 'COMMON',
+  worldTier = 1,
+  speciesBasePower?: number,
+): number {
+  const baseRating = Number(speciesBasePower ?? combat.threat_ratings[threatId] ?? 36);
+  const rankMult = getBestiaryRankDef(enemyRank).power_mult ?? 1.0;
+  const worldScalePct = getWorldTierEffects(worldTier).enemy_scale_pct;
+  const worldMult = 1 + worldScalePct / 100;
   const hazardMult = ZONE_HAZARD_MULT[Math.max(1, Math.min(4, Math.round(zoneTier || 1)))] ?? 1.0;
-  return Math.max(12, Math.round(baseRating * rankMult * hazardMult * (1 + weatherCombatPct / 100)));
+  return Math.max(12, Math.round(baseRating * rankMult * worldMult * hazardMult * (1 + weatherCombatPct / 100)));
 }
 
 function estimateFightDamage(rating: number, profile: ReturnType<typeof calcScavengerProfile>, zoneTier = 1): number {
@@ -283,16 +305,18 @@ export function getEncounterPreview(db: GameDatabase, worldId: string, exp: any)
         ? Number(cm.raiderAggroPct ?? 0)
         : 0;
   const zoneTier = Number(zone.tier ?? 1);
+  const worldTier = getWorldTier(db, worldId);
   const enemyRank: EnemyMutationRank =
     pending.enemyRank && pending.enemyRank in ENEMY_MUTATION_RANKS
       ? pending.enemyRank
-      : rollEnemyMutationRank(zoneTier, new DeterministicRng(exp.seed || exp.id), exp.id);
+      : rollEnemyMutationRank(zoneTier, new DeterministicRng(exp.seed || exp.id), exp.id, worldTier);
   const enemyRankLabel = getEnemyRankLabel(enemyRank, threatId);
-  const rating = scaledEnemyRating(threatId, zoneTier, weatherCombatPct, enemyRank);
+  const species = pending.speciesId ? getBestiarySpeciesById(pending.speciesId) : undefined;
+  const rating = scaledEnemyRating(threatId, zoneTier, weatherCombatPct, enemyRank, worldTier, species?.base_power);
   const profile = calcScavengerProfile(db, worldId, scav, zone, threatId);
   const enemyCrystalChancePct =
     threatId === 'mutant_beast' || threatId === 'mutant_flora'
-      ? Math.min(95, Math.round((ENEMY_MUTATION_RANKS[enemyRank].crystalChance * 100) * (1 + profile.crystalDropBonusPct / 100)))
+      ? Math.min(100, Math.round((ENEMY_MUTATION_RANKS[enemyRank].crystalChance * 100) * (1 + profile.crystalDropBonusPct / 100)))
       : 0;
   const floraWeatherRad =
     threatId === 'mutant_flora' && Number(cm.floraRadPct ?? 0) > 0
@@ -331,9 +355,21 @@ export function getEncounterPreview(db: GameDatabase, worldId: string, exp: any)
   const retreatLostPct = 100 - profile.retreatLootKeepPct;
   const retreatThreatNote = threatId === 'mutant_flora' ? '0 Đe dọa đuổi bám' : '+3 Đe dọa đuổi bám';
 
+  const leg = String(pending.leg || 'EXPLORE');
+  const legLabel = LEG_LABELS[leg] || LEG_LABELS.EXPLORE;
+  const displayEnemyName = species?.name || threatName;
+
   return {
     threatId,
     threatName,
+    leg,
+    legLabel,
+    worldTier,
+    speciesId: species?.id ?? null,
+    speciesName: species?.name ?? null,
+    speciesTraits: species?.traits ?? [],
+    speciesWeakness: species?.weakness ?? null,
+    newlyDiscovered: Boolean(pending.newlyDiscovered),
     enemyRank,
     enemyRankLabel,
     enemyCrystalChancePct,
@@ -344,13 +380,13 @@ export function getEncounterPreview(db: GameDatabase, worldId: string, exp: any)
       FIGHT: {
         available: true,
         disabledReason: null,
-        rewardSummary: `Thu giữ chiến lợi phẩm từ ${threatName} (tỉ lệ vật tư hiếm tăng theo cấp khu vực)`,
+        rewardSummary: `Thu giữ chiến lợi phẩm từ ${displayEnemyName} (tỉ lệ Tinh thạch phụ thuộc bậc sinh vật)`,
         costRiskSummary: `Không tốn vật tư kho · Nguy cơ thương tích và hao mòn trang bị cao`,
       },
       COUNTERMEASURE: {
         available: counterMissing.length === 0,
         disabledReason: counterMissing[0] ?? null,
-        rewardSummary: `Khắc chế trực tiếp ${threatName}, giảm nguy hiểm cho đội`,
+        rewardSummary: `Khắc chế trực tiếp ${displayEnemyName}, giảm nguy hiểm cho đội`,
         costRiskSummary: `Chi phí: ${counterCostStr || '0'}`,
       },
       RETREAT: {
@@ -532,71 +568,299 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
   const e = db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(expeditionId) as any;
   if (!e) throw new Error(`Unknown expedition ${expeditionId}`);
   if (e.phase === 'WAITING_ORDER' || e.phase === 'ARRIVED_WAIT_CLAIM' || e.phase === 'FAILED_DEAD' || e.phase === 'COMPLETED') return e;
-  const started = Number(e.started_at_utc_ms),
-    duration = Number(e.total_duration_ms),
-    encounterAt = started + duration * 0.3,
-    returnAt = started + duration * 0.7,
-    eta = Number(e.eta_return_utc_ms) || started + duration,
-    log = parsed<any[]>(e.log_json, []);
-  let phase = e.phase;
 
-  if (phase === 'TRAVELING_OUT' && nowUtcMs >= encounterAt) {
+  const started = Number(e.started_at_utc_ms);
+  const duration = Number(e.total_duration_ms);
+  const outboundAt = started + duration * 0.25;
+  const exploreAt = started + duration * 0.55;
+  const returnAt = started + duration * 0.82;
+  let eta = Number(e.eta_return_utc_ms) || started + duration;
+  let phase = String(e.phase);
+  const log = parsed<any[]>(e.log_json, []);
+  const legEvents = parsed<any[]>(e.leg_events_json, []);
+  let stagedLoot = parsed<Array<{ item_id: string; qty: number; source?: string }>>(e.staged_loot_json, []);
+  const zone = cfg.zones[e.zone_id];
+  const rng = new DeterministicRng(e.seed);
+  const worldTier = getWorldTier(db, e.world_id);
+  const hasLeg = (leg: string) => legEvents.some((ev: any) => ev.leg === leg);
+  const pauseCount = () => legEvents.filter((ev: any) => ev.paused).length;
+  let mutated = false;
+
+  const triggerEncounterPause = (
+    leg: 'OUTBOUND' | 'EXPLORE' | 'RETURN',
+    resumePhase: 'EXPLORING' | 'RETURNING',
+    eventAt: number,
+    seedSuffix: string,
+  ) => {
+    const threatId = rollWeightedThreat(zone, rng, seedSuffix);
+    const species = pickEncounterSpecies(threatId, e.zone_id, worldTier, rng, seedSuffix);
+    const enemyRank = rollEnemyMutationRank(Number(zone.tier ?? 1), rng, seedSuffix, worldTier);
+    const disc = recordBestiaryEncounter(db, e.world_id, species.id, threatId, enemyRank, e.zone_id, eventAt);
+    const deadline = eventAt + 12 * HOUR;
+    const remaining = Math.max(0, eta - eventAt);
+    const legTitle =
+      leg === 'OUTBOUND'
+        ? `Phục kích trên đường đi · ${species.name}`
+        : leg === 'RETURN'
+          ? `Truy kích trên đường về · ${species.name}`
+          : `Đụng độ tại điểm thám hiểm · ${species.name}`;
+    const legEv = {
+      leg,
+      kind: leg === 'RETURN' ? 'PURSUIT' : 'ENCOUNTER',
+      paused: true,
+      at: eventAt,
+      title: legTitle,
+      detail: `${getEnemyRankLabel(enemyRank, threatId)}${disc.newlyDiscovered ? ' · Mới ghi nhận vào Sổ Tay!' : ''}`,
+      speciesId: species.id,
+      speciesName: species.name,
+      rank: enemyRank,
+    };
+    legEvents.push(legEv);
+    log.push({
+      at: eventAt,
+      type: 'ENCOUNTER_TRIGGERED',
+      leg,
+      threatId,
+      speciesId: species.id,
+      speciesName: species.name,
+      enemyRank,
+      newlyDiscovered: disc.newlyDiscovered,
+    });
+    db.db
+      .prepare(
+        "UPDATE expeditions SET phase='WAITING_ORDER',waiting_type='FIELD',paused_at_utc_ms=?,waiting_deadline_utc_ms=?,remaining_trip_ms=?,eta_return_utc_ms=?,pending_event_json=?,staged_loot_json=?,leg_events_json=?,log_json=? WHERE id=?",
+      )
+      .run(
+        eventAt,
+        deadline,
+        remaining,
+        0,
+        JSON.stringify({
+          kind: 'ENCOUNTER',
+          leg,
+          resumePhase,
+          zoneId: e.zone_id,
+          threatId,
+          speciesId: species.id,
+          speciesName: species.name,
+          newlyDiscovered: disc.newlyDiscovered,
+          enemyRank,
+          threatExposure: zone.threat_exposure,
+        }),
+        JSON.stringify(stagedLoot),
+        JSON.stringify(legEvents),
+        JSON.stringify(log),
+        e.id,
+      );
+    new EventLedger(db).append({
+      worldId: e.world_id,
+      eventType: 'EXPEDITION_ENCOUNTER',
+      actorType: 'SYSTEM',
+      occurredAtUtcMs: eventAt,
+      seed: e.seed,
+      summaryShort: `${legTitle} (${e.zone_id})`,
+      facts: { expeditionId: e.id, zoneId: e.zone_id, leg, threatId, speciesId: species.id, enemyRank, deadlineUtcMs: deadline },
+      outcome: { waitingType: 'FIELD', newlyDiscovered: disc.newlyDiscovered },
+      consequences: {},
+    });
+    return db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(e.id);
+  };
+
+  // LEG 1: OUTBOUND (25% progress)
+  if (phase === 'TRAVELING_OUT' && nowUtcMs >= outboundAt && !hasLeg('OUTBOUND')) {
+    const leg1Roll = rng.int(1, 100, 'leg1-event', e.id, 0);
+    if (leg1Roll <= 32) {
+      const roadPool = ['scrap_metal', 'clean_water', 'canned_food', 'cloth'];
+      const foundId = rng.pick(roadPool, 'leg1-item', e.id, 1);
+      const qty = rng.int(1, 2, 'leg1-qty', e.id, 2);
+      stagedLoot = mergeLootEntries([...stagedLoot, { item_id: foundId, qty, source: 'outbound_find' }]);
+      const ev = {
+        leg: 'OUTBOUND',
+        kind: 'DISCOVERY',
+        paused: false,
+        at: outboundAt,
+        title: `Phát hiện hòm tiếp tế ven đường`,
+        detail: `Thu nhặt ${itemLabel(foundId)} ×${qty} trên tuyến tiến vào ${zone.name}.`,
+        items: [{ item_id: foundId, qty }],
+      };
+      legEvents.push(ev);
+      log.push({ type: 'LEG_EVENT', ...ev });
+      phase = 'EXPLORING';
+      log.push({ at: outboundAt, type: 'PHASE', phase });
+      mutated = true;
+    } else if (leg1Roll <= 50 && pauseCount() < 2) {
+      return triggerEncounterPause('OUTBOUND', 'EXPLORING', outboundAt, `${e.id}:outbound`);
+    } else if (leg1Roll <= 68) {
+      const cutMs = Math.round(duration * 0.1);
+      eta = Math.max(outboundAt + 60_000, eta - cutMs);
+      const ev = {
+        leg: 'OUTBOUND',
+        kind: 'SHORTCUT',
+        paused: false,
+        at: outboundAt,
+        title: `Tìm thấy lối tắt xuyên hẻm`,
+        detail: `Rút ngắn khoảng ${Math.max(1, Math.round(cutMs / 60_000))} phút hành trình tới ${zone.name}.`,
+      };
+      legEvents.push(ev);
+      log.push({ type: 'LEG_EVENT', ...ev });
+      phase = 'EXPLORING';
+      log.push({ at: outboundAt, type: 'PHASE', phase });
+      mutated = true;
+    } else if (leg1Roll <= 84) {
+      const scav = db.db.prepare('SELECT hp, radiation FROM scavengers WHERE id=?').get(e.scavenger_id) as any;
+      if (scav) {
+        const nextRad = Math.min(100, Number(scav.radiation ?? 0) + 2);
+        const nextHp = Math.max(15, Number(scav.hp ?? 50) - 3);
+        db.db.prepare('UPDATE scavengers SET hp=?, radiation=? WHERE id=?').run(nextHp, nextRad, e.scavenger_id);
+      }
+      const ev = {
+        leg: 'OUTBOUND',
+        kind: 'HAZARD',
+        paused: false,
+        at: outboundAt,
+        title: `Vượt qua vùng bụi xạ ven đường`,
+        detail: `Đường tiến vào ${zone.name} bị sụp một đoạn (-3 HP, +2 Xạ).`,
+      };
+      legEvents.push(ev);
+      log.push({ type: 'LEG_EVENT', ...ev });
+      phase = 'EXPLORING';
+      log.push({ at: outboundAt, type: 'PHASE', phase });
+      mutated = true;
+    } else {
+      const ev = {
+        leg: 'OUTBOUND',
+        kind: 'QUIET',
+        paused: false,
+        at: outboundAt,
+        title: `Di chuyển thuận lợi`,
+        detail: `Đội đã tiếp cận rìa ngoài ${zone.name} an toàn.`,
+      };
+      legEvents.push(ev);
+      log.push({ type: 'LEG_EVENT', ...ev });
+      phase = 'EXPLORING';
+      log.push({ at: outboundAt, type: 'PHASE', phase });
+      mutated = true;
+    }
+  } else if (phase === 'TRAVELING_OUT' && nowUtcMs >= outboundAt) {
     phase = 'EXPLORING';
-    const zone = cfg.zones[e.zone_id];
-    const rng = new DeterministicRng(e.seed);
-    if (rng.next('encounter', e.id, 0) < zone.encounter_chance) {
-      const threatId = rollWeightedThreat(zone, rng, e.id);
-      const enemyRank = rollEnemyMutationRank(Number(zone.tier ?? 1), rng, e.id);
-      const deadline = encounterAt + 12 * HOUR;
-      const remaining = Math.max(0, eta - encounterAt);
+    log.push({ at: outboundAt, type: 'PHASE', phase });
+    mutated = true;
+  }
+
+  // LEG 2: EXPLORING (55% progress)
+  if (phase === 'EXPLORING' && nowUtcMs >= exploreAt && !hasLeg('EXPLORE')) {
+    if (pauseCount() < 2 && rng.next('encounter', e.id, 0) < zone.encounter_chance) {
+      return triggerEncounterPause('EXPLORE', 'RETURNING', exploreAt, e.id);
+    }
+    const vault = pauseCount() < 2 ? discoverBlindVault(db, e.world_id, e.id, zone.tier, exploreAt) : null;
+    if (vault) {
+      const deadline = exploreAt + 24 * HOUR;
+      const remaining = Math.max(0, eta - exploreAt);
+      const ev = {
+        leg: 'EXPLORE',
+        kind: 'BLIND_VAULT',
+        paused: true,
+        at: exploreAt,
+        title: `Phát hiện Kho Bí Mật tại ${zone.name}`,
+        detail: `Cần chỉ thị chiến lược của Trạm trưởng để mở khóa hồ sơ hiện trường.`,
+      };
+      legEvents.push(ev);
+      log.push({ type: 'LEG_EVENT', ...ev });
       db.db
-        .prepare("UPDATE expeditions SET phase='WAITING_ORDER',waiting_type='FIELD',paused_at_utc_ms=?,waiting_deadline_utc_ms=?,remaining_trip_ms=?,eta_return_utc_ms=?,pending_event_json=?,log_json=? WHERE id=?")
+        .prepare(
+          "UPDATE expeditions SET phase='WAITING_ORDER',waiting_type='STRATEGIC',paused_at_utc_ms=?,waiting_deadline_utc_ms=?,remaining_trip_ms=?,eta_return_utc_ms=?,pending_event_json=?,staged_loot_json=?,leg_events_json=?,log_json=? WHERE id=?",
+        )
         .run(
-          encounterAt,
+          exploreAt,
           deadline,
           remaining,
           0,
-          JSON.stringify({ kind: 'ENCOUNTER', zoneId: e.zone_id, threatId, enemyRank, threatExposure: zone.threat_exposure }),
-          JSON.stringify([...log, { at: encounterAt, type: 'ENCOUNTER_TRIGGERED', threatId, enemyRank }]),
-          e.id
+          JSON.stringify({ kind: 'BLIND_VAULT', leg: 'EXPLORE', resumePhase: 'RETURNING', entryId: vault.id }),
+          JSON.stringify(stagedLoot),
+          JSON.stringify(legEvents),
+          JSON.stringify(log),
+          e.id,
         );
-      new EventLedger(db).append({
-        worldId: e.world_id,
-        eventType: 'EXPEDITION_ENCOUNTER',
-        actorType: 'SYSTEM',
-        occurredAtUtcMs: encounterAt,
-        seed: e.seed,
-        summaryShort: `Encounter ${threatId} at ${e.zone_id}`,
-        facts: { expeditionId: e.id, zoneId: e.zone_id, threatId, deadlineUtcMs: deadline },
-        outcome: { waitingType: 'FIELD' },
-        consequences: {},
-      });
       return db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(e.id);
     }
-  }
-
-  if (phase === 'EXPLORING' && nowUtcMs >= returnAt) {
+    const bonusItem = weightedLoot(zone, rng, `${e.id}:explore-bonus`, 9);
+    stagedLoot = mergeLootEntries([...stagedLoot, { item_id: bonusItem.item_id, qty: 1, source: 'explore_find' }]);
+    const ev = {
+      leg: 'EXPLORE',
+      kind: 'DISCOVERY',
+      paused: false,
+      at: exploreAt,
+      title: `Khảo sát khoang khuất tại ${zone.name}`,
+      detail: `Tránh được mối đe dọa chính và tìm thấy thêm ${itemLabel(bonusItem.item_id)} ×1.`,
+      items: [{ item_id: bonusItem.item_id, qty: 1 }],
+    };
+    legEvents.push(ev);
+    log.push({ type: 'LEG_EVENT', ...ev });
     phase = 'RETURNING';
-    const vault = discoverBlindVault(db, e.world_id, e.id, cfg.zones[e.zone_id].tier, returnAt);
-    if (vault) {
-      const deadline = returnAt + 24 * HOUR;
-      const remaining = Math.max(0, eta - returnAt);
-      db.db
-        .prepare("UPDATE expeditions SET phase='WAITING_ORDER',waiting_type='STRATEGIC',paused_at_utc_ms=?,waiting_deadline_utc_ms=?,remaining_trip_ms=?,eta_return_utc_ms=?,pending_event_json=? WHERE id=?")
-        .run(returnAt, deadline, remaining, 0, JSON.stringify({ kind: 'BLIND_VAULT', entryId: vault.id }), e.id);
-      return db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(e.id);
+    log.push({ at: exploreAt, type: 'PHASE', phase });
+    mutated = true;
+  } else if (phase === 'EXPLORING' && nowUtcMs >= exploreAt) {
+    phase = 'RETURNING';
+    log.push({ at: exploreAt, type: 'PHASE', phase });
+    mutated = true;
+  }
+
+  // LEG 3: RETURNING (82% progress)
+  if (phase === 'RETURNING' && nowUtcMs >= returnAt && !hasLeg('RETURN')) {
+    const leg3Roll = rng.int(1, 100, 'leg3-event', e.id, 0);
+    if (leg3Roll <= 26 && pauseCount() < 2) {
+      return triggerEncounterPause('RETURN', 'RETURNING', returnAt, `${e.id}:return`);
+    } else if (leg3Roll <= 62) {
+      const salvagePool = ['clean_water', 'canned_food', 'battery_cell', 'scrap_metal', 'cloth'];
+      const salvageId = rng.pick(salvagePool, 'leg3-item', e.id, 1);
+      stagedLoot = mergeLootEntries([...stagedLoot, { item_id: salvageId, qty: 1, source: 'return_salvage' }]);
+      const ev = {
+        leg: 'RETURN',
+        kind: 'SALVAGE',
+        paused: false,
+        at: returnAt,
+        title: `Nhặt thêm vật tư trên đường về`,
+        detail: `Kiểm tra xe bỏ hoang ven đường, thu thêm ${itemLabel(salvageId)} ×1.`,
+        items: [{ item_id: salvageId, qty: 1 }],
+      };
+      legEvents.push(ev);
+      log.push({ type: 'LEG_EVENT', ...ev });
+      mutated = true;
+    } else if (leg3Roll <= 80) {
+      const ev = {
+        leg: 'RETURN',
+        kind: 'HAZARD',
+        paused: false,
+        at: returnAt,
+        title: `Đổi hướng tránh tuần tra lạ`,
+        detail: `Đội đi vòng qua khu nhà sập để bảo toàn chiến lợi phẩm trên đường về Trạm 09.`,
+      };
+      legEvents.push(ev);
+      log.push({ type: 'LEG_EVENT', ...ev });
+      mutated = true;
+    } else {
+      const ev = {
+        leg: 'RETURN',
+        kind: 'QUIET',
+        paused: false,
+        at: returnAt,
+        title: `Hành trình trở về êm ả`,
+        detail: `Tín hiệu dẫn đường Trạm 09 ổn định suốt chặng về.`,
+      };
+      legEvents.push(ev);
+      log.push({ type: 'LEG_EVENT', ...ev });
+      mutated = true;
     }
   }
 
+  // ARRIVAL
   if (phase === 'RETURNING' && nowUtcMs >= eta) {
     phase = 'ARRIVED_WAIT_CLAIM';
-    const zone = cfg.zones[e.zone_id];
     const scav = db.db.prepare('SELECT * FROM scavengers WHERE id=?').get(e.scavenger_id) as any;
     const profile = scav ? calcScavengerProfile(db, e.world_id, scav, { id: e.zone_id, ...zone }) : null;
-    const rng = new DeterministicRng(e.seed);
     const encOutcome = parsed<any>(e.outcome_json, null);
     const lootMultiplier = typeof encOutcome?.lootMultiplier === 'number' ? encOutcome.lootMultiplier : 1;
-    const existingBonusLoot = parsed<Array<{ item_id: string; qty: number; source?: string }>>(e.staged_loot_json, []);
+    const worldLootBonusPct = getWorldTierEffects(worldTier).loot_quality_bonus_pct;
 
     const baseRolls = Math.max(1, 2 + (profile?.extraLootSlots ?? 0));
     const dispatchEntry = log.find((x: any) => x.type === 'DISPATCH');
@@ -604,7 +868,7 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
     const zoneLoot: Array<{ item_id: string; qty: number }> = [];
     for (let r = 0; r < baseRolls; r += 1) {
       const item = weightedLoot(zone, rng, e.id, r);
-      let bonusMult = Math.max(0.5, 1 + (profile?.lootBonusPct ?? 0) / 100 + weatherLootPct / 100);
+      let bonusMult = Math.max(0.5, 1 + (profile?.lootBonusPct ?? 0) / 100 + weatherLootPct / 100 + worldLootBonusPct / 100);
       if (ELECTRIC_ITEMS.has(item.item_id) && (profile?.electricLootBonusPct ?? 0) > 0) {
         bonusMult += (profile?.electricLootBonusPct ?? 0) / 100;
       }
@@ -616,16 +880,18 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
       }
     }
 
-    const merged = mergeLootEntries([...zoneLoot, ...existingBonusLoot]);
+    const merged = mergeLootEntries([...zoneLoot, ...stagedLoot]);
     db.db
-      .prepare('UPDATE expeditions SET phase=?,staged_loot_json=?,log_json=? WHERE id=?')
-      .run(phase, JSON.stringify(merged), JSON.stringify([...log, { at: returnAt, type: 'PHASE', phase: 'RETURNING' }, { at: eta, type: 'ARRIVED', loot: merged }]), e.id);
+      .prepare('UPDATE expeditions SET phase=?,eta_return_utc_ms=?,staged_loot_json=?,leg_events_json=?,log_json=? WHERE id=?')
+      .run(phase, eta, JSON.stringify(merged), JSON.stringify(legEvents), JSON.stringify([...log, { at: eta, type: 'ARRIVED', loot: merged }]), e.id);
     db.db.prepare("UPDATE scavengers SET status='ARRIVED_WAIT_CLAIM',updated_at_utc_ms=? WHERE id=?").run(eta, e.scavenger_id);
     return db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(e.id);
   }
 
-  if (phase === e.phase) return e;
-  db.db.prepare('UPDATE expeditions SET phase=?,log_json=? WHERE id=?').run(phase, JSON.stringify([...log, { at: phase === 'RETURNING' ? returnAt : encounterAt, type: 'PHASE', phase }]), e.id);
+  if (!mutated && phase === e.phase) return e;
+  db.db
+    .prepare('UPDATE expeditions SET phase=?,eta_return_utc_ms=?,staged_loot_json=?,leg_events_json=?,log_json=? WHERE id=?')
+    .run(phase, eta, JSON.stringify(stagedLoot), JSON.stringify(legEvents), JSON.stringify(log), e.id);
   return db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(e.id);
 }
 
@@ -658,12 +924,14 @@ export function resolveEncounter(
           ? Number(cm.raiderAggroPct ?? 0)
           : 0;
     const zoneTier = Number(zone.tier ?? 1);
+    const worldTier = getWorldTier(db, e.world_id);
     const enemyRank: EnemyMutationRank =
       pending.enemyRank && pending.enemyRank in ENEMY_MUTATION_RANKS
         ? pending.enemyRank
-        : rollEnemyMutationRank(zoneTier, rng, e.id);
+        : rollEnemyMutationRank(zoneTier, rng, e.id, worldTier);
     const rankDef = ENEMY_MUTATION_RANKS[enemyRank];
-    const rating = scaledEnemyRating(threat, zoneTier, weatherCombatPct, enemyRank);
+    const species = pending.speciesId ? getBestiarySpeciesById(pending.speciesId) : undefined;
+    const rating = scaledEnemyRating(threat, zoneTier, weatherCombatPct, enemyRank, worldTier, species?.base_power);
     const floraWeatherRad =
       threat === 'mutant_flora' && action !== 'NEGOTIATE' && Number(cm.floraRadPct ?? 0) > 0
         ? Math.max(0, Math.round(Number(cm.floraRadPct) * 0.25 * (1 - profile.radResist / 100)))
@@ -671,6 +939,9 @@ export function resolveEncounter(
     const result: any = {
       action,
       threat,
+      leg: pending.leg || 'EXPLORE',
+      speciesId: species?.id ?? pending.speciesId ?? null,
+      speciesName: species?.name ?? pending.speciesName ?? null,
       enemyRank,
       enemyRankLabel: getEnemyRankLabel(enemyRank, threat),
       hpDelta: 0,
@@ -701,13 +972,17 @@ export function resolveEncounter(
           const qty = rng.int(minQty, maxQty, `victory-item-${itemId}`, e.id, 0);
           if (qty > 0) result.bonusLoot.push({ item_id: itemId, qty, source: 'victory' });
         }
-        // Mutant crystal drops strictly depend on the enemy's Mutation Rank (COMMON 15% / ELITE 45% / ALPHA 85%), never Raiders
+        // Mutant crystal drops strictly depend on the enemy's Mutation Rank (COMMON 12% / ELITE 35% / ALPHA 70% / APEX 100%), never Raiders
         if (threat === 'mutant_beast' || threat === 'mutant_flora') {
-          const totalChance = Math.min(0.95, rankDef.crystalChance * (1 + profile.crystalDropBonusPct / 100));
+          const totalChance = Math.min(1, rankDef.crystalChance * (1 + profile.crystalDropBonusPct / 100));
           if (rng.next('victory-crystal-roll', e.id, 4) < totalChance) {
             const extraQty = rankDef.bonusSecondCrystalChance > 0 && rng.next('victory-crystal-extra', e.id, 5) < rankDef.bonusSecondCrystalChance ? 1 : 0;
             result.bonusLoot.push({ item_id: 'mutant_crystal', qty: 1 + extraQty, source: 'victory' });
           }
+        }
+        if (species && (enemyRank === 'ALPHA' || enemyRank === 'APEX') && species.drops.length > 0) {
+          const spDrop = rng.pick(species.drops.filter((d) => d !== 'mutant_crystal').length ? species.drops.filter((d) => d !== 'mutant_crystal') : species.drops, 'species-bonus-drop', e.id, 6);
+          result.bonusLoot.push({ item_id: spDrop, qty: 1, source: 'species_trophy' });
         }
         if (Number(rew.gear_drop_chance ?? 0) > 0 && rng.next('victory-gear', e.id, 2) < Number(rew.gear_drop_chance)) {
           result.droppedGear = rollInstancedGear(rng, `${e.id}:fight-gear`, zoneTier);
@@ -748,7 +1023,7 @@ export function resolveEncounter(
 
       const primaryItem = threat === 'mutant_beast' ? 'mutant_tissue' : threat === 'mutant_flora' ? 'mutant_herb' : 'battery_cell';
       result.bonusLoot.push({ item_id: primaryItem, qty: 1, source: 'countermeasure' });
-      const cmCrystalChance = Math.min(0.85, (rankDef.crystalChance * 0.5) * (1 + profile.crystalDropBonusPct / 100));
+      const cmCrystalChance = Math.min(0.9, rankDef.crystalCmChance * (1 + profile.crystalDropBonusPct / 100));
       if (threat !== 'roaming_raiders' && rng.next('cm-crystal', e.id, 1) < cmCrystalChance) {
         result.bonusLoot.push({ item_id: 'mutant_crystal', qty: 1, source: 'countermeasure' });
       }
@@ -845,11 +1120,13 @@ export function resolveEncounter(
         .prepare("UPDATE expeditions SET phase='FAILED_DEAD',outcome_json=?,waiting_deadline_utc_ms=NULL,pending_event_json=NULL,remaining_trip_ms=0 WHERE id=?")
         .run(JSON.stringify(result), e.id);
     } else {
+      if ((action === 'FIGHT' || action === 'COUNTERMEASURE') && species) {
+        recordBestiaryDefeat(db, e.world_id, species.id, enemyRank, e.zone_id, nowUtcMs);
+      }
       const waited = Math.max(0, nowUtcMs - Number(e.paused_at_utc_ms ?? nowUtcMs));
-      const remaining = Math.max(0, Number(e.remaining_trip_ms) || Number(e.total_duration_ms) * 0.7);
-      // RETREAT no longer receives a 50% speed shortcut
+      const remaining = Math.max(0, Number(e.remaining_trip_ms) || Number(e.total_duration_ms) * 0.45);
       const returnDuration = remaining;
-      const nextPhase = pending.kind === 'BLIND_VAULT' ? 'RETURNING' : 'EXPLORING';
+      const nextPhase = pending.resumePhase || (pending.kind === 'BLIND_VAULT' ? 'RETURNING' : 'EXPLORING');
       const nextStarted = Number(e.started_at_utc_ms) + waited;
       const nextEta = nowUtcMs + returnDuration;
       const nextLog = [...parsed<any[]>(e.log_json, []), { at: nowUtcMs, type: 'ENCOUNTER_RESOLVED', result }, { at: nowUtcMs, type: 'PHASE', phase: nextPhase }];
@@ -930,23 +1207,26 @@ export function claimExpedition(db: GameDatabase, expeditionId: string, nowUtcMs
     };
     const transitions = raw
       .map((x: any, index: number) => ({ x, index }))
-      .filter(({ x }) => x.type === 'PHASE' || x.type === 'ENCOUNTER_TRIGGERED' || x.type === 'ENCOUNTER_RESOLVED')
+      .filter(({ x }) => x.type === 'PHASE' || x.type === 'LEG_EVENT' || x.type === 'ENCOUNTER_TRIGGERED' || x.type === 'ENCOUNTER_RESOLVED')
       .map(({ x, index }) => ({
         at: Math.max(dispatchedAt, Number(x.at) || dispatchedAt),
         order: index + 1,
         text:
           x.type === 'PHASE'
             ? names[x.phase] || 'Tiếp tục hành trình'
-            : x.type === 'ENCOUNTER_TRIGGERED'
-              ? `Phát hiện ${threatsCfg[x.threatId]?.name || 'mối đe dọa'} trên đường đi`
-              : (() => {
-                  const actName = names[x.result?.action] || 'đối sách';
-                  const drops = (x.result?.bonusLoot ?? []).map((b: any) => `${itemLabel(b.item_id)} ×${b.qty}`);
-                  if (x.result?.droppedGear?.name) drops.push(`Trang bị: ${x.result.droppedGear.name}`);
-                  return drops.length
-                    ? `${actName} (${x.result?.hpDelta ?? 0} HP) · Thu giữ: ${drops.join(', ')}`
-                    : `Đã xử lý tình huống: ${actName} (${x.result?.hpDelta ?? 0} HP)`;
-                })(),
+            : x.type === 'LEG_EVENT'
+              ? `[${LEG_LABELS[x.leg] || x.leg}] ${x.title}: ${x.detail}`
+              : x.type === 'ENCOUNTER_TRIGGERED'
+                ? `[${LEG_LABELS[x.leg] || 'Thực địa'}] Phát hiện ${x.speciesName || threatsCfg[x.threatId]?.name || 'mối đe dọa'}${x.newlyDiscovered ? ' (Mới ghi nhận vào Sổ Tay!)' : ''}`
+                : (() => {
+                    const actName = names[x.result?.action] || 'đối sách';
+                    const targetName = x.result?.speciesName ? ` vs ${x.result.speciesName}` : '';
+                    const drops = (x.result?.bonusLoot ?? []).map((b: any) => `${itemLabel(b.item_id)} ×${b.qty}`);
+                    if (x.result?.droppedGear?.name) drops.push(`Trang bị: ${x.result.droppedGear.name}`);
+                    return drops.length
+                      ? `${actName}${targetName} (${x.result?.hpDelta ?? 0} HP) · Thu giữ: ${drops.join(', ')}`
+                      : `Đã xử lý tình huống: ${actName}${targetName} (${x.result?.hpDelta ?? 0} HP)`;
+                  })(),
       }));
     const canonical = [
       { at: dispatchedAt, order: 0, text: `Xuất phát tới ${zone.name}` },
@@ -995,6 +1275,7 @@ export function claimExpedition(db: GameDatabase, expeditionId: string, nowUtcMs
       zone_name: zone.name,
       expedition_id: e.id,
       duration_ms: Math.max(0, nowUtcMs - dispatchedAt),
+      leg_events: parsed<any[]>(e.leg_events_json, []),
       journey_logs,
       stat_changes: changes,
       loot,

@@ -77,9 +77,11 @@ export function TopCommandBar({
   );
 
   const livingScavs = Number(data.recruitment?.living_count ?? 0);
-  const scavCapText = data.recruitment?.unlimited ? '∞' : String(data.recruitment?.max_living ?? 6);
+  const scavCapText = String(data.recruitment?.max_living ?? 3);
   const livingResidents = Number(data.community?.living_count ?? 0);
-  const resCapText = data.community?.unlimited_capacity ? '∞' : String(data.community?.capacity ?? 4);
+  const resCapText = String(data.community?.capacity ?? 6);
+  const worldTier = Number(data.station?.world_tier ?? 1);
+  const maxBuildingLevel = Number(data.station?.max_building_level ?? 10);
 
   const fortifyConfig = data.catalogs?.station_actions?.fortify ?? {
     cost: { items: { scrap_metal: 3 }, power: 4, defense_gain: 8 },
@@ -165,6 +167,7 @@ export function TopCommandBar({
           <div className="meta-row">
             <span>{formatDayClock(data.world.simulatedClockUtcMs)}</span>
             <span className={`day-period-badge is-${dayPeriod.toLowerCase()}`}>{dayPeriodLabel}</span>
+            <span className="stamp stamp-steel" title="Nâng Trung Tâm Chỉ Huy Trạm 09 để mở rộng Tầng Thế Giới (1–10)">World Cấp {worldTier}/{maxBuildingLevel}</span>
             {Number(data.world.time_scale || 1) > 1 && <span className="stamp stamp-danger">TỐC ĐỘ MÔ PHỎNG: {data.world.time_scale}x</span>}
             <span className="meta-sep" aria-hidden="true">·</span>
             <div className="weather-trigger-wrap" ref={weatherRef}>
@@ -261,10 +264,10 @@ export function TopCommandBar({
       <div className="resource-bar-head">
         <div className="resource-bar-title-group">
           <span className="resource-bar-label">Tài nguyên &amp; Áp lực Trạm 09</span>
-          <span className="resource-pop-pill" title="Xây/nâng Doanh Trại Thực Địa để mở rộng quân số (Cấp 4 không giới hạn)">
+          <span className="resource-pop-pill" title="Xây/nâng Doanh Trại Thực Địa (Cấp 1–10, tối đa 24 Scavenger)">
             Scavenger <strong>{livingScavs}/{scavCapText}</strong>
           </span>
-          <span className="resource-pop-pill" title="Xây/nâng Khu Trú Ẩn Dân Cư để mở rộng chỗ ở (Cấp 4 không giới hạn)">
+          <span className="resource-pop-pill" title="Xây/nâng Khu Trú Ẩn Dân Cư (Cấp 1–10, tối đa 72 Cư dân · tỷ lệ 1:3)">
             Cư dân <strong>{livingResidents}/{resCapText}</strong>
           </span>
         </div>
@@ -444,7 +447,7 @@ export function TopCommandBar({
               <div className="pressure-col">
                 <strong>Tiêu thụ theo đầu người / ngày</strong>
                 <span>{bd.livingScavengers} Scavenger + {bd.livingResidents} Cư dân → -{bd.peopleWaterDrain} Nước &amp; -{bd.peopleFoodDrain} Lương (cộng nền -4)</span>
-                <small>Mỗi người thêm tiêu thụ ~1.2 Nước &amp; 1.2 Lương thực/ngày.</small>
+                <small>Mỗi Scavenger tốn 1.5 Nước/Lương · mỗi Cư dân tốn 0.8 Nước/Lương/ngày (tỷ lệ chuẩn 1:3).</small>
               </div>
               <div className="pressure-col">
                 <strong>Đóng góp từ Cư dân Trạm</strong>
@@ -452,9 +455,9 @@ export function TopCommandBar({
                 <small>Phân công cư dân vào Vườn &amp; Lọc, Kho Hậu cần, Kỹ thuật ở Tab Đội ngũ.</small>
               </div>
               <div className="pressure-col">
-                <strong>Tải điện Công trình &amp; Mở rộng</strong>
+                <strong>Tải điện Công trình &amp; Mở rộng (Cấp 1–10)</strong>
                 <span>Tải công trình -{bd.buildingPowerLoad} (+nền -4 = -{eco?.power?.drain ?? 8} Điện/ngày)</span>
-                <small>Doanh Trại mở quân số (→ ∞ Cấp 4) · Khu Trú Ẩn mở dân cư (→ ∞ Cấp 4).</small>
+                <small>Nâng Nhà Chính mở trần Cấp 1–10: Doanh Trại (3 → 24 Scav) · Khu Trú Ẩn (6 → 72 Cư dân).</small>
               </div>
             </div>
           )}

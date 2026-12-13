@@ -23,17 +23,24 @@ describe('M6 causal expedition timeline', () => {
     const row = db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(id) as any;
     let seedIndex = 0;
     let seed = '';
-    do { seed = `m6-forced-${seedIndex++}`; } while (new DeterministicRng(seed).next('encounter', id, 0) >= 0.40);
+    do {
+      seed = `m6-forced-${seedIndex++}`;
+      const r = new DeterministicRng(seed);
+      const leg1 = r.int(1, 100, 'leg1-event', id, 0);
+      const enc = r.next('encounter', id, 0);
+      const leg3 = r.int(1, 100, 'leg3-event', id, 0);
+      if (leg1 > 84 && enc < 0.40 && leg3 > 26) break;
+    } while (seedIndex < 5000);
     db.db.prepare('UPDATE expeditions SET seed=? WHERE id=?').run(seed, id);
     let noVaultSeed = 0;
     while (new DeterministicRng(`m6-world-${noVaultSeed}`).next('blind-vault-discovery', id, 0) <= 0.50) noVaultSeed++;
     db.db.prepare('UPDATE worlds SET world_seed=? WHERE id=?').run(`m6-world-${noVaultSeed}`, 'station-09');
     await app.inject({ method: 'POST', url: '/api/admin/time-scale', payload: { time_scale: 100 } });
-    real += 3_000; // 5 simulated minutes at 100x; encounter threshold is 4.5 minutes.
+    real += 5_400; // 9 simulated minutes at 100x; Leg 2 explore encounter threshold is 8.25 minutes (55%).
     const state = (await app.inject({ method: 'GET', url: '/api/state' })).json();
     const expedition = db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(id) as any;
     expect(expedition.phase).toBe('WAITING_ORDER');
-    expect(Number(expedition.paused_at_utc_ms)).toBe(Number(row.started_at_utc_ms) + Number(row.total_duration_ms) * 0.30);
+    expect(Number(expedition.paused_at_utc_ms)).toBe(Number(row.started_at_utc_ms) + Number(row.total_duration_ms) * 0.55);
     return { id, getReal: () => real, advanceReal: (ms: number) => { real += ms; }, state };
   }
 
@@ -60,7 +67,7 @@ describe('M6 causal expedition timeline', () => {
     const answer = await app.inject({ method: 'POST', url: '/api/actions/order', payload: { expeditionId: trip.id, action: 'FIGHT' } });
     expect(answer.statusCode).toBe(200);
     const resumed = db.db.prepare('SELECT phase,eta_return_utc_ms,remaining_trip_ms FROM expeditions WHERE id=?').get(trip.id) as any;
-    expect(resumed.phase).toBe('EXPLORING');
+    expect(resumed.phase).toBe('RETURNING');
     expect(Number(resumed.eta_return_utc_ms)).toBeGreaterThanOrEqual(simAtAnswer + Number(waiting.remaining_trip_ms));
     expect(Number(resumed.eta_return_utc_ms)).toBeLessThanOrEqual(simAtAnswer + Number(waiting.remaining_trip_ms) + 100);
     trip.advanceReal((Number(resumed.eta_return_utc_ms) - simAtAnswer) / 100 + 2);

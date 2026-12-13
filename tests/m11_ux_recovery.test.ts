@@ -29,10 +29,10 @@ describe('M11 UX, WebP assets, HTTP compression/cache, solar_grid defense_max & 
     db = undefined as any;
   });
 
-  it('stores all 49 sketches as WebP under 3.0 MB and eliminates 404 cascade in resolver', () => {
+  it('stores all 50 sketches as WebP under 3.0 MB and eliminates 404 cascade in resolver', () => {
     const dir = path.resolve('web/public/assets/sketches');
     const images = walkFiles(dir).filter(f => !f.endsWith('.gitkeep'));
-    expect(images.length).toBe(49);
+    expect(images.length).toBe(50);
     expect(images.every(f => f.endsWith('.webp'))).toBe(true);
     const totalBytes = images.reduce((sum, f) => sum + fs.statSync(f).size, 0);
     expect(totalBytes).toBeLessThan(3.0 * 1024 * 1024);
@@ -83,6 +83,7 @@ describe('M11 UX, WebP assets, HTTP compression/cache, solar_grid defense_max & 
     db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','battery_cell',10) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=10").run();
     db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','electronic_parts',10) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=10").run();
 
+    db.db.prepare("UPDATE buildings SET level=2 WHERE world_id='station-09' AND building_id='command_core'").run();
     const up = buildOrUpgrade(db, 'station-09', 'solar_grid', START);
     expect(up.started).toBe(true);
     completeStationJobs(db, 'station-09', START + 60 * 60_000);
@@ -99,6 +100,7 @@ describe('M11 UX, WebP assets, HTTP compression/cache, solar_grid defense_max & 
     let realNow = START;
     app = buildServer({ db, clock: () => realNow, logger: false });
 
+    db.db.prepare("INSERT INTO scavengers(id,world_id,name,gender,background_id,traits_json,status,hp,max_hp,stamina,max_stamina,radiation,morale,rarity,created_at_utc_ms,updated_at_utc_ms,last_recovery_at_utc_ms) VALUES('scav-loyal','station-09','Bình','male','courier','[\"LOYAL\"]','IDLE',88,92,90,112,0,90,'R',?,?,?)").run(START, START, START);
     db.db.prepare("UPDATE scavengers SET hp=60,stamina=20,morale=60,radiation=10,last_recovery_at_utc_ms=?,recovery_hp_rem=0,recovery_stamina_rem=0,recovery_morale_rem=0,recovery_rad_rem=0 WHERE id='scav-cautious'").run(START);
     db.db.prepare("UPDATE scavengers SET hp=88,stamina=90,morale=90,radiation=0,last_recovery_at_utc_ms=? WHERE id='scav-loyal'").run(START);
     db.db.prepare("UPDATE scavengers SET status='ON_EXPEDITION',hp=50,stamina=30,morale=50,radiation=10,last_recovery_at_utc_ms=? WHERE id='scav-pragmatic'").run(START);

@@ -6,6 +6,11 @@ const numMap = z.record(text, num); const itemQty = numMap;
 const cost = obj({ items: itemQty.optional(), power: num.optional(), water: num.optional(), food: num.optional(), defense: num.optional(), scrap_metal: num.optional(), clean_water: num.optional(), cloth: num.optional(), battery_cell: num.optional(), canned_food: num.optional() });
 const level = obj({
   upgrade_duration_minutes: num.optional(),
+  world_tier: num.optional(),
+  max_building_level: num.optional(),
+  max_awakening_stage: num.optional(),
+  enemy_scale_pct: num.optional(),
+  loot_quality_bonus_pct: num.optional(),
   unlock_tier: num.optional(),
   hidden_signal_bonus_pct: num.optional(),
   wanderer_chance_bonus_pct: num.optional(),
@@ -26,6 +31,7 @@ const level = obj({
   passive_stamina_per_hour_bonus: num.optional(),
   passive_hp_per_hour_bonus: num.optional(),
   med_heal_bonus_pct: num.optional(),
+  awaken_success_bonus_pct: num.optional(),
   resource_cap_bonus: num.optional(),
   upgrade_cost: cost.optional(),
 });
@@ -72,6 +78,31 @@ const internalConflictsP3Schema = obj({
   categories: z.record(conflictCategory, text),
   templates: z.array(obj({ id: text, category: conflictCategory, title: text, description: text, cause_summary: text, external_link_type: text.nullable(), severity: num, options: z.array(conflictOptionSchema) })),
 });
+const bestiaryRank = z.enum(['COMMON','ELITE','ALPHA','APEX']);
+const bestiarySchema = obj({
+  ranks: z.record(bestiaryRank, obj({
+    label: text,
+    raider_label: text,
+    power_mult: num,
+    crystal_fight_pct: num,
+    crystal_cm_pct: num,
+    bonus_crystal_chance: num,
+    min_world_tier: num,
+  })),
+  species: z.array(obj({
+    id: text,
+    name: text,
+    threat_system: z.enum(['mutant_beast','mutant_flora','roaming_raiders']),
+    min_world_tier: num,
+    base_power: num,
+    zones: z.array(text),
+    traits: z.array(text),
+    weakness: text,
+    habitat: text,
+    drops: z.array(text),
+    lore: text,
+  })),
+});
 export const schemas = {
  resources: resourcesSchema,
  buildings: obj({ buildings: z.record(text,obj({ name:text, levels:z.record(text,level) })), condition_rules: obj({ damaged_output_multiplier:num, contaminated_output_multiplier:num, repair_costs:obj({ DAMAGED:z.record(text,cost), CONTAMINATED:z.record(text,cost) }) }) }),
@@ -95,6 +126,7 @@ export const schemas = {
  leadership_tags:obj({ leadership_tags:obj({ enum:z.tuple([z.literal('HUMANE'),z.literal('PRAGMATIC'),z.literal('RUTHLESS'),z.literal('CAUTIOUS'),z.literal('AGGRESSIVE'),z.literal('DELEGATED')]),pending_field:z.literal('leadership_tags_pending'),mapping:z.record(mappingKey,z.union([z.array(leadershipTag),z.literal('reinforce_decision_tags'),z.literal('adjust_directive_bias_only'),z.literal('no_change')])) }) }),
  residents_p3: residentsP3Schema,
  internal_conflicts_p3: internalConflictsP3Schema,
+ bestiary: bestiarySchema,
 } as const;
 export type ConfigName = keyof typeof schemas;
 export type LeadershipTag = z.infer<typeof leadershipTag>;

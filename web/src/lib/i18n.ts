@@ -131,6 +131,7 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   SCAVENGER_DISCHARGED: 'Giải ngũ nhân sự',
   SCAVENGER_AWAKENED: 'Đột phá Người Thức Tỉnh',
   SCAVENGER_AWAKEN_FAILED: 'Đột phá Thức Tỉnh thất bại (phản phệ)',
+  BESTIARY_DISCOVERED: 'Ghi nhận sinh vật mới vào Sổ Tay',
   CORPSE_BEACON_RECOVERED: 'Thu hồi tín hiệu thi thể',
   BLIND_VAULT_DISCOVERED: 'Phát hiện kho bí mật',
   BLIND_VAULT_CLAIMED: 'Mở kho bí mật',
@@ -371,6 +372,13 @@ export const AWAKENING_ROMAN: Record<number, string> = {
   1: 'I',
   2: 'II',
   3: 'III',
+  4: 'IV',
+  5: 'V',
+  6: 'VI',
+  7: 'VII',
+  8: 'VIII',
+  9: 'IX',
+  10: 'X',
 };
 
 export function formatSpeedLabel(speedPct: number): string {

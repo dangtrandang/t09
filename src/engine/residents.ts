@@ -144,32 +144,29 @@ export function ensureStarterResidents(db: GameDatabase, worldId: string, nowUtc
 }
 
 export function getResidentCapacity(db: GameDatabase, worldId: string): {
-  capacity: number | null;
+  capacity: number;
   unlimited: boolean;
   baseCapacity: number;
-  maxCapacity: number | null;
+  maxCapacity: number;
   livingCount: number;
   activeCount: number;
   livingQuartersLevel: number;
 } {
-  const baseCapacity = Number(residentsCfg.rules?.base_capacity ?? 4);
-  const buildings = db.db
-    .prepare("SELECT building_id, level FROM buildings WHERE world_id=? AND building_id IN ('water_purifier','hydroponic_garden','living_quarters')")
-    .all(worldId) as Array<{ building_id: string; level: number }>;
-  const waterLv = Number(buildings.find((b) => b.building_id === 'water_purifier')?.level ?? 1);
-  const hydroLv = Number(buildings.find((b) => b.building_id === 'hydroponic_garden')?.level ?? 1);
-  const quartersLv = Number(buildings.find((b) => b.building_id === 'living_quarters')?.level ?? 0);
+  const baseCapacity = Number(residentsCfg.rules?.base_capacity ?? 6);
+  const maxCapacity = Number(residentsCfg.rules?.max_capacity ?? 72);
+  const quartersRow = db.db
+    .prepare("SELECT level FROM buildings WHERE world_id=? AND building_id='living_quarters'")
+    .get(worldId) as { level: number } | undefined;
+  const quartersLv = Math.max(0, Math.min(10, Number(quartersRow?.level ?? 0)));
   const quartersDef = quartersLv > 0 ? buildingsCfg.buildings?.living_quarters?.levels?.[quartersLv] : null;
-  const unlimited = Boolean(quartersDef?.unlimited_resident_cap);
   const quartersBonus = Number(quartersDef?.resident_capacity_bonus ?? 0);
-  const infraBonus = Math.max(0, waterLv - 1) + Math.max(0, hydroLv - 1);
-  const capacity = unlimited ? null : baseCapacity + infraBonus + quartersBonus;
+  const capacity = Math.min(maxCapacity, baseCapacity + quartersBonus);
   const rows = db.db
     .prepare("SELECT status FROM residents WHERE world_id=? AND status NOT IN ('DEAD','EXILED','MISSING')")
     .all(worldId) as Array<{ status: string }>;
   const livingCount = rows.length;
   const activeCount = rows.filter((r) => r.status === 'ACTIVE').length;
-  return { capacity, unlimited, baseCapacity, maxCapacity: null, livingCount, activeCount, livingQuartersLevel: quartersLv };
+  return { capacity, unlimited: false, baseCapacity, maxCapacity, livingCount, activeCount, livingQuartersLevel: quartersLv };
 }
 
 export interface ResidentRoleBonuses {
@@ -211,7 +208,7 @@ export function getResidentRoleBonuses(db: GameDatabase, worldId: string): Resid
     if (r.job_role in roleCounts) roleCounts[r.job_role]++;
   }
 
-  const baseCap = Number(residentsCfg.rules?.base_capacity ?? 4);
+  const baseCap = Number(residentsCfg.rules?.base_capacity ?? 6);
   const extraResidents = Math.max(0, rows.length - baseCap);
   const extraWaterDrain = extraResidents * Number(residentsCfg.rules?.extra_resident_water_drain ?? 1);
   const extraFoodDrain = extraResidents * Number(residentsCfg.rules?.extra_resident_food_drain ?? 1);
@@ -221,16 +218,16 @@ export function getResidentRoleBonuses(db: GameDatabase, worldId: string): Resid
     activeCount,
     assignedGuardCount: roleCounts.GUARD,
     roleCounts,
-    maintenancePowerBonus: Math.min(3, roleCounts.MAINTENANCE),
-    maintenanceDefenseBonus: Math.min(3, roleCounts.MAINTENANCE),
-    medicalHpPerHourBonus: Math.min(3, roleCounts.MEDICAL),
-    medicalRadPerHourBonus: Math.min(1, roleCounts.MEDICAL * 0.25),
-    logisticsWaterSave: Math.min(2, roleCounts.LOGISTICS),
-    logisticsFoodSave: Math.min(2, roleCounts.LOGISTICS),
-    farmWaterBonus: Math.min(6, roleCounts.FARM_WATER * 2),
-    farmFoodBonus: Math.min(6, roleCounts.FARM_WATER * 2),
-    guardThreatDriftReduction: Math.min(3, roleCounts.GUARD),
-    guardDefenseRecovery: Math.min(4, roleCounts.GUARD * 2),
+    maintenancePowerBonus: Math.min(12, roleCounts.MAINTENANCE),
+    maintenanceDefenseBonus: Math.min(12, roleCounts.MAINTENANCE),
+    medicalHpPerHourBonus: Math.min(6, roleCounts.MEDICAL),
+    medicalRadPerHourBonus: Math.min(2, roleCounts.MEDICAL * 0.25),
+    logisticsWaterSave: Math.min(10, roleCounts.LOGISTICS),
+    logisticsFoodSave: Math.min(10, roleCounts.LOGISTICS),
+    farmWaterBonus: Math.min(24, roleCounts.FARM_WATER * 2),
+    farmFoodBonus: Math.min(24, roleCounts.FARM_WATER * 2),
+    guardThreatDriftReduction: Math.min(8, roleCounts.GUARD),
+    guardDefenseRecovery: Math.min(12, roleCounts.GUARD * 2),
     extraWaterDrain,
     extraFoodDrain,
   };

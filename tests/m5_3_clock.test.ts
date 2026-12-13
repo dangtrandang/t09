@@ -22,8 +22,8 @@ describe('M5.3 simulation countdown', () => {
     const dispatch = await app.inject({ method: 'POST', url: '/api/actions/dispatch', payload: { scavengerId: 'scav-cautious', zoneId } });
     expect(dispatch.statusCode).toBe(200);
     const id = dispatch.json().expeditionId;
-    // Isolate travel clock mechanics from random encounter outcomes.
-    db.db.prepare("UPDATE expeditions SET phase='RETURNING' WHERE id=?").run(id);
+    // Isolate travel clock mechanics from random 3-leg encounter outcomes.
+    db.db.prepare("UPDATE expeditions SET phase='RETURNING', leg_events_json=? WHERE id=?").run(JSON.stringify([{ leg: 'OUTBOUND' }, { leg: 'EXPLORE' }, { leg: 'RETURN' }]), id);
     return { db, id, start, readState: async () => (await app.inject({ method: 'GET', url: '/api/state' })).json(), runHeartbeat: async () => app.inject({ method: 'POST', url: '/api/actions/heartbeat', payload: {} }), setScale: async (time_scale:number) => app.inject({ method: 'POST', url: '/api/admin/time-scale', payload: { time_scale } }), advanceReal: (ms:number) => { realNow += ms; } };
   }
 

@@ -90,6 +90,8 @@ export function ActivityDossier({
   const [rosterView, setRosterView] = useState<'active' | 'residents' | 'recruit' | 'legacy'>('active');
   const [dischargeConfirmId,setDischargeConfirmId]=useState<string>('');
   const [supplyFilter, setSupplyFilter] = useState<'ALL' | 'RSS_SIGNAL' | 'EXPEDITION' | 'CRAFT' | 'NPC_TRADE' | 'STATION_VAULT'>('ALL');
+  const [bestiaryFilter, setBestiaryFilter] = useState<'ALL' | 'mutant_beast' | 'mutant_flora' | 'roaming_raiders'>('ALL');
+  const [confirmCoreUpgrade, setConfirmCoreUpgrade] = useState(false);
   const [scrollToSupply, setScrollToSupply] = useState(false);
   const [manualResupplyOpen, setManualResupplyOpen] = useState(false);
 
@@ -442,7 +444,7 @@ export function ActivityDossier({
                         )}
                       </span>
                       <small className="muted">
-                        Nếu thất bại: tiêu hao toàn bộ nguyên liệu, chịu phản phệ (-18 HP, +12 Xạ, -6 Tinh thần) nhưng tích lũy +10% cho lần thử sau. Xây/nâng Trạm Xá Boong-ke (+5%/cấp) để tăng độ an toàn.
+                        Nếu thất bại: tiêu hao toàn bộ nguyên liệu, chịu phản phệ (-18 HP, +12 Xạ, -6 Tinh thần) nhưng tích lũy +8% cho lần thử sau. Xây/nâng Trạm Xá Boong-ke (+3%/cấp, tối đa +30%) để tăng độ an toàn; bậc tối đa mở theo cấp Nhà Chính (hiện Cấp {awaken.world_tier ?? data.station?.world_tier ?? 1}/10).
                       </small>
                     </div>
                     <div className="scav-awaken-costs">
@@ -824,8 +826,54 @@ export function ActivityDossier({
 
       <div className="dossier-body">
         {activeTab === 'station' && (() => {
-          const builtCount = (data.station.buildings ?? []).filter((b: any) => Number(b.level) > 0).length;
-          const totalBuildings = (data.station.buildings ?? []).length;
+          const allBuildings: any[] = data.station.buildings ?? [];
+          const builtCount = allBuildings.filter((b: any) => Number(b.level) > 0).length;
+          const totalBuildings = allBuildings.length;
+          const maxBuildingLevel = Number(data.station?.max_building_level ?? 10);
+          const worldTier = Number(data.station?.world_tier ?? 1);
+          const worldTierEffects = data.station?.world_tier_effects ?? { world_tier: worldTier, max_building_level: worldTier, max_awakening_stage: worldTier, enemy_scale_pct: 0, loot_quality_bonus_pct: 0 };
+          const coreBuilding = allBuildings.find((b: any) => b.building_id === 'command_core') ?? null;
+          const otherBuildings = allBuildings.filter((b: any) => b.building_id !== 'command_core');
+          const effectLabels: Record<string, string> = {
+            world_tier: 'Tầng Thế Giới',
+            max_building_level: 'Trần Công trình',
+            max_awakening_stage: 'Trần Thức Tỉnh',
+            enemy_scale_pct: 'Sức mạnh Quái/Địch',
+            loot_quality_bonus_pct: 'Chất lượng Loot',
+            water_per_day: 'Nước/ngày',
+            food_per_day: 'Lương thực/ngày',
+            power_per_day: 'Điện/ngày',
+            defense_per_day: 'Phòng thủ hồi/ngày',
+            power_upkeep_per_day: 'Tải điện/ngày',
+            hidden_signal_bonus_pct: 'Tín hiệu bí mật',
+            wanderer_chance_bonus_pct: 'Tỷ lệ người xin trú',
+            rad_clean_per_hour: 'Khử xạ/giờ',
+            max_recipe_tier: 'Cấp công thức tối đa',
+            defense_max_bonus: 'Trần Phòng thủ',
+            repair_discount_pct: 'Giảm chi phí sửa chữa',
+            resident_capacity_bonus: 'Chỗ ở Cư dân',
+            community_trust_per_day: 'Niềm tin cộng đồng/ngày',
+            scavenger_capacity_bonus: 'Quân số Scavenger',
+            passive_stamina_per_hour_bonus: 'Hồi Thể lực tại Trạm/giờ',
+            passive_hp_per_hour_bonus: 'Hồi Máu tại Trạm/giờ',
+            med_heal_bonus_pct: 'Hiệu quả thuốc/sơ cứu',
+            awaken_success_bonus_pct: 'Tỉ lệ thành công Thức Tỉnh',
+            resource_cap_bonus: 'Trần kho Nước/Lương/Điện',
+          };
+          const formatEffectText = (nextEffects: Record<string, any> | undefined) =>
+            Object.entries(nextEffects ?? {})
+              .filter(([, v]: any) => Number(v.delta) !== 0)
+              .map(([key, v]: any) => {
+                if (key === 'unlock_tier') return `Mở khóa khu vực cấp ${v.to}`;
+                if (key === 'max_recipe_tier') return `Mở khóa công thức cấp ${v.to}`;
+                if (key === 'power_upkeep_per_day') return `Tải điện -${v.delta}/ngày`;
+                if (key === 'world_tier' || key === 'max_building_level' || key === 'max_awakening_stage') {
+                  return `${effectLabels[key]} → Cấp ${v.to}`;
+                }
+                return `${effectLabels[key] ?? key} ${Number(v.delta) > 0 ? '+' : ''}${v.delta}${key.includes('_pct') ? '%' : ''}`;
+              })
+              .join(' · ') || 'Không có hiệu quả tăng thêm';
+
           return (
           <div className="tab-section">
             <SketchFrame
@@ -834,8 +882,115 @@ export function ActivityDossier({
               title="Bàn chỉ huy Trạm 09"
               subtitle="Không gian hầm sinh tồn trung tâm"
             />
+
+            {coreBuilding && (() => {
+              const coreDef = buildingCat['command_core'];
+              const coreName = coreDef?.name || 'Trung Tâm Chỉ Huy Trạm 09';
+              const coreLevel = Number(coreBuilding.level ?? 1);
+              const coreIsMax = coreLevel >= maxBuildingLevel;
+              const coreUpgradeKey = 'upgrade-command_core';
+              const coreCost = coreBuilding.upgrade_cost ?? null;
+              const coreItems = Object.entries(coreCost?.items ?? {}).map(([id, qty]) => ({ id, qty: Number(qty), have: inventoryMap.get(id) ?? 0 }));
+              const coreShortages = coreItems.filter(x => x.have < x.qty);
+              const corePower = Number(coreCost?.power ?? 0);
+              const lockedByActive = Boolean(activeUpgrade && activeUpgrade.target_id !== 'command_core');
+              const activeRem = activeUpgrade ? formatCountdown(Number(activeUpgrade.finishes_at_utc_ms), nowMs) : '';
+              const coreReason = coreIsMax
+                ? `Đã đạt cấp tối đa ${maxBuildingLevel}/${maxBuildingLevel}.`
+                : lockedByActive
+                  ? `Đang thi công ${buildingCat[activeUpgrade.target_id]?.name || activeUpgrade.target_id} (còn ${activeRem}).`
+                  : activeUpgrade
+                    ? 'Nhà Chính đang được nâng cấp.'
+                    : res.power_stasis
+                      ? 'Tê liệt Điện đang khóa nâng cấp.'
+                      : coreShortages.length
+                        ? `Thiếu ${coreShortages.map(x => `${itemName(x.id)} ×${x.qty - x.have}`).join(', ')}.`
+                        : Number(res.power) < corePower
+                          ? `Thiếu Điện: cần ${corePower}, hiện có ${res.power}.`
+                          : null;
+              const nextEnemyScale = Number(coreBuilding.next_effects?.enemy_scale_pct?.to ?? worldTierEffects.enemy_scale_pct);
+              const nextLootBonus = Number(coreBuilding.next_effects?.loot_quality_bonus_pct?.to ?? worldTierEffects.loot_quality_bonus_pct);
+
+              return (
+                <article className="folio-entry command-core-card" key="command_core">
+                  <div className="command-core-head">
+                    <div>
+                      <span className="card-kicker">NHÀ CHÍNH · TIẾN TRÌNH THẾ GIỚI</span>
+                      <h3>{coreName}</h3>
+                    </div>
+                    <span className="stamp stamp-steel">WORLD CẤP {coreLevel}/{maxBuildingLevel}</span>
+                  </div>
+                  <div className="command-core-stats">
+                    <span className="bonus-chip">Trần Công trình: <strong>Cấp {worldTierEffects.max_building_level}/{maxBuildingLevel}</strong></span>
+                    <span className="bonus-chip">Trần Thức Tỉnh: <strong>Bậc {AWAKENING_ROMAN[worldTierEffects.max_awakening_stage] || worldTierEffects.max_awakening_stage}</strong></span>
+                    <span className="bonus-chip is-cost">Sức mạnh Địch ngoài vùng: <strong>+{worldTierEffects.enemy_scale_pct}%</strong></span>
+                    <span className="bonus-chip">Thưởng chất lượng Loot: <strong>+{worldTierEffects.loot_quality_bonus_pct}%</strong></span>
+                  </div>
+                  {!coreIsMax && (
+                    <div className="upgrade-preview command-core-preview">
+                      <strong>Nâng lên World Cấp {coreBuilding.next_level}:</strong>
+                      <span>
+                        Mở trần Công trình &amp; Thức Tỉnh Cấp {coreBuilding.next_level} · Loot +{nextLootBonus}% ·{' '}
+                        {Number(coreBuilding.upgrade_duration_minutes) >= 60 ? `${Number(coreBuilding.upgrade_duration_minutes) / 60} giờ` : `${coreBuilding.upgrade_duration_minutes} phút`}
+                      </span>
+                      <span className="world-tier-warn">
+                        ⚠ Lưu ý: Khi hoàn tất nâng Nhà Chính lên Cấp {coreBuilding.next_level}, toàn bộ Quái/Thực vật/Phiến quân ngoài vùng sẽ mạnh thêm +{nextEnemyScale}% và mở khóa sinh vật bậc cao mới.
+                      </span>
+                      <strong>Chi phí:</strong>
+                      <span>
+                        {coreItems.map(x => <span key={x.id} className={x.have < x.qty ? 'cost-shortage' : ''}>{itemName(x.id)} ×{x.qty} ({x.have})</span>)}
+                        {corePower > 0 && <span className={Number(res.power) < corePower ? 'cost-shortage' : ''}>Điện ×{corePower} ({res.power})</span>}
+                      </span>
+                    </div>
+                  )}
+                  {activeUpgrade?.target_id === 'command_core' && (
+                    <div className="station-job-banner">
+                      <strong>ĐANG NÂNG CẤP NHÀ CHÍNH → WORLD CẤP {activeUpgrade.target_level}</strong>
+                      <span>Còn {formatCountdown(Number(activeUpgrade.finishes_at_utc_ms), nowMs)}{formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms) - nowMs, timeScale) ? ` · ${formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms) - nowMs, timeScale)} ở ${timeScale}x` : ''}</span>
+                      <progress max="100" value={Math.min(100, Math.max(0, ((nowMs - Number(activeUpgrade.started_at_utc_ms)) / (Number(activeUpgrade.finishes_at_utc_ms) - Number(activeUpgrade.started_at_utc_ms))) * 100))} />
+                    </div>
+                  )}
+                  <div className="inline-actions">
+                    {!confirmCoreUpgrade ? (
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={Boolean(coreReason) || busyKey === coreUpgradeKey}
+                        onClick={() => setConfirmCoreUpgrade(true)}
+                      >
+                        {coreIsMax ? `Đã đạt World Cấp ${maxBuildingLevel}` : `Nâng cấp Nhà Chính → World Cấp ${coreBuilding.next_level}`}
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-danger"
+                          disabled={Boolean(coreReason) || busyKey === coreUpgradeKey}
+                          onClick={async () => {
+                            setConfirmCoreUpgrade(false);
+                            await onAction(
+                              coreUpgradeKey,
+                              '/api/actions/station/building',
+                              { action: 'upgrade', buildingId: 'command_core' },
+                              `Đã khởi công nâng Trung Tâm Chỉ Huy lên World Cấp ${coreBuilding.next_level}.`
+                            );
+                          }}
+                        >
+                          Xác nhận nâng World Cấp {coreBuilding.next_level} (Địch +{nextEnemyScale}%)
+                        </button>
+                        <button type="button" className="btn" onClick={() => setConfirmCoreUpgrade(false)}>
+                          Hủy
+                        </button>
+                      </>
+                    )}
+                    {coreReason && <small className="action-lock-reason">{coreReason}</small>}
+                  </div>
+                </article>
+              );
+            })()}
+
             <div className="section-toolbar">
-              <h2>Công trình Trạm 09 ({builtCount}/{totalBuildings} đang vận hành)</h2>
+              <h2>Công trình Trạm 09 ({builtCount}/{totalBuildings} đang vận hành · Trần hiện tại Cấp {worldTier}/{maxBuildingLevel})</h2>
             </div>
 
             {Boolean(res.power_stasis) && (
@@ -846,53 +1001,27 @@ export function ActivityDossier({
             )}
 
             <div className="cards-grid">
-              {(data.station.buildings ?? []).map((b: any) => {
+              {otherBuildings.map((b: any) => {
                 const def = buildingCat[b.building_id];
                 const name = def?.name || 'Công trình';
                 const upgradeKey = `upgrade-${b.building_id}`;
                 const repairKey = `repair-${b.building_id}`;
                 const levelNum = Number(b.level);
                 const isNotBuilt = levelNum <= 0;
-                const isMax = levelNum >= 4;
+                const isMax = levelNum >= maxBuildingLevel;
+                const requiresCoreLv = b.requires_command_core_level ? Number(b.requires_command_core_level) : null;
                 const upgradeCost=b.upgrade_cost??null;
                 const upgradeItems=Object.entries(upgradeCost?.items??{}).map(([id,qty])=>({id,qty:Number(qty),have:inventoryMap.get(id)??0}));
                 const upgradeShortages=upgradeItems.filter(x=>x.have<x.qty);
                 const upgradePower=Number(upgradeCost?.power??0);
                 const lockedByActiveUpgrade=Boolean(activeUpgrade&&activeUpgrade.target_id!==b.building_id);const activeUpgradeRemaining=activeUpgrade?formatCountdown(Number(activeUpgrade.finishes_at_utc_ms),nowMs):'';const activeUpgradeReal=activeUpgrade?formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale):'';
-                const upgradeReason=isMax?'Đã đạt cấp tối đa 4/4.':lockedByActiveUpgrade?`Đang thi công ${buildingCat[activeUpgrade.target_id]?.name||activeUpgrade.meta?.building_name||activeUpgrade.target_id} — còn ${activeUpgradeRemaining}${activeUpgradeReal?` (${activeUpgradeReal} ở ${timeScale}x)`:''}.`:activeUpgrade?'Công trình này đang được thi công.':res.power_stasis?'Tê liệt Điện đang khóa xây/nâng cấp.':upgradeShortages.length?`Thiếu ${upgradeShortages.map(x=>`${itemName(x.id)} ×${x.qty-x.have}`).join(', ')}.`:Number(res.power)<upgradePower?`Thiếu Điện: cần ${upgradePower}, hiện có ${res.power}.`:null;
+                const upgradeReason=isMax?`Đã đạt cấp tối đa ${maxBuildingLevel}/${maxBuildingLevel}.`:requiresCoreLv?`Cần nâng Trung Tâm Chỉ Huy lên Cấp ${requiresCoreLv} trước.`:lockedByActiveUpgrade?`Đang thi công ${buildingCat[activeUpgrade.target_id]?.name||activeUpgrade.meta?.building_name||activeUpgrade.target_id} — còn ${activeUpgradeRemaining}${activeUpgradeReal?` (${activeUpgradeReal} ở ${timeScale}x)`:''}.`:activeUpgrade?'Công trình này đang được thi công.':res.power_stasis?'Tê liệt Điện đang khóa xây/nâng cấp.':upgradeShortages.length?`Thiếu ${upgradeShortages.map(x=>`${itemName(x.id)} ×${x.qty-x.have}`).join(', ')}.`:Number(res.power)<upgradePower?`Thiếu Điện: cần ${upgradePower}, hiện có ${res.power}.`:null;
                 const repairCost=b.repair_cost??null;
                 const repairItems=Object.entries(repairCost?.items??{}).map(([id,qty])=>({id,qty:Number(qty),have:inventoryMap.get(id)??0}));
                 const repairShortages=repairItems.filter(x=>x.have<x.qty);
                 const repairPower=Number(repairCost?.power??0);
                 const repairReason=repairShortages.length?`Thiếu ${repairShortages.map(x=>`${itemName(x.id)} ×${x.qty-x.have}`).join(', ')}.`:Number(res.power)<repairPower?`Thiếu Điện: cần ${repairPower}, hiện có ${res.power}.`:null;
-                const effectLabels:Record<string,string>={
-                  water_per_day:'Nước/ngày',
-                  food_per_day:'Lương thực/ngày',
-                  power_per_day:'Điện/ngày',
-                  defense_per_day:'Phòng thủ hồi/ngày',
-                  power_upkeep_per_day:'Tải điện/ngày',
-                  hidden_signal_bonus_pct:'Tín hiệu bí mật',
-                  wanderer_chance_bonus_pct:'Tỷ lệ người xin trú',
-                  rad_clean_per_hour:'Khử xạ/giờ',
-                  max_recipe_tier:'Cấp công thức tối đa',
-                  defense_max_bonus:'Trần Phòng thủ',
-                  repair_discount_pct:'Giảm chi phí sửa chữa',
-                  resident_capacity_bonus:'Chỗ ở Cư dân',
-                  community_trust_per_day:'Niềm tin cộng đồng/ngày',
-                  scavenger_capacity_bonus:'Quân số Scavenger',
-                  passive_stamina_per_hour_bonus:'Hồi Thể lực tại Trạm/giờ',
-                  passive_hp_per_hour_bonus:'Hồi Máu tại Trạm/giờ',
-                  med_heal_bonus_pct:'Hiệu quả thuốc/sơ cứu',
-                  resource_cap_bonus:'Trần kho Nước/Lương/Điện',
-                };
-                const effectText=Object.entries(b.next_effects??{}).filter(([,v]:any)=>Number(v.delta)!==0).map(([key,v]:any)=>{
-                  if(key==='unlock_tier')return `Mở khóa khu vực cấp ${v.to}`;
-                  if(key==='max_recipe_tier')return `Mở khóa công thức cấp ${v.to}`;
-                  if(key==='unlimited_resident_cap')return 'Mở KHÔNG GIỚI HẠN chỗ ở Cư dân';
-                  if(key==='unlimited_scavenger_cap')return 'Mở KHÔNG GIỚI HẠN quân số Scavenger';
-                  if(key==='power_upkeep_per_day')return `Tải điện -${v.delta}/ngày`;
-                  return `${effectLabels[key]??key} ${Number(v.delta)>0?'+':''}${v.delta}${key.includes('_pct')?'%':''}`;
-                }).join(' · ')||'Không có hiệu quả tăng thêm';
+                const effectText=formatEffectText(b.next_effects);
                 return (
                   <article className={`folio-entry building-card ${isNotBuilt ? 'is-unbuilt' : ''}`} key={b.building_id}>
                     <SketchFrame category="buildings" id={b.building_id} title={name} compact />
@@ -900,7 +1029,7 @@ export function ActivityDossier({
                       <div className="card-head">
                         <h3>{name}</h3>
                         <span className={`stamp ${isNotBuilt ? '' : 'stamp-steel'}`}>
-                          {isNotBuilt ? 'CHƯA XÂY' : `Cấp ${b.level}/4`}
+                          {isNotBuilt ? 'CHƯA XÂY' : `Cấp ${b.level}/${maxBuildingLevel}`}
                         </span>
                       </div>
                       <p className="meta-line">
@@ -909,7 +1038,7 @@ export function ActivityDossier({
                       </p>
                       {!isMax && <div className="upgrade-preview"><strong>{isNotBuilt ? 'Xây Cấp 1:' : `Cấp ${b.next_level}:`}</strong><span>{effectText} · {Number(b.upgrade_duration_minutes)>=60?`${Number(b.upgrade_duration_minutes)/60} giờ`:`${b.upgrade_duration_minutes} phút`}</span><strong>Chi phí:</strong><span>{upgradeItems.map(x=><span key={x.id} className={x.have<x.qty?'cost-shortage':''}>{itemName(x.id)} ×{x.qty} ({x.have})</span>)}{upgradePower>0&&<span className={Number(res.power)<upgradePower?'cost-shortage':''}>Điện ×{upgradePower} ({res.power})</span>}</span></div>}
                       {activeUpgrade?.target_id===b.building_id&&<div className="station-job-banner"><strong>{activeUpgrade.target_level === 1 ? 'ĐANG XÂY DỰNG · CẤP 1' : `ĐANG THI CÔNG NÂNG CẤP · CẤP ${activeUpgrade.target_level}`}</strong><span>Còn {formatCountdown(Number(activeUpgrade.finishes_at_utc_ms),nowMs)}{formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale)?` · ${formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale)} ở ${timeScale}x`:''}</span><progress max="100" value={Math.min(100,Math.max(0,((nowMs-Number(activeUpgrade.started_at_utc_ms))/(Number(activeUpgrade.finishes_at_utc_ms)-Number(activeUpgrade.started_at_utc_ms)))*100))}/></div>}
-                      {isMax && <p className="muted">Công trình đã đạt cấp tối đa 4/4.</p>}
+                      {isMax && <p className="muted">Công trình đã đạt cấp tối đa {maxBuildingLevel}/{maxBuildingLevel}.</p>}
                       <div className="inline-actions">
                         <button
                           type="button"
@@ -924,7 +1053,7 @@ export function ActivityDossier({
                             )
                           }
                         >
-                          {isMax ? 'Đã tối đa' : res.power_stasis ? 'Khóa do Tê liệt' : upgradeShortages.length||Number(res.power)<upgradePower ? 'Thiếu vật tư' : isNotBuilt ? 'Xây dựng' : 'Nâng cấp'}
+                          {isMax ? 'Đã tối đa' : requiresCoreLv ? `Cần Nhà Chính Cấp ${requiresCoreLv}` : res.power_stasis ? 'Khóa do Tê liệt' : upgradeShortages.length||Number(res.power)<upgradePower ? 'Thiếu vật tư' : isNotBuilt ? 'Xây dựng' : 'Nâng cấp'}
                         </button>
                         {upgradeReason && <small className="action-lock-reason">{upgradeReason}</small>}
                         {!isNotBuilt && b.condition !== 'INTACT' && (<>
@@ -958,7 +1087,7 @@ export function ActivityDossier({
 
         {activeTab === 'craft' && (
           <div className="tab-section crafting-tab">
-            <div className="section-toolbar"><h2>Xưởng chế tạo · Bàn cấp {workbenchLevel}/4</h2></div>
+            <div className="section-toolbar"><h2>Xưởng chế tạo · Bàn cấp {workbenchLevel}/{data.station?.max_building_level ?? 10}</h2></div>
             {activeCraft&&<div className="station-job-banner"><strong>XƯỞNG ĐANG CHẾ TẠO · {RECIPE_LABELS[activeCraft.target_id]||itemName(activeCraft.meta?.output_item||activeCraft.target_id)}</strong><span>Còn {formatCountdown(Number(activeCraft.finishes_at_utc_ms),nowMs)}{formatRealRemaining(Number(activeCraft.finishes_at_utc_ms)-nowMs,timeScale)?` · ${formatRealRemaining(Number(activeCraft.finishes_at_utc_ms)-nowMs,timeScale)} ở ${timeScale}x`:''}</span><progress max="100" value={Math.min(100,Math.max(0,((nowMs-Number(activeCraft.started_at_utc_ms))/(Number(activeCraft.finishes_at_utc_ms)-Number(activeCraft.started_at_utc_ms)))*100))}/></div>}
             <div className="ledger-section">
               <div className="inventory-head-row">
@@ -1153,17 +1282,17 @@ export function ActivityDossier({
             <h2>Đội ngũ Trạm 09</h2>
             <div className="roster-capacity-banner" role="region" aria-label="Sức chứa nhân sự và cách mở rộng">
               <div>
-                <strong>Scavenger: {livingScavengers.length}/{data.recruitment?.unlimited ? '∞' : (data.recruitment?.max_living ?? 6)}</strong>
-                <span className="muted"> · {data.recruitment?.unlimited ? 'Doanh Trại Cấp 4 — Không giới hạn quân số.' : 'Mặc định 6 người · Xây & nâng Doanh Trại Thực Địa (Tab Trạm 09) lên 9 → 12 → 18 → ∞ ở Cấp 4.'}</span>
+                <strong>Scavenger: {livingScavengers.length}/{data.recruitment?.max_living ?? 3}</strong>
+                <span className="muted"> · Khởi đầu 2/3 người · Xây &amp; nâng Doanh Trại Thực Địa (Cấp 1→10, theo cấp Nhà Chính) mở rộng tới tối đa 24 Scavenger.</span>
               </div>
               <div>
-                <strong>Cư dân Trạm: {data.community?.living_count ?? 0}/{data.community?.unlimited_capacity ? '∞' : (data.community?.capacity ?? 4)}</strong>
-                <span className="muted"> · {data.community?.unlimited_capacity ? 'Khu Trú Ẩn Cấp 4 — Không giới hạn chỗ ở.' : 'Mặc định 4 người · Xây & nâng Khu Trú Ẩn Dân Cư (Tab Trạm 09) lên 8 → 12 → 18 → ∞ ở Cấp 4; bấm "Phát sóng gọi dân" trên thanh đầu để gọi thêm.'}</span>
+                <strong>Cư dân Trạm: {data.community?.living_count ?? 0}/{data.community?.capacity ?? 6}</strong>
+                <span className="muted"> · Tỷ lệ chuẩn 1:3 (khởi đầu 6/6) · Xây &amp; nâng Khu Trú Ẩn Dân Cư (Cấp 1→10) tới tối đa 72 Cư dân; bấm &ldquo;Phát sóng gọi dân&rdquo; trên thanh đầu để gọi thêm.</span>
               </div>
             </div>
             <div className="roster-subtabs" role="tablist" aria-label="Hồ sơ đội ngũ">
-              <button type="button" role="tab" aria-selected={rosterView==='active'} className={rosterView==='active'?'is-active':''} onClick={()=>setRosterView('active')}>Đội hình hiện tại ({livingScavengers.length}/{data.recruitment?.unlimited ? '∞' : (data.recruitment?.max_living ?? 6)})</button>
-              <button type="button" role="tab" aria-selected={rosterView==='residents'} className={rosterView==='residents'?'is-active':''} onClick={()=>setRosterView('residents')}>Cư dân Trạm ({data.community?.living_count??0}/{data.community?.unlimited_capacity ? '∞' : (data.community?.capacity??4)}){(data.community?.wanderer_arrivals?.length??0)>0?` · +${data.community.wanderer_arrivals.length}`:''}</button>
+              <button type="button" role="tab" aria-selected={rosterView==='active'} className={rosterView==='active'?'is-active':''} onClick={()=>setRosterView('active')}>Đội hình hiện tại ({livingScavengers.length}/{data.recruitment?.max_living ?? 3})</button>
+              <button type="button" role="tab" aria-selected={rosterView==='residents'} className={rosterView==='residents'?'is-active':''} onClick={()=>setRosterView('residents')}>Cư dân Trạm ({data.community?.living_count??0}/{data.community?.capacity??6}){(data.community?.wanderer_arrivals?.length??0)>0?` · +${data.community.wanderer_arrivals.length}`:''}</button>
               <button type="button" role="tab" aria-selected={rosterView==='recruit'} className={rosterView==='recruit'?'is-active':''} onClick={()=>setRosterView('recruit')}>Ứng viên chiêu mộ ({recruitCandidates.length})</button>
               <button type="button" role="tab" aria-selected={rosterView==='legacy'} className={`${rosterView==='legacy'?'is-active':''} ${deceasedScavengers.length?'has-deceased':''}`} onClick={()=>setRosterView('legacy')}>Di sản · Đã hy sinh ({deceasedScavengers.length})</button>
             </div>
@@ -1243,7 +1372,7 @@ export function ActivityDossier({
                       <div>
                         <h3>Cộng đồng Boong-ke Trạm 09</h3>
                         <p className="meta-line">
-                          Sĩ số: <strong>{community.living_count}/{community.unlimited_capacity ? '∞' : community.capacity}</strong> chỗ ở ({community.unlimited_capacity ? 'Không giới hạn — Khu Trú Ẩn Cấp 4' : 'Xây/nâng Khu Trú Ẩn Dân Cư để mở rộng, Cấp 4 không giới hạn'}) · Bảo vệ thủ Trạm: <strong>{community.assigned_guard_count}</strong>
+                          Sĩ số: <strong>{community.living_count}/{community.capacity}</strong> chỗ ở (Xây/nâng Khu Trú Ẩn Dân Cư Cấp 1–10, tối đa 72 cư dân · tỷ lệ 1:3) · Bảo vệ thủ Trạm: <strong>{community.assigned_guard_count}</strong>
                         </p>
                       </div>
                       <span className="stamp stamp-ok">REALCHILL · AN TOÀN OFFLINE</span>
@@ -1338,7 +1467,7 @@ export function ActivityDossier({
                   </div>
                 </section>
               );
-            })() : rosterView==='recruit' ? <section className="recruit-pool" aria-label="Ứng viên chiêu mộ"><div className="recruit-pool-heading"><div><h3>Ứng viên chiêu mộ · Trạm Radio</h3><p>Làm mới đợt ứng viên sau: <strong>{poolCountdown}</strong></p></div><span className="stamp stamp-steel">{recruitCandidates.length} HỒ SƠ</span></div><p className="recruit-capacity">Quân số: <strong>{livingScavengers.length}/{data.recruitment?.unlimited ? '∞' : (data.recruitment?.max_living??6)} người còn sống</strong> · {data.recruitment?.unlimited ? 'Doanh Trại Cấp 4 — Không giới hạn quân số' : 'Xây/nâng Doanh Trại Thực Địa để mở rộng (Cấp 4 không giới hạn)'} · Chi phí lấy từ kho Trạm.</p>{recruitCandidates.length===0?<p className="muted">Đợt hiện tại đã được tiếp nhận hết. Hồ sơ mới sau {poolCountdown}.</p>:<div className="candidate-grid">{recruitCandidates.map((candidate:any)=>{const cost=candidate.cost??{water:0,food:0,items:{}};const missingItems=Object.entries(cost.items??{}).filter(([id,qty])=>(inventoryMap.get(id)??0)<Number(qty));const missingResources=[Number(res.water)<Number(cost.water)?`Thiếu Nước: cần ${cost.water}, có ${res.water}`:'',Number(res.food)<Number(cost.food)?`Thiếu Lương thực: cần ${cost.food}, có ${res.food}`:''].filter(Boolean);const blocked:string[]=[];if(!data.recruitment?.unlimited && livingScavengers.length>=(data.recruitment?.max_living??6))blocked.push(`Đã đầy quân số (${livingScavengers.length}/${data.recruitment?.max_living??6}) — xây/nâng Doanh Trại Thực Địa để mở rộng.`);if(res.water_stasis)blocked.push('Tê liệt Nước khóa tiếp nhận.');if(res.food_stasis)blocked.push('Tê liệt Lương thực khóa tiếp nhận.');blocked.push(...missingResources);if(missingItems.length)blocked.push(`Thiếu ${missingItems.map(([id,qty])=>`${itemName(id)} ×${Number(qty)-(inventoryMap.get(id)??0)}`).join(', ')}.`);const reqKey=`recruit-${candidate.id}`;const cRar=String(candidate.rarity||'R');const cPerks:string[]=candidate.perks??[];return <article className="candidate-card dossier-sheet" key={candidate.id}><SketchFrame category="scavengers" id={candidate.portrait_key || candidate.id} fallbackId={candidate.background_id} title={candidate.name} subtitle={bgCat[candidate.background_id]?.name||'Ứng viên'} compact/><div className="candidate-details"><div className="card-head"><div className="name-with-rarity"><span className={`rarity-badge rarity-${cRar.toLowerCase()}`}>{cRar}</span><h3>{candidate.name}</h3></div><span className="stamp stamp-steel">ỨNG VIÊN</span></div><p><strong>Giới tính:</strong> {candidate.gender==='female'?'Nữ':'Nam'} · <strong>Nghề:</strong> {bgCat[candidate.background_id]?.name||candidate.background_id} · <strong>Tính cách:</strong> {(candidate.traits??[]).map((t:string)=>TRAIT_LABELS[t]||t).join(', ')}</p><p>{candidate.intro}</p><div className="candidate-stats">Máu {candidate.stats.hp}/{candidate.stats.max_hp??100} · Thể lực {candidate.stats.stamina}/{candidate.stats.max_stamina??100} · Lực {candidate.stats.base_combat_power??20} · {formatSpeedLabel(candidate.stats.speed_pct??0)} · Loot +{candidate.stats.loot_bonus_pct??0}%</div>{cPerks.length>0&&<div className="candidate-perks"><strong>Nội tại:</strong> {cPerks.map(pid=>perkCat[pid]?.name||pid).join(', ')}</div>}<div className="candidate-cost"><strong>Chi phí tiếp nhận:</strong><span className={Number(res.water)<Number(cost.water)?'cost-shortage':''}>Nước ×{cost.water} (có {res.water})</span><span className={Number(res.food)<Number(cost.food)?'cost-shortage':''}>Lương thực ×{cost.food} (có {res.food})</span>{Object.entries(cost.items??{}).map(([id,qty])=><span key={id} className={(inventoryMap.get(id)??0)<Number(qty)?'cost-shortage':''}>{itemName(id)} ×{qty} (có {inventoryMap.get(id)??0})</span>)}</div><button type="button" className="btn btn-primary" disabled={Boolean(blocked.length)||busyKey===reqKey} onClick={()=>onAction(reqKey,'/api/actions/station/recruit',{candidateId:candidate.id},`Đã tiếp nhận ${candidate.name} vào Trạm 09.`)}>{busyKey===reqKey?'Đang tiếp nhận...':'Tiếp nhận vào Trạm'}</button><small className={blocked.length?'action-lock-reason':'recruit-hint'}>{busyKey===reqKey?'Đang xử lý yêu cầu...':blocked.length?blocked.join(' '):'Đủ điều kiện tiếp nhận ứng viên.'}</small></div></article>})}</div>}</section> : <section className="legacy-grid" aria-label="Hồ sơ tưởng niệm">
+            })() : rosterView==='recruit' ? <section className="recruit-pool" aria-label="Ứng viên chiêu mộ"><div className="recruit-pool-heading"><div><h3>Ứng viên chiêu mộ · Trạm Radio</h3><p>Làm mới đợt ứng viên sau: <strong>{poolCountdown}</strong></p></div><span className="stamp stamp-steel">{recruitCandidates.length} HỒ SƠ</span></div><p className="recruit-capacity">Quân số: <strong>{livingScavengers.length}/{data.recruitment?.max_living??3} người còn sống</strong> · Xây/nâng Doanh Trại Thực Địa (Cấp 1–10, tối đa 24 Scavenger) · Chi phí lấy từ kho Trạm.</p>{recruitCandidates.length===0?<p className="muted">Đợt hiện tại đã được tiếp nhận hết. Hồ sơ mới sau {poolCountdown}.</p>:<div className="candidate-grid">{recruitCandidates.map((candidate:any)=>{const cost=candidate.cost??{water:0,food:0,items:{}};const missingItems=Object.entries(cost.items??{}).filter(([id,qty])=>(inventoryMap.get(id)??0)<Number(qty));const missingResources=[Number(res.water)<Number(cost.water)?`Thiếu Nước: cần ${cost.water}, có ${res.water}`:'',Number(res.food)<Number(cost.food)?`Thiếu Lương thực: cần ${cost.food}, có ${res.food}`:''].filter(Boolean);const blocked:string[]=[];if(livingScavengers.length>=(data.recruitment?.max_living??3))blocked.push(`Đã đầy quân số (${livingScavengers.length}/${data.recruitment?.max_living??3}) — xây/nâng Doanh Trại Thực Địa để mở rộng.`);if(res.water_stasis)blocked.push('Tê liệt Nước khóa tiếp nhận.');if(res.food_stasis)blocked.push('Tê liệt Lương thực khóa tiếp nhận.');blocked.push(...missingResources);if(missingItems.length)blocked.push(`Thiếu ${missingItems.map(([id,qty])=>`${itemName(id)} ×${Number(qty)-(inventoryMap.get(id)??0)}`).join(', ')}.`);const reqKey=`recruit-${candidate.id}`;const cRar=String(candidate.rarity||'R');const cPerks:string[]=candidate.perks??[];return <article className="candidate-card dossier-sheet" key={candidate.id}><SketchFrame category="scavengers" id={candidate.portrait_key || candidate.id} fallbackId={candidate.background_id} title={candidate.name} subtitle={bgCat[candidate.background_id]?.name||'Ứng viên'} compact/><div className="candidate-details"><div className="card-head"><div className="name-with-rarity"><span className={`rarity-badge rarity-${cRar.toLowerCase()}`}>{cRar}</span><h3>{candidate.name}</h3></div><span className="stamp stamp-steel">ỨNG VIÊN</span></div><p><strong>Giới tính:</strong> {candidate.gender==='female'?'Nữ':'Nam'} · <strong>Nghề:</strong> {bgCat[candidate.background_id]?.name||candidate.background_id} · <strong>Tính cách:</strong> {(candidate.traits??[]).map((t:string)=>TRAIT_LABELS[t]||t).join(', ')}</p><p>{candidate.intro}</p><div className="candidate-stats">Máu {candidate.stats.hp}/{candidate.stats.max_hp??100} · Thể lực {candidate.stats.stamina}/{candidate.stats.max_stamina??100} · Lực {candidate.stats.base_combat_power??20} · {formatSpeedLabel(candidate.stats.speed_pct??0)} · Loot +{candidate.stats.loot_bonus_pct??0}%</div>{cPerks.length>0&&<div className="candidate-perks"><strong>Nội tại:</strong> {cPerks.map(pid=>perkCat[pid]?.name||pid).join(', ')}</div>}<div className="candidate-cost"><strong>Chi phí tiếp nhận:</strong><span className={Number(res.water)<Number(cost.water)?'cost-shortage':''}>Nước ×{cost.water} (có {res.water})</span><span className={Number(res.food)<Number(cost.food)?'cost-shortage':''}>Lương thực ×{cost.food} (có {res.food})</span>{Object.entries(cost.items??{}).map(([id,qty])=><span key={id} className={(inventoryMap.get(id)??0)<Number(qty)?'cost-shortage':''}>{itemName(id)} ×{qty} (có {inventoryMap.get(id)??0})</span>)}</div><button type="button" className="btn btn-primary" disabled={Boolean(blocked.length)||busyKey===reqKey} onClick={()=>onAction(reqKey,'/api/actions/station/recruit',{candidateId:candidate.id},`Đã tiếp nhận ${candidate.name} vào Trạm 09.`)}>{busyKey===reqKey?'Đang tiếp nhận...':'Tiếp nhận vào Trạm'}</button><small className={blocked.length?'action-lock-reason':'recruit-hint'}>{busyKey===reqKey?'Đang xử lý yêu cầu...':blocked.length?blocked.join(' '):'Đủ điều kiện tiếp nhận ứng viên.'}</small></div></article>})}</div>}</section> : <section className="legacy-grid" aria-label="Hồ sơ tưởng niệm">
               {deceasedScavengers.length===0?<p className="muted">Chưa có nhân sự hy sinh. Mong rằng hồ sơ này sẽ luôn trống.</p>:deceasedScavengers.map((f:any)=><article className="legacy-card dossier-sheet" key={f.id}><SketchFrame category="scavengers" id={f.portrait_key || f.id} fallbackId={f.background_id} title={f.name} subtitle={bgCat[f.background_id]?.name||'Nhân sự'} compact/><div className="legacy-content"><div className="card-head"><h3>{f.name}</h3><span className="stamp stamp-danger">ĐÃ HY SINH</span></div><p><strong>Nghề nghiệp:</strong> {bgCat[f.background_id]?.name||'Nhân sự'}</p><p><strong>Nơi tử nạn:</strong> {f.zone_name||'Chưa xác định'}</p><p><strong>Thời điểm:</strong> {f.died_at_utc_ms?formatDayClock(Number(f.died_at_utc_ms)):'Chưa ghi nhận'}</p><p><strong>Chuyến đi cuối:</strong> {f.cause||f.last_trip||'Chưa rõ nguyên nhân'}</p><p><strong>Nguyên nhân / ghi nhận:</strong> {f.last_trip||'Không có báo cáo chi tiết'}</p><div className="legacy-beacon"><strong>Di vật:</strong> {f.beacon?.recovered?'Đã thu hồi về kho Trạm 09':f.beacon?.active?<>Đang phát tín hiệu tại {f.zone_name}: {(f.gear??[]).map((g:any)=>localizeGearName(g.name)).join(', ')||'không còn trang bị' } — cử người tới để thu hồi.</>:'Không còn tín hiệu di vật.'}</div></div></article>)}
             </section>}
           </div>
@@ -1560,6 +1689,115 @@ export function ActivityDossier({
 
         {activeTab === 'world' && (
           <div className="tab-section">
+            {(() => {
+              const bestiary = data.bestiary ?? { discovered_count: 0, total_count: 12, ranks: {}, entries: [] };
+              const allEntries: any[] = bestiary.entries ?? [];
+              const shownEntries = bestiaryFilter === 'ALL' ? allEntries : allEntries.filter((x: any) => x.threat_system === bestiaryFilter);
+              const threatGroupName: Record<string, string> = {
+                mutant_beast: 'Thú Biến Dị',
+                mutant_flora: 'Thực Vật Biến Dị',
+                roaming_raiders: 'Phiến Quân',
+              };
+              const rankMeta = bestiary.ranks ?? data.catalogs?.bestiary_ranks ?? {};
+              return (
+                <section id="bestiary-section" className="bestiary-sheet dossier-sheet" aria-label="Sổ Tay Sinh Vật và Địch Thủ">
+                  <div className="card-head">
+                    <div>
+                      <h2>Sổ Tay Sinh Vật &amp; Địch Thủ</h2>
+                      <p className="meta-line">
+                        Ghi nhận thực địa theo cơ chế Sương mù (Fog-of-War): chỉ mở hồ sơ đặc tính, điểm yếu và vật phẩm rơi sau khi đội Scavenger chạm trán ngoài thực địa.
+                      </p>
+                    </div>
+                    <span className="stamp stamp-steel">ĐÃ KHÁM PHÁ {bestiary.discovered_count}/{bestiary.total_count}</span>
+                  </div>
+                  <div className="supply-filter-bar" role="tablist" aria-label="Lọc chủng loại Sổ Tay">
+                    {(
+                      [
+                        { id: 'ALL', label: `Tất cả (${allEntries.length})` },
+                        { id: 'mutant_beast', label: `Thú Biến Dị (${allEntries.filter((e: any) => e.threat_system === 'mutant_beast').length})` },
+                        { id: 'mutant_flora', label: `Thực Vật Biến Dị (${allEntries.filter((e: any) => e.threat_system === 'mutant_flora').length})` },
+                        { id: 'roaming_raiders', label: `Phiến Quân (${allEntries.filter((e: any) => e.threat_system === 'roaming_raiders').length})` },
+                      ] as const
+                    ).map(tab => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={bestiaryFilter === tab.id}
+                        className={`btn btn-sm supply-filter-btn ${bestiaryFilter === tab.id ? 'is-active' : ''}`}
+                        onClick={() => setBestiaryFilter(tab.id)}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="bestiary-grid">
+                    {shownEntries.map((sp: any) => {
+                      const groupLabel = threatGroupName[sp.threat_system] || sp.threat_system;
+                      if (!sp.discovered) {
+                        return (
+                          <article className="bestiary-card is-locked" key={sp.id}>
+                            <div className="bestiary-locked-art" aria-hidden="true">
+                              <span>?</span>
+                            </div>
+                            <div className="bestiary-card-body">
+                              <div className="card-head">
+                                <h3>??? · Chưa ghi nhận</h3>
+                                <span className="stamp">{groupLabel}</span>
+                              </div>
+                              <p className="meta-line">Xuất hiện từ World Cấp {sp.min_world_tier}</p>
+                              <p className="muted">Chưa có dữ liệu thực địa. Hãy cử Scavenger thám hiểm để khám phá chủng loài, đặc tính và điểm yếu.</p>
+                            </div>
+                          </article>
+                        );
+                      }
+                      const rankObj = sp.highest_rank_seen ? rankMeta[sp.highest_rank_seen] : null;
+                      const rankLabel = rankObj
+                        ? (sp.threat_system === 'roaming_raiders' ? rankObj.raider_label : rankObj.label)
+                        : sp.highest_rank_seen;
+                      return (
+                        <article className="bestiary-card is-discovered" key={sp.id}>
+                          <SketchFrame
+                            category="bestiary"
+                            id={sp.id}
+                            fallbackId={sp.threat_system}
+                            title={sp.name}
+                            subtitle={groupLabel}
+                            compact
+                          />
+                          <div className="bestiary-card-body">
+                            <div className="card-head">
+                              <h3>{sp.name}</h3>
+                              <span className="stamp stamp-steel">{groupLabel}</span>
+                            </div>
+                            <p className="meta-line">
+                              World Cấp {sp.min_world_tier}+ · Lực nền <strong>{sp.base_power}</strong> · Gặp <strong>{sp.encounters_count}</strong> · Hạ <strong>{sp.defeats_count}</strong>
+                              {rankLabel ? <> · Cao nhất: <strong>{rankLabel}</strong></> : null}
+                            </p>
+                            <p className="card-desc">{sp.lore}</p>
+                            {sp.traits?.length > 0 && (
+                              <ul className="bestiary-traits">
+                                {sp.traits.map((t: string, idx: number) => <li key={idx}>{t}</li>)}
+                              </ul>
+                            )}
+                            <p className="bestiary-weakness"><strong>Điểm yếu:</strong> {sp.weakness}</p>
+                            <p className="meta-line"><strong>Địa bàn:</strong> {sp.habitat}</p>
+                            {sp.drop_names?.length > 0 && (
+                              <div className="scav-chip-row">
+                                {sp.drop_names.map((dn: string, idx: number) => (
+                                  <span key={idx} className="scav-chip is-bonus">{dn}</span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })()}
+
             <section id="supply-ledger-section" className="supply-ledger-sheet dossier-sheet" aria-label="Sổ Kiểm Kê Vật Tư và Tài Nguyên">
               <div className="card-head">
                 <h2>Sổ Kiểm Kê Vật Tư &amp; Tài Nguyên</h2>

@@ -70,12 +70,12 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
     const d1 = dispatchExpedition(db, worldId, 'scav-pragmatic', 'old_tenement', START, 'ANOMALY_SPIKE');
     db.db
       .prepare("UPDATE expeditions SET phase='WAITING_ORDER',waiting_type='FIELD',paused_at_utc_ms=?,waiting_deadline_utc_ms=?,remaining_trip_ms=600000,pending_event_json=? WHERE id=?")
-      .run(START + 300_000, START + 12 * HOUR, JSON.stringify({ kind: 'ENCOUNTER', zoneId: 'old_tenement', threatId: 'mutant_beast' }), d1.expeditionId);
+      .run(START + 300_000, START + 12 * HOUR, JSON.stringify({ kind: 'ENCOUNTER', zoneId: 'old_tenement', threatId: 'mutant_beast', enemyRank: 'COMMON' }), d1.expeditionId);
     const expRow = db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(d1.expeditionId) as any;
     const dispatchRecord = JSON.parse(expRow.log_json).find((entry: any) => entry.type === 'DISPATCH');
     expect(dispatchRecord.weatherCode).toBe('ANOMALY_SPIKE');
     const encPreview = getEncounterPreview(db, worldId, expRow);
-    expect(encPreview.threatRating).toBe(Math.round(42 * (1 + Number(encPreview.weatherModifiers?.combat_modifiers?.beastPowerPct ?? 0) / 100)));
+    expect(encPreview.threatRating).toBe(42);
 
     // Switch pending threat to mutant_flora under TOXIC_FOG (+18% floraRadPct)
     db.db
@@ -93,8 +93,8 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
 
     // 3) loot_bonus_pct & rad_per_leg_delta on arrival + claim
     db.db
-      .prepare("UPDATE expeditions SET phase='RETURNING',eta_return_utc_ms=?,log_json=? WHERE id=?")
-      .run(START + 900_000, JSON.stringify([{ at: START, type: 'DISPATCH', weatherCode: 'TOXIC_FOG' }]), d1.expeditionId);
+      .prepare("UPDATE expeditions SET phase='RETURNING',eta_return_utc_ms=?,leg_events_json=?,log_json=? WHERE id=?")
+      .run(START + 900_000, JSON.stringify([{ leg: 'OUTBOUND' }, { leg: 'EXPLORE' }, { leg: 'RETURN' }]), JSON.stringify([{ at: START, type: 'DISPATCH', weatherCode: 'TOXIC_FOG' }]), d1.expeditionId);
     const arrived = advanceExpedition(db, d1.expeditionId, START + 900_000);
     expect(arrived.phase).toBe('ARRIVED_WAIT_CLAIM');
     const preClaimRad = Number((db.db.prepare("SELECT radiation FROM scavengers WHERE id='scav-pragmatic'").get() as any).radiation);

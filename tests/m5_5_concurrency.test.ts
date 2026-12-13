@@ -13,6 +13,9 @@ describe('M5.5 serialized high-speed requests', () => {
     const speed = await app.inject({ method:'POST', url:'/api/admin/time-scale', payload:{ time_scale:100 } });
     expect(speed.statusCode).toBe(200);
 
+    // Add a 3rd idle scavenger (within Lv0 cap of 3) to test 3-way concurrent dispatch alongside 2 active trips
+    db.db.prepare("INSERT INTO scavengers(id,world_id,name,gender,background_id,traits_json,status,hp,max_hp,stamina,max_stamina,radiation,morale,rarity,created_at_utc_ms,updated_at_utc_ms,last_recovery_at_utc_ms) VALUES('scav-loyal','station-09','Bình','male','courier','[\"LOYAL\"]','IDLE',92,92,112,112,0,75,'R',?,?,?)").run(realNow, realNow, realNow);
+
     const dispatchA = await app.inject({ method:'POST', url:'/api/actions/dispatch', payload:{ scavengerId:'scav-cautious', zoneId:'old_tenement' } });
     expect(dispatchA.statusCode).toBe(200);
     const expeditionId = dispatchA.json().expeditionId;

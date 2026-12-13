@@ -195,6 +195,7 @@ describe('M10 PWA, VAPID Web Push & background timeline ticker', () => {
     });
 
     // 1. Building upgrade completion -> push once, repeated ticks do NOT duplicate
+    db.db.prepare("UPDATE buildings SET level=2 WHERE world_id='station-09' AND building_id='command_core'").run();
     db.db.prepare("UPDATE inventory_items SET quantity=30 WHERE world_id='station-09' AND item_id='scrap_metal'").run();
     db.db.prepare("UPDATE inventory_items SET quantity=20 WHERE world_id='station-09' AND item_id='cloth'").run();
     const up = await app.inject({
@@ -250,6 +251,8 @@ describe('M10 PWA, VAPID Web Push & background timeline ticker', () => {
     await (app as any).flushPushQueue();
     expect(sent.filter(p => p.body.includes('Cần chỉ thị:'))).toHaveLength(1);
 
+    // Isolate return push from any second return-leg ambush
+    db.db.prepare("UPDATE expeditions SET leg_events_json=? WHERE id=?").run(JSON.stringify([{ leg: 'OUTBOUND' }, { leg: 'EXPLORE' }, { leg: 'RETURN' }]), expId);
     // Advance 13 hours -> Autonomy resolves WAITING_ORDER, submits 5-part report, and scavenger returns to station
     realNow += 13 * 3_600_000;
     await (app as any).runBackgroundTick();

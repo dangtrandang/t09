@@ -102,23 +102,65 @@ perks:
     effects: { combat_damage_reduction_pct: 20 }
 
 awakening:
-  max_stage: 3
+  max_stage: 10
   stages:
     1:
       title: "Thức Tỉnh Bậc I · Khơi mở Giác quan"
-      base_success_pct: 70
+      base_success_pct: 75
       cost: { items: { mutant_crystal: 3, mutant_tissue: 2 }, power: 8 }
       bonuses: { max_hp: 12, max_stamina: 10, base_combat_power: 6, loot_bonus_pct: 6, speed_pct: -4 }
       unlock_perk: "crystal_resonance"
     2:
       title: "Thức Tỉnh Bậc II · Biến đổi Sinh học"
-      base_success_pct: 50
-      cost: { items: { mutant_crystal: 6, mutant_herb: 3 }, power: 12 }
+      base_success_pct: 65
+      cost: { items: { mutant_crystal: 5, mutant_herb: 3 }, power: 12 }
       bonuses: { max_hp: 16, max_stamina: 14, base_combat_power: 8, loot_bonus_pct: 8, speed_pct: -4 }
       unlock_perk: "iron_will"
     3:
       title: "Thức Tỉnh Bậc III · Người Dẫn Sóng"
-      base_success_pct: 30
-      cost: { items: { mutant_crystal: 10, energy_core: 1 }, power: 18 }
-      bonuses: { max_hp: 22, max_stamina: 18, base_combat_power: 12, loot_bonus_pct: 12, speed_pct: -6 }
+      base_success_pct: 55
+      cost: { items: { mutant_crystal: 8, mutant_tissue: 4, energy_core: 1 }, power: 16 }
+      bonuses: { max_hp: 20, max_stamina: 16, base_combat_power: 10, loot_bonus_pct: 10, speed_pct: -4 }
       unlock_perk: "predator_instinct"
+    4:
+      title: "Thức Tỉnh Bậc IV · Khung Xương Sinh Học"
+      base_success_pct: 48
+      cost: { items: { mutant_crystal: 11, mutant_tissue: 5, alloy_plate: 3 }, power: 20 }
+      bonuses: { max_hp: 24, max_stamina: 18, base_combat_power: 12, loot_bonus_pct: 10, speed_pct: -3 }
+      unlock_perk: "botanical_bane"
+    5:
+      title: "Thức Tỉnh Bậc V · Mạch Xung Thần Kinh"
+      base_success_pct: 42
+      cost: { items: { mutant_crystal: 14, mutant_herb: 6, energy_core: 1 }, power: 25 }
+      bonuses: { max_hp: 28, max_stamina: 20, base_combat_power: 15, loot_bonus_pct: 12, speed_pct: -4 }
+      unlock_perk: "urban_ghost"
+    6:
+      title: "Thức Tỉnh Bậc VI · Phản Xạ Thợ Săn"
+      base_success_pct: 36
+      cost: { items: { mutant_crystal: 18, mutant_tissue: 7, energy_core: 2 }, power: 30 }
+      bonuses: { max_hp: 32, max_stamina: 22, base_combat_power: 18, loot_bonus_pct: 14, speed_pct: -4 }
+      unlock_perk: "swift_runner"
+    7:
+      title: "Thức Tỉnh Bậc VII · Huyết Tương Kháng Xạ"
+      base_success_pct: 30
+      cost: { items: { mutant_crystal: 22, mutant_herb: 8, rad_away: 3, energy_core: 2 }, power: 36 }
+      bonuses: { max_hp: 38, max_stamina: 24, base_combat_power: 22, loot_bonus_pct: 15, speed_pct: -3 }
+      unlock_perk: "field_triage"
+    8:
+      title: "Thức Tỉnh Bậc VIII · Lĩnh Vực Cộng Hưởng"
+      base_success_pct: 25
+      cost: { items: { mutant_crystal: 26, mutant_tissue: 10, energy_core: 3 }, power: 44 }
+      bonuses: { max_hp: 44, max_stamina: 28, base_combat_power: 26, loot_bonus_pct: 18, speed_pct: -3 }
+      unlock_perk: "scrap_mastery"
+    9:
+      title: "Thức Tỉnh Bậc IX · Thể Bán Thần Boong-ke"
+      base_success_pct: 20
+      cost: { items: { mutant_crystal: 32, mutant_herb: 12, energy_core: 4 }, power: 54 }
+      bonuses: { max_hp: 52, max_stamina: 32, base_combat_power: 32, loot_bonus_pct: 20, speed_pct: -4 }
+      unlock_perk: "iron_will"
+    10:
+      title: "Thức Tỉnh Bậc X · Tần Số Gốc Siêu Việt"
+      base_success_pct: 15
+      cost: { items: { mutant_crystal: 40, mutant_tissue: 14, mutant_herb: 14, energy_core: 5 }, power: 68 }
+      bonuses: { max_hp: 65, max_stamina: 40, base_combat_power: 42, loot_bonus_pct: 25, speed_pct: -5 }
+      unlock_perk: "crystal_resonance"

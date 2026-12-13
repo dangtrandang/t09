@@ -14,7 +14,8 @@ import { assignResidentRole, BROADCAST_CALL_POWER_COST, broadcastSurvivorCall, e
 import { evaluateAndTriggerInternalConflict, listConflictHistory, listPendingConflicts, resolveInternalConflict } from '../engine/conflicts.js';
 import { expireOverdueCrimeCases, generateCrimeCase, inspectCaseEvidence, listClosedCrimeCases, listOpenCrimeCases, questionWitness, submitCaseVerdict } from '../engine/investigation.js';
 import { computeStationIdentity, getBroadcastTowerEndingsState, getWorldResetFloorSeq, triggerBroadcastEnding } from '../engine/identity.js';
-import { buildOrUpgrade, repairBuilding, fortifyBase, craftItem, completeStationJobs, applyPassiveBaseRecovery, getScavengerPassiveRecoveryInfo, getStationRecoveryBonuses, getMaxLivingScavengers, getAwakeningPreview, awakenScavenger, parsePerks, syncDefenseMax, syncStationCaps, equipGear, unequipGear, healScavenger, resupplyStation, resupplyStationBatch, repairGear, repairAllGear, restScavenger, recruitScavenger, dischargeScavenger, ensureRecruitPool, getBuildingUpgradePreview, FORTIFY_COST, MAX_LIVING_SCAVENGERS } from '../engine/station.js';
+import { buildOrUpgrade, repairBuilding, fortifyBase, craftItem, completeStationJobs, applyPassiveBaseRecovery, getScavengerPassiveRecoveryInfo, getStationRecoveryBonuses, getMaxLivingScavengers, getWorldTier, getWorldTierEffects, getAwakeningPreview, awakenScavenger, parsePerks, syncDefenseMax, syncStationCaps, equipGear, unequipGear, healScavenger, resupplyStation, resupplyStationBatch, repairGear, repairAllGear, restScavenger, recruitScavenger, dischargeScavenger, ensureRecruitPool, getBuildingUpgradePreview, FORTIFY_COST, MAX_LIVING_SCAVENGERS, MAX_BUILDING_LEVEL } from '../engine/station.js';
+import { getBestiaryCatalog, getBestiaryState } from '../engine/bestiary.js';
 import { advanceExternalWorld, dailyWorldTick, tradeWithNpc, claimBlindVault, decodeStoryTape, getDeterministicWeather, getBlindVaultAdminStats, getStoryTapesCatalog } from '../engine/world.js';
 import { ingestRealWeather, overrideWeatherAndTime } from '../services/weatherIngest.js';
 import { DEFAULT_RSS_FEEDS, acknowledgeWorldNewsSignal, completeDueWorldNewsSignals, ingestNewsRssSignal, normalizeWorldNewsSignal, resolveWorldNewsSignal, sanitizeSignalCopy, testRssFeeds } from '../services/newsRssIngest.js';
@@ -40,8 +41,6 @@ export function bootstrapWorld(db:GameDatabase,now=Date.now(),id='station-09'){
  const people:any[][]=[
   ['scav-cautious','Mai An','female','field_medic',['CAUTIOUS'],'R',96,108,0,19,6,['field_triage']],
   ['scav-pragmatic','Trọng','male','mechanic',['PRAGMATIC'],'R',114,102,4,25,8,['scrap_mastery']],
-  ['scav-reckless','Hải Đăng','male','night_guard',['RECKLESS'],'R',108,95,0,26,4,['predator_instinct']],
-  ['scav-loyal','Bình','male','courier',['LOYAL'],'R',92,112,-8,18,10,['swift_runner']],
  ];
  for(const [sid,name,gender,bg,traits,rarity,maxHp,maxStam,speedPct,combatPow,lootPct,perks] of people) db.db.prepare("INSERT INTO scavengers(id,world_id,name,gender,background_id,traits_json,status,hp,max_hp,stamina,max_stamina,radiation,morale,rarity,speed_pct,base_combat_power,loot_bonus_pct,passive_perks_json,awakening_stage,created_at_utc_ms,updated_at_utc_ms,last_recovery_at_utc_ms,portrait_key) VALUES(?,?,?,?,?,?,'IDLE',?,?,?,?,0,75,?,?,?,?,?,0,?,?,?,?)").run(sid,id,name,gender,bg,JSON.stringify(traits),maxHp,maxHp,maxStam,maxStam,rarity,speedPct,combatPow,lootPct,JSON.stringify(perks),now,now,now,sid);
  syncStationCaps(db,id);
@@ -60,7 +59,7 @@ export function getWorldState(db:GameDatabase,worldId:string,now=Date.now()){
  const stationRecoveryBonuses=getStationRecoveryBonuses(db,worldId);
  const scavengers=one('SELECT * FROM scavengers WHERE world_id=?').map((s:any)=>{const prof=calcScavengerProfile(db,worldId,s);return {...s,portrait_key:s.portrait_key||'',rarity:s.rarity||'R',max_hp:Number(s.max_hp??100),max_stamina:Number(s.max_stamina??100),speed_pct:Number(s.speed_pct??0),base_combat_power:Number(s.base_combat_power??20),loot_bonus_pct:Number(s.loot_bonus_pct??0),awakening_stage:Number(s.awakening_stage??0),perks:parsePerks(s.passive_perks_json),traits:json(s.traits_json,[]),directive_bias:json(s.directive_bias_json,{}),effective_stats:{combat_power:prof.combatPower,base_combat_power:prof.baseCombatPower,perk_combat_power:prof.perkCombatPower,gear_combat_power:prof.gearCombatPower,evasion:prof.evasion,rad_resist:prof.radResist,speed_pct:prof.speedPct,loot_bonus_pct:prof.lootBonusPct,crystal_drop_bonus_pct:prof.crystalDropBonusPct,safe_trip_hp_regen:prof.safeTripHpRegen},passive_recovery:getScavengerPassiveRecoveryInfo(s,resources,stationRecoveryBonuses),awakening_preview:getAwakeningPreview(db,worldId,s),gear:db.db.prepare('SELECT * FROM gear_items WHERE world_id=? AND is_equipped_by=?').all(worldId,s.id)};});
    const simNow=Number(row.clock_anchor_sim_utc_ms||0)>0?Number(row.clock_anchor_sim_utc_ms)+Math.max(0,now-Number(row.clock_anchor_real_utc_ms||now))*Number(row.time_scale||1):Number(row.last_advanced_at_utc_ms||now);
-  const expeditions=one('SELECT * FROM expeditions WHERE world_id=?').map((e:any)=>{const duration=Number(e.total_duration_ms||0),started=Number(e.started_at_utc_ms||0);const eta=Number(e.eta_return_utc_ms)||started+duration;const nextPhase=e.phase==='WAITING_ORDER'?Number(e.waiting_deadline_utc_ms||simNow):e.phase==='TRAVELING_OUT'?started+duration*0.3:e.phase==='EXPLORING'?started+duration*0.7:e.phase==='RETURNING'?eta:null;return {...e,eta_utc_ms:e.phase==='WAITING_ORDER'?null:eta,next_phase_utc_ms:nextPhase,sim_now_utc_ms:simNow,time_scale:Number(row.time_scale||1)};});
+  const expeditions=one('SELECT * FROM expeditions WHERE world_id=?').map((e:any)=>{const duration=Number(e.total_duration_ms||0),started=Number(e.started_at_utc_ms||0);const eta=Number(e.eta_return_utc_ms)||started+duration;const nextPhase=e.phase==='WAITING_ORDER'?Number(e.waiting_deadline_utc_ms||simNow):e.phase==='TRAVELING_OUT'?started+duration*0.25:e.phase==='EXPLORING'?started+duration*0.55:e.phase==='RETURNING'?eta:null;return {...e,leg_events:json(e.leg_events_json,[]),eta_utc_ms:e.phase==='WAITING_ORDER'?null:eta,next_phase_utc_ms:nextPhase,sim_now_utc_ms:simNow,time_scale:Number(row.time_scale||1)};});
  const crises=one("SELECT * FROM crises WHERE world_id=? AND status='CRISIS_PENDING'").map((c:any)=>{const opts:any=json(c.stage_options_json,{});return {...c,stage_options:opts,options:opts[c.stage]?.options??[]}});
  const weatherRaw=getDeterministicWeather(db,worldId,simNow) as any;
  const weather={...weatherRaw,modifiers:json(weatherRaw.modifiers_json,{}),headline_raw:json(weatherRaw.headline_raw_json,{})};
@@ -71,7 +70,7 @@ export function getWorldState(db:GameDatabase,worldId:string,now=Date.now()){
   const corpse_beacons=one('SELECT * FROM corpse_beacons WHERE world_id=?').map((b:any)=>({...b,recovered:Boolean(b.recovered),gear:json<string[]>(b.gear_ids_json,[]).map((id:string)=>db.db.prepare('SELECT id,name,slot,durability,max_durability FROM gear_items WHERE id=?').get(id)).filter(Boolean)}));
    const fallen=one("SELECT s.id,s.name,s.status,s.background_id,s.portrait_key,s.hp,s.updated_at_utc_ms,e.id expedition_id,e.zone_id,e.phase,e.outcome_json,e.log_json FROM scavengers s LEFT JOIN expeditions e ON e.scavenger_id=s.id AND e.phase='FAILED_DEAD' WHERE s.world_id=? AND (s.status='DEAD' OR s.hp<=0)").map((s:any)=>{const beacon=corpse_beacons.find((b:any)=>b.scavenger_id===s.id);const deathEvent=s.expedition_id?db.db.prepare("SELECT occurred_at_utc_ms,summary_short,facts_json,outcome_json FROM event_ledger WHERE world_id=? AND facts_json LIKE ? ORDER BY seq DESC LIMIT 1").get(worldId,`%${s.expedition_id}%`) as any:null;const facts:any=json(deathEvent?.facts_json,{});const outcome:any=json(deathEvent?.outcome_json,{});const threatName=(loadAndValidateAllConfigs() as any).threats_p2.systems[facts.threat]?.name;const actionLabel:Record<string,string>={FIGHT:'Đụng độ trực diện',COUNTERMEASURE:'Dùng đối sách',RETREAT:'Rút lui',NEGOTIATE:'Thương lượng'};return {...s,zone_name:loadAndValidateAllConfigs().zones.zones[s.zone_id]?.name??s.zone_id,died_at_utc_ms:Number(deathEvent?.occurred_at_utc_ms??beacon?.created_at_utc_ms??s.updated_at_utc_ms),cause:deathEvent?`${actionLabel[facts.action]??'Đụng độ'}${threatName?` với ${threatName}`:''}`:'Không rõ nguyên nhân',last_trip:`Thám hiểm tại ${loadAndValidateAllConfigs().zones.zones[s.zone_id]?.name??s.zone_id}`,beacon,recovered_gear:beacon?.recovered?beacon.gear:[],gear:beacon?.gear??[],death_outcome:outcome};});
   const scavCap=getMaxLivingScavengers(db,worldId);
-  const recruitment={max_living:scavCap.capacity,unlimited:scavCap.unlimited,barracks_level:scavCap.barracksLevel,living_count:scavengers.filter((s:any)=>!['DEAD','DISCHARGED'].includes(s.status)&&Number(s.hp)>0).length};
+  const recruitment={max_living:scavCap.capacity,unlimited:scavCap.unlimited,max_capacity:scavCap.maxCapacity,barracks_level:scavCap.barracksLevel,living_count:scavengers.filter((s:any)=>!['DEAD','DISCHARGED'].includes(s.status)&&Number(s.hp)>0).length};
 
  const jobs=one("SELECT * FROM station_jobs WHERE world_id=? AND status='IN_PROGRESS' ORDER BY started_at_utc_ms").map((j:any)=>({...j,duration_minutes:Math.max(0,Math.round((Number(j.finishes_at_utc_ms)-Number(j.started_at_utc_ms))/60_000)),meta:json(j.meta_json,{})}));const active_upgrade=jobs.find((j:any)=>j.job_type==='UPGRADE')??null;const active_craft=jobs.find((j:any)=>j.job_type==='CRAFT')??null;
  const world_news_signals=one("SELECT * FROM world_news_signals WHERE world_id=? AND status='ACTIVE' ORDER BY created_at_utc_ms DESC LIMIT 3").map((n:any)=>normalizeWorldNewsSignal(n));
@@ -90,15 +89,18 @@ export function getWorldState(db:GameDatabase,worldId:string,now=Date.now()){
  const station_identity=computeStationIdentity(db,worldId,leadership);
  const broadcast_endings=getBroadcastTowerEndingsState(db,worldId);
  const cfg=loadAndValidateAllConfigs() as any;
+ const worldTier=getWorldTier(db,worldId);
+ const worldTierEffects=getWorldTierEffects(worldTier);
+ const bestiary=getBestiaryState(db,worldId);
  const buildingRowById=new Map<string,any>(buildingRows.map((b:any)=>[b.building_id,b]));
  const buildings=Object.keys(cfg.buildings.buildings).map((bid:string)=>{
   const existing=buildingRowById.get(bid);
   const rowObj=existing??{world_id:worldId,building_id:bid,level:0,status:'NOT_BUILT',condition:'INTACT'};
-  return {...rowObj,...getBuildingUpgradePreview(bid,Number(rowObj.level),rowObj.condition)};
+  return {...rowObj,...getBuildingUpgradePreview(bid,Number(rowObj.level),rowObj.condition,worldTier)};
  });
  const recruit_pool=ensureRecruitPool(db,worldId,simNow);
  const zones=Object.entries(cfg.zones.zones).map(([id,z]:any)=>{const req=z.unlock_requires??{};const radioLevel=Number(buildingRows.find((b:any)=>b.building_id==='radio_station')?.level??0);const gate=req.require_item??req.consume_or_have_item??null;const available=gate?Number((db.db.prepare('SELECT quantity FROM inventory_items WHERE world_id=? AND item_id=?').get(worldId,gate.item_id) as any)?.quantity??0):0;return {id,...z,unlock:{radio_station_level:radioLevel,required_radio_station_level:Number(req.radio_station_level??0),item_requirement:gate?{item_id:gate.item_id,qty:Number(gate.qty),available,consumed:false}:null,unlocked:radioLevel>=Number(req.radio_station_level??0)&&(!gate||available>=Number(gate.qty))}};});
- const catalogs={buildings:cfg.buildings.buildings,items:cfg.items.items,backgrounds:cfg.backgrounds.backgrounds,rarities:cfg.backgrounds.rarities,perks:cfg.backgrounds.perks,awakening:cfg.backgrounds.awakening,npcs:cfg.external_npcs_p2.npcs,threats:cfg.threats_p2.systems,weather:cfg.weather_p2.weather_codes,recipes:cfg.recipes.recipes,story_tapes_meta:{total:tapeCatalog.tapes.length,decode_cost:tapeCatalog.decode_cost},station_actions:{fortify:{cost:FORTIFY_COST,defense:Number(resources.defense),defense_max:Number(resources.defense_max)},broadcast_call:{power_cost:BROADCAST_CALL_POWER_COST}}};
+ const catalogs={buildings:cfg.buildings.buildings,items:cfg.items.items,backgrounds:cfg.backgrounds.backgrounds,rarities:cfg.backgrounds.rarities,perks:cfg.backgrounds.perks,awakening:cfg.backgrounds.awakening,bestiary_ranks:getBestiaryCatalog().ranks,npcs:cfg.external_npcs_p2.npcs,threats:cfg.threats_p2.systems,weather:cfg.weather_p2.weather_codes,recipes:cfg.recipes.recipes,story_tapes_meta:{total:tapeCatalog.tapes.length,decode_cost:tapeCatalog.decode_cost},station_actions:{fortify:{cost:FORTIFY_COST,defense:Number(resources.defense),defense_max:Number(resources.defense_max)},broadcast_call:{power_cost:BROADCAST_CALL_POWER_COST}}};
  const rawTelegraph=(json(latest?.outcome_json,{} as any) as any).telegraph_esp32??null;
  const cleanTelegraph=rawTelegraph?sanitizeSignalCopy(rawTelegraph):null;
  const simDate=new Date(simNow);const simHourFloat=simDate.getHours()+simDate.getMinutes()/60;const dayPeriod=simHourFloat>=5&&simHourFloat<7.5?'DAWN':simHourFloat>=7.5&&simHourFloat<17.5?'DAY':simHourFloat>=17.5&&simHourFloat<19.5?'DUSK':'NIGHT';
@@ -122,7 +124,7 @@ export function getWorldState(db:GameDatabase,worldId:string,now=Date.now()){
  const externalNpcRows=one('SELECT * FROM external_npcs WHERE world_id=?');
  if(externalNpcRows.length<Object.keys(cfg.external_npcs_p2.npcs).length){advanceExternalWorld(db,worldId,simNow);}
  const daily_economy=getDailyEconomyForecast(db,worldId,weather.modifiers);
-   return {world:{id:row.id,seed:row.world_seed,simulatedClockUtcMs:simNow,sim_now_utc_ms:simNow,sim_hour:Number(simHourFloat.toFixed(2)),day_period:dayPeriod,realClockUtcMs:now,time_scale:Number(row.time_scale||1),rss_enabled:Boolean(row.rss_enabled),llm_enabled:Boolean(row.llm_enabled),rss_feeds:json<string[]>(row.rss_feeds_json,DEFAULT_RSS_FEEDS),weather_lat:Number(row.weather_lat??21.0285),weather_lon:Number(row.weather_lon??105.8542),weather_location:String(row.weather_location||'Thành phố Cảng (VN)')},recruitment,recruit_pool,station:{resources,buildings,active_upgrade,active_craft,weather,defense_preview,daily_economy,telegraph_esp32:cleanTelegraph},threats,priority_queue:{crises,waiting_orders,pending_debriefs,return_reports,world_news_signals,world_news_reports,wanderer_arrivals:community.wanderer_arrivals,internal_conflicts,crime_cases,foreshadowing_alerts:active_foreshadowing,external_npc_offers:one("SELECT * FROM npc_offers WHERE world_id=? AND status='ACTIVE'").filter((o:any)=>o.expires_at_utc_ms>simNow)},roster:{scavengers},community,gear:one('SELECT * FROM gear_items WHERE world_id=?'),zones,expeditions,corpse_beacons,fallen,external_npcs:one('SELECT * FROM external_npcs WHERE world_id=?'),inventory:one('SELECT * FROM inventory_items WHERE world_id=?'),blind_vault:blind_vault_rows.filter((v:any)=>v.status!=='SEALED').map((v:any)=>({...v,payload:json(v.payload_json,{})})),story_tapes:decodedTapeRows,story_tapes_summary,world_news_history,supply_history,leadership_profile:leadership,station_identity,broadcast_endings,catalogs};
+   return {world:{id:row.id,seed:row.world_seed,simulatedClockUtcMs:simNow,sim_now_utc_ms:simNow,sim_hour:Number(simHourFloat.toFixed(2)),day_period:dayPeriod,realClockUtcMs:now,time_scale:Number(row.time_scale||1),rss_enabled:Boolean(row.rss_enabled),llm_enabled:Boolean(row.llm_enabled),rss_feeds:json<string[]>(row.rss_feeds_json,DEFAULT_RSS_FEEDS),weather_lat:Number(row.weather_lat??21.0285),weather_lon:Number(row.weather_lon??105.8542),weather_location:String(row.weather_location||'Thành phố Cảng (VN)')},recruitment,recruit_pool,station:{world_tier:worldTier,max_building_level:MAX_BUILDING_LEVEL,world_tier_effects:worldTierEffects,resources,buildings,active_upgrade,active_craft,weather,defense_preview,daily_economy,telegraph_esp32:cleanTelegraph},bestiary,threats,priority_queue:{crises,waiting_orders,pending_debriefs,return_reports,world_news_signals,world_news_reports,wanderer_arrivals:community.wanderer_arrivals,internal_conflicts,crime_cases,foreshadowing_alerts:active_foreshadowing,external_npc_offers:one("SELECT * FROM npc_offers WHERE world_id=? AND status='ACTIVE'").filter((o:any)=>o.expires_at_utc_ms>simNow)},roster:{scavengers},community,gear:one('SELECT * FROM gear_items WHERE world_id=?'),zones,expeditions,corpse_beacons,fallen,external_npcs:one('SELECT * FROM external_npcs WHERE world_id=?'),inventory:one('SELECT * FROM inventory_items WHERE world_id=?'),blind_vault:blind_vault_rows.filter((v:any)=>v.status!=='SEALED').map((v:any)=>({...v,payload:json(v.payload_json,{})})),story_tapes:decodedTapeRows,story_tapes_summary,world_news_history,supply_history,leadership_profile:leadership,station_identity,broadcast_endings,catalogs};
 }
 export interface AppOptions {db?:GameDatabase; databasePath?:string; worldId?:string; clock?:()=>number; staticDir?:string; logger?:boolean; pushSender?:PushSender; enableBackgroundTicker?:boolean; tickerInterval1xMs?:number; tickerIntervalFastMs?:number}
 export function buildServer(options:AppOptions={}):FastifyInstance {
@@ -256,14 +258,18 @@ export function buildServer(options:AppOptions={}):FastifyInstance {
   return {
    live:{
     world_seed:state.world?.seed,
+    world_tier:state.station?.world_tier??1,
+    world_tier_effects:state.station?.world_tier_effects,
+    bestiary_discovered:state.bestiary?.discovered_count??0,
+    bestiary_total:state.bestiary?.total_count??12,
     sim_now_utc_ms:state.world?.sim_now_utc_ms,
     time_scale:state.world?.time_scale,
     scavengers_living:livingScavs.length,
-    scavengers_cap:state.recruitment?.unlimited?'unlimited':state.recruitment?.max_living,
+    scavengers_cap:state.recruitment?.max_living??3,
     scavengers_by_rarity:rarityCounts,
     total_combat_power:totalPower,
     residents_living:state.community?.living_count??0,
-    residents_cap:state.community?.unlimited_capacity?'unlimited':state.community?.capacity,
+    residents_cap:state.community?.capacity??6,
     avg_resident_trust:state.station_identity?.average_resident_trust??60,
     buildings_built:(state.station?.buildings??[]).filter((b:any)=>Number(b.level)>0).length,
     buildings_total:(state.station?.buildings??[]).length,
@@ -276,24 +282,26 @@ export function buildServer(options:AppOptions={}):FastifyInstance {
    balance:{
     recruit_rates:Object.fromEntries(Object.entries(rarities).map(([k,v]:any)=>[k,Number(((Number(v.weight)/totalWeight)*100).toFixed(1))])),
     enemy_mutation_ranks:{
-     COMMON:{label:ENEMY_MUTATION_RANKS.COMMON.label,power_mult:ENEMY_MUTATION_RANKS.COMMON.powerMult,crystal_fight_pct:Math.round(ENEMY_MUTATION_RANKS.COMMON.crystalChance*100),crystal_cm_pct:Math.round(ENEMY_MUTATION_RANKS.COMMON.crystalChance*50)},
-     ELITE:{label:ENEMY_MUTATION_RANKS.ELITE.label,power_mult:ENEMY_MUTATION_RANKS.ELITE.powerMult,crystal_fight_pct:Math.round(ENEMY_MUTATION_RANKS.ELITE.crystalChance*100),crystal_cm_pct:Math.round(ENEMY_MUTATION_RANKS.ELITE.crystalChance*50)},
-     ALPHA:{label:ENEMY_MUTATION_RANKS.ALPHA.label,power_mult:ENEMY_MUTATION_RANKS.ALPHA.powerMult,crystal_fight_pct:Math.round(ENEMY_MUTATION_RANKS.ALPHA.crystalChance*100),crystal_cm_pct:Math.round(ENEMY_MUTATION_RANKS.ALPHA.crystalChance*50)},
+     COMMON:{label:ENEMY_MUTATION_RANKS.COMMON.label,power_mult:ENEMY_MUTATION_RANKS.COMMON.powerMult,crystal_fight_pct:Math.round(ENEMY_MUTATION_RANKS.COMMON.crystalChance*100),crystal_cm_pct:Math.round(ENEMY_MUTATION_RANKS.COMMON.crystalCmChance*100)},
+     ELITE:{label:ENEMY_MUTATION_RANKS.ELITE.label,power_mult:ENEMY_MUTATION_RANKS.ELITE.powerMult,crystal_fight_pct:Math.round(ENEMY_MUTATION_RANKS.ELITE.crystalChance*100),crystal_cm_pct:Math.round(ENEMY_MUTATION_RANKS.ELITE.crystalCmChance*100)},
+     ALPHA:{label:ENEMY_MUTATION_RANKS.ALPHA.label,power_mult:ENEMY_MUTATION_RANKS.ALPHA.powerMult,crystal_fight_pct:Math.round(ENEMY_MUTATION_RANKS.ALPHA.crystalChance*100),crystal_cm_pct:Math.round(ENEMY_MUTATION_RANKS.ALPHA.crystalCmChance*100)},
+     APEX:{label:ENEMY_MUTATION_RANKS.APEX.label,power_mult:ENEMY_MUTATION_RANKS.APEX.powerMult,crystal_fight_pct:Math.round(ENEMY_MUTATION_RANKS.APEX.crystalChance*100),crystal_cm_pct:Math.round(ENEMY_MUTATION_RANKS.APEX.crystalCmChance*100),min_world_tier:ENEMY_MUTATION_RANKS.APEX.minWorldTier},
     },
     zone_pollution_rank_weights:ZONE_POLLUTION_RANK_WEIGHTS,
     shortwave_crystal_pct:12,
     awakening_rates:{
-     stage_1_pct:Number(cfg.backgrounds?.awakening?.stages?.['1']?.base_success_pct??70),
-     stage_2_pct:Number(cfg.backgrounds?.awakening?.stages?.['2']?.base_success_pct??50),
-     stage_3_pct:Number(cfg.backgrounds?.awakening?.stages?.['3']?.base_success_pct??30),
-     medical_bay_per_lv_pct:5,
+     max_stage:Number(cfg.backgrounds?.awakening?.max_stage??10),
+     stage_1_pct:Number(cfg.backgrounds?.awakening?.stages?.['1']?.base_success_pct??75),
+     stage_5_pct:Number(cfg.backgrounds?.awakening?.stages?.['5']?.base_success_pct??42),
+     stage_10_pct:Number(cfg.backgrounds?.awakening?.stages?.['10']?.base_success_pct??15),
+     medical_bay_per_lv_pct:3,
      rarity_sr_pct:5,
      rarity_ssr_pct:10,
-     pity_per_fail_pct:10,
+     pity_per_fail_pct:8,
      max_pct:95,
     },
     gear_wear:cfg.gear?.durability_wear??{normal_trip:[3,5],combat_extra:[5,9]},
-    economy_formula:{water_food_per_person:1.2,base_water_food_drain:4,base_power_drain:4,realchill_floor:10,wake_threshold:20},
+    economy_formula:{water_food_per_scavenger:1.5,water_food_per_resident:0.8,base_water_food_drain:4,base_power_drain:4,realchill_floor:10,wake_threshold:20},
     event_rates:{wanderer_base_pct:Number(cfg.residents_p3?.rules?.wanderer_daily_chance_pct??45),conflict_pct:Number(cfg.internal_conflicts_p3?.rules?.daily_trigger_chance_pct??25),crime_pct:25,crime_deadline_hours:72,blind_vault_pct:Math.round(Number(cfg.blind_vault_fallback?.discovery?.base_chance??0.2)*100)},
    },
   };
@@ -312,17 +320,15 @@ export function resetWorld(db:GameDatabase,worldId:string,now=Date.now()){
  const seed=seedId();
  const dayKey=new Date(now+3_600_000).toISOString().slice(0,10);
  db.transaction(()=>{
-  for(const table of ['return_reports','debrief_reports','npc_offers','blind_vault_entries','expeditions','corpse_beacons','gear_items','scavenger_candidates','decoded_tapes','daily_weather','external_npcs','inventory_items','buildings','scavengers','threat_cooldowns','foreshadowing_clues','crises','threat_states','narration_cache','command_idempotency','recruit_pool_candidates','recruit_pool_state','station_jobs','push_dispatched_keys','world_news_signals','supply_ledger','resident_relationships','residents','wanderer_arrivals','internal_conflicts','crime_cases']) db.db.prepare(`DELETE FROM ${table} WHERE world_id=?`).run(worldId);
+  for(const table of ['return_reports','debrief_reports','npc_offers','blind_vault_entries','expeditions','corpse_beacons','gear_items','scavenger_candidates','decoded_tapes','daily_weather','external_npcs','inventory_items','buildings','scavengers','threat_cooldowns','foreshadowing_clues','crises','threat_states','narration_cache','command_idempotency','recruit_pool_candidates','recruit_pool_state','station_jobs','push_dispatched_keys','world_news_signals','supply_ledger','resident_relationships','residents','wanderer_arrivals','internal_conflicts','crime_cases','bestiary_discoveries']) db.db.prepare(`DELETE FROM ${table} WHERE world_id=?`).run(worldId);
   db.db.prepare('DELETE FROM app_settings WHERE key=?').run(`ending_broadcast:${worldId}`);
   db.db.prepare('UPDATE base_resources SET water=50,food=50,power=55,defense=25,water_max=100,food_max=100,power_max=100,defense_max=55,water_stasis=0,power_stasis=0,food_stasis=0,is_hibernating=0 WHERE world_id=?').run(worldId);
   db.db.prepare('UPDATE worlds SET world_seed=?,time_scale=1,clock_anchor_real_utc_ms=?,clock_anchor_sim_utc_ms=?,last_advanced_at_utc_ms=?,last_heartbeat_day_key=?,state_rev=state_rev+1 WHERE id=?').run(seed,now,now,now,dayKey,worldId);
-  for(const building of ['radio_station','water_purifier','hydroponic_garden','workbench','solar_grid']) db.db.prepare('INSERT INTO buildings(world_id,building_id,level) VALUES(?,?,1)').run(worldId,building);
+  for(const building of ['command_core','radio_station','water_purifier','hydroponic_garden','workbench','solar_grid']) db.db.prepare('INSERT INTO buildings(world_id,building_id,level) VALUES(?,?,1)').run(worldId,building);
   for(const [item,qty] of Object.entries({clean_water:2,canned_food:2,herbal_medkit:1,scrap_metal:6,cloth:4,repair_kit:1})) db.db.prepare('INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,?,?)').run(worldId,item,qty);
   const people:any[][]=[
    ['scav-cautious','Mai An','female','field_medic',['CAUTIOUS'],'R',96,108,0,19,6,['field_triage']],
    ['scav-pragmatic','Trọng','male','mechanic',['PRAGMATIC'],'R',114,102,4,25,8,['scrap_mastery']],
-   ['scav-reckless','Hải Đăng','male','night_guard',['RECKLESS'],'R',108,95,0,26,4,['predator_instinct']],
-   ['scav-loyal','Bình','male','courier',['LOYAL'],'R',92,112,-8,18,10,['swift_runner']],
   ];
   for(const [sid,name,gender,bg,traits,rarity,maxHp,maxStam,speedPct,combatPow,lootPct,perks] of people) db.db.prepare("INSERT INTO scavengers(id,world_id,name,gender,background_id,traits_json,status,hp,max_hp,stamina,max_stamina,radiation,morale,rarity,speed_pct,base_combat_power,loot_bonus_pct,passive_perks_json,awakening_stage,created_at_utc_ms,updated_at_utc_ms,last_recovery_at_utc_ms,portrait_key) VALUES(?,?,?,?,?,?,'IDLE',?,?,?,?,0,75,?,?,?,?,?,0,?,?,?,?)").run(sid,worldId,name,gender,bg,JSON.stringify(traits),maxHp,maxHp,maxStam,maxStam,rarity,speedPct,combatPow,lootPct,JSON.stringify(perks),now,now,now,sid);
   const gear:any[][]=[['gear-knife','weapon','Dao dã chiến','COMMON',28,'{"combat_power":8}'],['gear-coat','armor','Áo khoác sáp','COMMON',28,'{"evasion":5}'],['gear-radio','accessory','Bộ đàm cầm tay','COMMON',28,'{"rad_resist":6}']];

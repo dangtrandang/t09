@@ -1,6 +1,6 @@
 rules:
-  base_capacity: 4
-  max_capacity: 8
+  base_capacity: 6
+  max_capacity: 72
   extra_resident_water_drain: 1
   extra_resident_food_drain: 1
   wanderer_daily_chance_pct: 45
@@ -79,12 +79,40 @@ starter_residents:
     goals: ["Đảm bảo cửa hầm không bao giờ bị đột kích bất ngờ"]
     skills: { GUARD: 3, MAINTENANCE: 1 }
     secrets: []
+  - id: "res-thu-thuy"
+    name: "Chị Thu Thủy"
+    gender: "female"
+    age: 35
+    origin: "Kỹ sư cấp thoát nước đô thị cũ, am hiểu lọc cặn phóng xạ và chăm luống thủy canh"
+    personality: "STEADY"
+    default_role: "FARM_WATER"
+    trust: 65
+    loyalty: 67
+    portrait_key: "diverse_07"
+    goals: ["Giữ nguồn nước sạch và rau xanh ổn định cho toàn bộ boong-ke"]
+    skills: { FARM_WATER: 3, LOGISTICS: 1 }
+    secrets: []
+  - id: "res-hoang-phuc"
+    name: "Anh Hoàng Phúc"
+    gender: "male"
+    age: 31
+    origin: "Nông dân nhà kính vùng ven, giỏi nhân giống cây chịu bóng và bảo quản lương thực"
+    personality: "COMPASSIONATE"
+    default_role: "FARM_WATER"
+    trust: 64
+    loyalty: 65
+    portrait_key: "diverse_08"
+    goals: ["Mở rộng sản lượng lương thực để Trạm 09 đủ sức cưu mang thêm người"]
+    skills: { FARM_WATER: 3, MAINTENANCE: 1 }
+    secrets: []
 
 starter_relationships:
   - { a: "res-tu-hien", b: "res-sau-tuong", affinity: 32, label: "ALLY" }
   - { a: "res-lan-yta", b: "res-tu-hien", affinity: 24, label: "MENTOR" }
   - { a: "res-minh-khoi", b: "res-sau-tuong", affinity: -14, label: "TENSE" }
   - { a: "res-lan-yta", b: "res-minh-khoi", affinity: 8, label: "NEUTRAL" }
+  - { a: "res-thu-thuy", b: "res-hoang-phuc", affinity: 26, label: "ALLY" }
+  - { a: "res-thu-thuy", b: "res-lan-yta", affinity: 18, label: "MENTOR" }
 
 wanderer_pool:
   - id: "wan-thao-nhi"

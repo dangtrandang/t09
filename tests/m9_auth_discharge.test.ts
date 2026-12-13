@@ -123,26 +123,26 @@ describe('M9 commander auth & scavenger discharge', () => {
     app = buildServer({ db, clock: () => START, logger: false });
 
     const initialState = (await app.inject({ method: 'GET', url: '/api/state' })).json();
-    expect(initialState.recruitment).toMatchObject({ max_living: 6, living_count: 4 });
+    expect(initialState.recruitment).toMatchObject({ max_living: 3, living_count: 2 });
     expect(initialState.gear.find((g: any) => g.id === 'gear-knife')?.is_equipped_by).toBe('scav-pragmatic');
 
     // Discharging an away scavenger must fail
     const dispatched = await app.inject({
       method: 'POST',
       url: '/api/actions/dispatch',
-      payload: { scavengerId: 'scav-loyal', zoneId: 'old_tenement' },
+      payload: { scavengerId: 'scav-cautious', zoneId: 'old_tenement' },
     });
     expect(dispatched.statusCode).toBe(200);
     const dischargeAway = await app.inject({
       method: 'POST',
       url: '/api/actions/station/discharge',
-      payload: { scavengerId: 'scav-loyal' },
+      payload: { scavengerId: 'scav-cautious' },
     });
     expect(dischargeAway.statusCode).toBe(400);
     expect(dischargeAway.json().message).toContain('đang ở Trạm');
-    // Return scav-loyal to IDLE for remaining checks
-    db.db.prepare("UPDATE scavengers SET status='IDLE' WHERE id='scav-loyal'").run();
-    db.db.prepare("UPDATE expeditions SET phase='COMPLETED' WHERE scavenger_id='scav-loyal'").run();
+    // Return scav-cautious to IDLE for remaining checks
+    db.db.prepare("UPDATE scavengers SET status='IDLE' WHERE id='scav-cautious'").run();
+    db.db.prepare("UPDATE expeditions SET phase='COMPLETED' WHERE scavenger_id='scav-cautious'").run();
 
     // Discharge scav-pragmatic (who has gear-knife equipped)
     const discharged = await app.inject({
@@ -159,12 +159,12 @@ describe('M9 commander auth & scavenger discharge', () => {
     expect(discharged.json().returnedGear.map((g: any) => g.id)).toEqual(['gear-knife']);
 
     const afterDischarge = (await app.inject({ method: 'GET', url: '/api/state' })).json();
-    expect(afterDischarge.recruitment).toMatchObject({ max_living: 6, living_count: 3 });
+    expect(afterDischarge.recruitment).toMatchObject({ max_living: 3, living_count: 1 });
     expect(afterDischarge.gear.find((g: any) => g.id === 'gear-knife')?.is_equipped_by).toBeNull();
     expect(afterDischarge.fallen.some((f: any) => f.id === 'scav-pragmatic')).toBe(false);
     expect(afterDischarge.leadership_profile.PRAGMATIC).toBeGreaterThanOrEqual(1);
 
-    // Fill roster to 6/6, verify cap blocks recruit, then discharge 1 to reopen slot and recruit again
+    // Fill roster to 3/3, verify cap blocks recruit, then discharge 1 to reopen slot and recruit again
     const hireNext = async () => {
       const state = (await app.inject({ method: 'GET', url: '/api/state' })).json();
       const candidate = state.recruit_pool.candidates[0];
@@ -181,9 +181,8 @@ describe('M9 commander auth & scavenger discharge', () => {
       });
     };
 
-    expect((await hireNext()).statusCode).toBe(200); // 4/6
-    expect((await hireNext()).statusCode).toBe(200); // 5/6
-    expect((await hireNext()).statusCode).toBe(200); // 6/6
+    expect((await hireNext()).statusCode).toBe(200); // 2/3
+    expect((await hireNext()).statusCode).toBe(200); // 3/3
 
     // Advance 12h so recruit pool refreshes with fresh candidates
     await app.inject({ method: 'POST', url: '/api/admin/time-advance', payload: { hours: 12 } });

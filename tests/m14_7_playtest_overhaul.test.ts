@@ -92,15 +92,16 @@ describe('M14.7 Playtest Overhaul: 5 gear slots, perk stats, lethal combat, drop
     db = new GameDatabase(':memory:');
     app = buildServer({ db, clock: () => START, logger: false });
 
-    // Unlock radio Lv4 + rad_suit to enter research_lab (Tier 4) with a wounded 45-HP scavenger
+    // Unlock radio Lv4 + rad_suit to enter research_lab (Tier 4) with a wounded 40-HP unarmored scavenger
     db.db.prepare("UPDATE buildings SET level=4 WHERE world_id='station-09' AND building_id='radio_station'").run();
     db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','rad_suit',1) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=1").run();
-    db.db.prepare("UPDATE scavengers SET hp=40, stamina=100 WHERE id='scav-loyal'").run();
+    db.db.prepare("UPDATE gear_items SET is_equipped_by=NULL WHERE id='gear-coat'").run();
+    db.db.prepare("UPDATE scavengers SET hp=40, stamina=100 WHERE id='scav-cautious'").run();
 
-    const exp = dispatchExpedition(db, 'station-09', 'scav-loyal', 'research_lab', START);
+    const exp = dispatchExpedition(db, 'station-09', 'scav-cautious', 'research_lab', START);
     db.db
       .prepare("UPDATE expeditions SET phase='WAITING_ORDER', pending_event_json=?, paused_at_utc_ms=? WHERE id=?")
-      .run(JSON.stringify({ kind: 'COMBAT', threatId: 'roaming_raiders' }), START + 60_000, exp.expeditionId);
+      .run(JSON.stringify({ kind: 'COMBAT', threatId: 'roaming_raiders', enemyRank: 'ELITE' }), START + 60_000, exp.expeditionId);
 
     const fight = resolveEncounter(db, exp.expeditionId, 'FIGHT', START + 120_000, false);
     // Tier 4 raiders hit hard enough to kill a reckless 40-HP unarmored courier

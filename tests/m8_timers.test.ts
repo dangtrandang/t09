@@ -22,6 +22,7 @@ describe('M8 simulated-time station jobs', () => {
     db = new GameDatabase(':memory:');
     let realNow = START;
     app = buildServer({ db, clock: () => realNow, logger: false });
+    db.db.prepare("UPDATE buildings SET level=2 WHERE world_id='station-09' AND building_id='command_core'").run();
     db.db.prepare("UPDATE inventory_items SET quantity=30 WHERE world_id='station-09' AND item_id='scrap_metal'").run();
     db.db.prepare("UPDATE inventory_items SET quantity=20 WHERE world_id='station-09' AND item_id='cloth'").run();
 

@@ -5120,3 +5120,153 @@ pre {
     grid-template-columns: 1fr;
   }
 }
+
+/* M15: Command Core (World Tier 1–10), 3-Leg Badges & Bestiary Fog-of-War */
+.command-core-card {
+  margin: 12px 0 16px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #FAF6EC 0%, #F3EBDC 100%);
+  border: 1.5px solid var(--ink-border);
+  border-left: 4px solid var(--steel);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.command-core-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.command-core-head h3 {
+  margin: 2px 0 0;
+  font-size: 17px;
+}
+
+.command-core-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.world-tier-warn {
+  display: block;
+  margin: 4px 0;
+  padding: 6px 8px;
+  background: rgba(158, 42, 43, 0.08);
+  border-left: 3px solid var(--rust);
+  color: var(--rust);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.card-head-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.leg-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(43, 76, 94, 0.12);
+  color: var(--steel);
+  border: 1px solid rgba(43, 76, 94, 0.35);
+}
+
+.bestiary-sheet {
+  margin-bottom: 18px;
+}
+
+.bestiary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.bestiary-card {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  background: #FAF6EC;
+  border: 1px solid var(--rule-strong);
+  align-items: start;
+}
+
+.bestiary-card.is-locked {
+  background: #EFE9DC;
+  border-style: dashed;
+  opacity: 0.88;
+}
+
+.bestiary-locked-art {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(28, 25, 23, 0.06),
+    rgba(28, 25, 23, 0.06) 6px,
+    rgba(28, 25, 23, 0.12) 6px,
+    rgba(28, 25, 23, 0.12) 12px
+  );
+  border: 1px solid var(--rule-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.bestiary-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.bestiary-card-body h3 {
+  margin: 0;
+  font-size: 14.5px;
+}
+
+.bestiary-traits {
+  margin: 2px 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.bestiary-weakness {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #1f422c;
+  background: rgba(45, 90, 61, 0.08);
+  padding: 4px 7px;
+  border-left: 2px solid var(--green);
+}
+
+@media (max-width: 820px) {
+  .bestiary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .bestiary-card {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+}

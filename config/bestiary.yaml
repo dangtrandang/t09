@@ -1,0 +1,178 @@
+ranks:
+  COMMON:
+    label: "Bậc I · Thường"
+    raider_label: "Bậc I · Toán tuần tra"
+    power_mult: 1.0
+    crystal_fight_pct: 12
+    crystal_cm_pct: 6
+    bonus_crystal_chance: 0
+    min_world_tier: 1
+  ELITE:
+    label: "Bậc II · Biến dị nặng"
+    raider_label: "Bậc II · Đội tinh nhuệ"
+    power_mult: 1.4
+    crystal_fight_pct: 35
+    crystal_cm_pct: 18
+    bonus_crystal_chance: 0
+    min_world_tier: 1
+  ALPHA:
+    label: "Bậc III · Đầu đàn"
+    raider_label: "Bậc III · Đội xung kích"
+    power_mult: 1.85
+    crystal_fight_pct: 70
+    crystal_cm_pct: 35
+    bonus_crystal_chance: 0.35
+    min_world_tier: 1
+  APEX:
+    label: "Bậc IV · Ác chủng"
+    raider_label: "Bậc IV · Tướng lĩnh"
+    power_mult: 2.4
+    crystal_fight_pct: 100
+    crystal_cm_pct: 55
+    bonus_crystal_chance: 0.75
+    min_world_tier: 3
+
+species:
+  - id: "rad_hound"
+    name: "Chó Hoang Nhiễm Xạ"
+    threat_system: "mutant_beast"
+    min_world_tier: 1
+    base_power: 32
+    zones: ["old_tenement", "abandoned_market", "field_hospital", "power_substation"]
+    traits: ["Tốc độ cao, thường săn theo bầy nhỏ", "Tấn công nhanh gây rỉa máu liên tục"]
+    weakness: "Sợ ánh sáng mạnh và đối sách đánh lạc hướng bằng mùi"
+    habitat: "Khu dân cư đổ nát và các trục đường ngoại vi"
+    drops: ["mutant_tissue", "scrap_metal", "mutant_crystal"]
+    lore: "Loài chó hoang thích nghi với bụi phóng xạ, cột sống nổi gờ xương và mắt phát sáng vàng đục trong đêm."
+
+  - id: "iron_scorpion"
+    name: "Bọ Cạp Giáp Sắt"
+    threat_system: "mutant_beast"
+    min_world_tier: 2
+    base_power: 42
+    zones: ["abandoned_market", "power_substation", "container_port", "flooded_metro"]
+    traits: ["Lớp vỏ kitin gỉ sắt siêu dày", "Càng cưa gây hao mòn trang bị nặng hơn"]
+    weakness: "Khớp bụng mềm, dễ bị tê liệt bởi xung điện hoặc hỏa lực tập trung"
+    habitat: "Bãi phế liệu công nghiệp, trạm biến áp và cảng container"
+    drops: ["mutant_tissue", "alloy_plate", "mutant_crystal"]
+    lore: "Sinh vật chân khớp đột biến cỡ chó lớn, hấp thụ kim loại nặng tạo thành lớp giáp cứng như thép hàn."
+
+  - id: "urban_stalker"
+    name: "Thằn Lằn Tàng Hình Đô Thị"
+    threat_system: "mutant_beast"
+    min_world_tier: 4
+    base_power: 52
+    zones: ["field_hospital", "flooded_metro", "research_lab", "broadcast_tower"]
+    traits: ["Ngụy trang sát màu bê tông, hay phục kích bất ngờ", "Tốc độ né tránh cao, mang nốt tinh thể dọc sống lưng"]
+    weakness: "Bị lộ vị trí khi dùng máy quét tín hiệu hoặc đối sách khói bụi"
+    habitat: "Tòa nhà đổ nát, hành lang bệnh viện và phòng thí nghiệm"
+    drops: ["mutant_tissue", "mutant_crystal", "electronic_parts"]
+    lore: "Thú săn mồi lặng lẽ bám trần bê tông; các nốt tinh thể trên lưng tích tụ bức xạ tạo ra tỉ lệ kết tinh Tinh thạch cao."
+
+  - id: "core_behemoth"
+    name: "Ác Thú Lõi Xạ"
+    threat_system: "mutant_beast"
+    min_world_tier: 6
+    base_power: 68
+    zones: ["container_port", "research_lab", "broadcast_tower"]
+    traits: ["Thân hình khổng lồ bọc tinh thể phóng xạ", "Cú đánh chí mạng cực nặng, áp đảo Scavenger thiếu giáp"]
+    weakness: "Chậm chạp khi quay đầu, cần Scavenger Thức Tỉnh bậc cao để trực diện"
+    habitat: "Đường hầm công nghiệp sâu và vùng tâm phóng xạ"
+    drops: ["mutant_tissue", "mutant_crystal", "energy_core"]
+    lore: "Dị thú đầu bảng của Thành phố Cảng Cũ — vai và lưng mọc đầy gai tinh thể phát xạ xanh xám."
+
+  - id: "blood_vine"
+    name: "Dây Leo Gai Huyết"
+    threat_system: "mutant_flora"
+    min_world_tier: 1
+    base_power: 30
+    zones: ["old_tenement", "abandoned_market", "field_hospital", "flooded_metro"]
+    traits: ["Bện mạng lưới gai đỏ siết chặt lối đi", "Rút cạn thể lực nếu giao tranh kéo dài"]
+    weakness: "Dễ bị cắt đứt bằng vũ khí sắc hoặc đốt trụi bằng đối sách hóa chất"
+    habitat: "Tường gạch ẩm và các tuyến ống dẫn nước vỡ"
+    drops: ["mutant_herb", "cloth", "mutant_crystal"]
+    lore: "Dây leo đột biến mọc phủ kín khu tập thể sau Ngày Tắt Lưới, bầu nhựa chứa độc tố kích thích đông máu."
+
+  - id: "spore_shroom"
+    name: "Nấm Phun Bào Tử Xanh"
+    threat_system: "mutant_flora"
+    min_world_tier: 2
+    base_power: 40
+    zones: ["field_hospital", "flooded_metro", "research_lab"]
+    traits: ["Phun màn bào tử gây nhiễm xạ trực tiếp", "Gây nguy hiểm lớn cho nhân sự thiếu mặt nạ/kháng xạ"]
+    weakness: "Suy yếu mạnh khi gặp mặt nạ lọc khí và đối sách khử khuẩn"
+    habitat: "Tầng hầm ngập ẩm, bệnh viện dã chiến và hầm metro"
+    drops: ["mutant_herb", "rad_away", "mutant_crystal"]
+    lore: "Cụm nấm cao ngang thắt lưng tự phóng bào tử khi cảm nhận chấn động bước chân."
+
+  - id: "marsh_maw"
+    name: "Hoa Ăn Thịt Hầm Ngập"
+    threat_system: "mutant_flora"
+    min_world_tier: 4
+    base_power: 50
+    zones: ["flooded_metro", "container_port", "research_lab"]
+    traits: ["Cánh hoa răng cưa tiết dịch axit ăn mòn giáp", "Ẩn mình dưới mặt nước đục để tập kích"]
+    weakness: "Bị vô hiệu hóa nếu dùng đối sách trung hòa axit trước khi tiếp cận"
+    habitat: "Bậc thang metro ngập nước và khoang chứa ẩm tối"
+    drops: ["mutant_herb", "mutant_crystal", "alloy_plate"]
+    lore: "Thực vật ăn thịt cỡ lớn phát triển từ hệ thống cống ngầm, dịch tiêu hóa làm mục cả giáp bảo hộ."
+
+  - id: "resonance_tree"
+    name: "Cổ Thụ Bào Tử Cộng Hưởng"
+    threat_system: "mutant_flora"
+    min_world_tier: 6
+    base_power: 66
+    zones: ["research_lab", "broadcast_tower"]
+    traits: ["Rễ phát sóng nhiễu điện từ & phóng xạ diện rộng", "Bầu bào tử kết tinh hạch năng lượng quý hiếm"]
+    weakness: "Cần đồ chống xạ cao cấp và Scavenger Thức Tỉnh để phá vỡ rễ lõi"
+    habitat: "Sân khu nghiên cứu bỏ hoang và chân Tháp Phát Sóng"
+    drops: ["mutant_herb", "mutant_crystal", "energy_core"]
+    lore: "Cây cổ thụ đột biến khổng lồ với mạch rễ đan xen tinh thể lam — nguồn phát sinh nhiều Tinh thạch dị biến nhất vùng cảng."
+
+  - id: "scrap_looters"
+    name: "Toán Cướp Mót Đồ"
+    threat_system: "roaming_raiders"
+    min_world_tier: 1
+    base_power: 34
+    zones: ["old_tenement", "abandoned_market", "power_substation"]
+    traits: ["Trang bị thô sơ nhưng đông người, hay chặn đường cướp đồ", "Có thể thương lượng bằng lương thực/nước sạch"]
+    weakness: "Tinh thần yếu, nhanh chóng tan rã nếu bị áp đảo chiến lực"
+    habitat: "Các chợ cũ và đường giao thông vành đai ngoài"
+    drops: ["scrap_metal", "canned_food", "battery_cell"]
+    lore: "Những kẻ lang thang lập băng nhóm nhỏ chặn đường các đội Scavenger để cướp lương khô và phụ tùng."
+
+  - id: "port_mercs"
+    name: "Lính Đánh Thuê Vùng Cảng"
+    threat_system: "roaming_raiders"
+    min_world_tier: 3
+    base_power: 46
+    zones: ["abandoned_market", "power_substation", "container_port"]
+    traits: ["Có kỷ luật, dùng súng trường & áo giáp chiến thuật", "Gắn trực tiếp với ảnh hưởng của thủ lĩnh Quạ Đỏ"]
+    weakness: "Giảm mạnh chi phí thương lượng khi quan hệ với Quạ Đỏ ở mức Thân thiện"
+    habitat: "Bãi container, cầu cảng và các trạm trung chuyển điện"
+    drops: ["electronic_parts", "battery_cell", "map_fragment"]
+    lore: "Đội tuần tra vũ trang chuyên nghiệp kiểm soát tuyến hàng lậu quanh Cảng Container."
+
+  - id: "dust_commandos"
+    name: "Biệt Kích Bão Bụi"
+    threat_system: "roaming_raiders"
+    min_world_tier: 5
+    base_power: 58
+    zones: ["power_substation", "container_port", "research_lab", "broadcast_tower"]
+    traits: ["Phục kích trong thời tiết xấu, sát thương xuyên giáp cao", "Sở hữu nhiều bản đồ và trang bị hiếm"]
+    weakness: "Tốn nhiều tài nguyên để thương lượng; ưu tiên đối sách hoặc đội trang bị đầy đủ"
+    habitat: "Cầu vượt đổ nát và hành lang tiếp cận Tháp Phát Sóng"
+    drops: ["alloy_plate", "electronic_parts", "map_fragment"]
+    lore: "Nhóm biệt kích đeo mặt nạ kín mặt di chuyển không dấu vết trong các đợt bão bụi và mưa axit."
+
+  - id: "iron_juggernaut"
+    name: "Đội Thiết Giáp Cơ Giới"
+    threat_system: "roaming_raiders"
+    min_world_tier: 7
+    base_power: 74
+    zones: ["container_port", "research_lab", "broadcast_tower"]
+    traits: ["Mặc khung trợ lực thép hàn và khiên chống đạn", "Cực kỳ lì đòn, giữ lõi năng lượng và trang bị cấp cao"]
+    weakness: "Chỉ đội Scavenger Thức Tỉnh cao với vũ khí mạnh mới đủ sức xuyên giáp"
+    habitat: "Tuyến đường cao tốc sập và chốt chặn cuối vào Tháp Phát Sóng"
+    drops: ["alloy_plate", "energy_core", "battery_cell"]
+    lore: "Tàn quân cơ giới hóa tự chế khung giáp thủy lực từ máy móc cảng biển — nỗi khiếp sợ của mọi đoàn thám hiểm."

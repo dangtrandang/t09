@@ -5,6 +5,7 @@ export type SketchCategory =
   | 'scavengers'
   | 'npcs'
   | 'threats'
+  | 'bestiary'
   | 'buildings';
 
 const KNOWN_SKETCHES: Record<SketchCategory, ReadonlySet<string>> = {
@@ -52,6 +53,7 @@ const KNOWN_SKETCHES: Record<SketchCategory, ReadonlySet<string>> = {
     'ong_tu_ren',
   ]),
   threats: new Set(['mutant_beast', 'mutant_flora', 'roaming_raiders']),
+  bestiary: new Set(['iron_scorpion']),
   buildings: new Set([
     'radio_station',
     'water_purifier',
@@ -83,6 +85,12 @@ export function getSketchCandidates(
   const known = KNOWN_SKETCHES[category];
   if (known.has(id)) {
     return [sketchUrl(category, id)];
+  }
+  if (category === 'buildings' && id === 'command_core') {
+    return [sketchUrl('station', 'command_desk')];
+  }
+  if (category === 'bestiary' && fallbackId && KNOWN_SKETCHES.threats.has(fallbackId)) {
+    return [sketchUrl('threats', fallbackId)];
   }
   if (fallbackId && fallbackId !== id && known.has(fallbackId)) {
     return [sketchUrl(category, fallbackId)];

@@ -198,6 +198,8 @@ try {
     }
     await pause(300);
     const worldView = await evalPage(`(() => ({
+      bestiarySheet: !!document.querySelector('#bestiary-section'),
+      bestiaryCards: document.querySelectorAll('.bestiary-card').length,
       identityBanner: !!document.querySelector('.identity-banner'),
       endingsSheet: !!document.querySelector('.endings-sheet'),
       endingCards: document.querySelectorAll('.ending-card').length,
@@ -213,6 +215,7 @@ try {
     await pause(250);
     const stationBeforeDrawer = await evalPage(`(() => ({
       passiveStripCount: document.querySelectorAll('.passive-recovery-strip').length,
+      commandCoreCard: !!document.querySelector('.command-core-card'),
       controlPanel: !!document.querySelector('.unified-ops-bar'),
       unifiedResourceCards: document.querySelectorAll('.unified-resource-grid .res-daily-net').length,
       fortifyInControlPanel: !!(Array.from(document.querySelectorAll('.unified-ops-bar button')).find(b => b.textContent.includes('Gia cố phòng thủ'))),
@@ -246,8 +249,8 @@ try {
         !r.desk.crimeCaseCard ||
         r.desk.overflowXDesk ||
         !r.residentsView.summary ||
-        r.residentsView.residentCards !== 4 ||
-        r.residentsView.areaButtons !== 20 ||
+        r.residentsView.residentCards !== 6 ||
+        r.residentsView.areaButtons !== 30 ||
         r.residentsView.gearSlotsCount !== 5 ||
         r.residentsView.careButtonsCount < 1 ||
         !r.residentsView.hasPaperdoll ||
@@ -256,11 +259,14 @@ try {
         r.craftView.itemIconsCount < 1 ||
         r.craftView.filterTabs !== 4 ||
         r.craftView.overflowXCraft ||
+        !r.worldView.bestiarySheet ||
+        r.worldView.bestiaryCards !== 12 ||
         !r.worldView.identityBanner ||
         !r.worldView.endingsSheet ||
         r.worldView.endingCards !== 3 ||
         r.worldView.overflowXWorld ||
         r.stationView.passiveStripCount !== 0 ||
+        !r.stationView.commandCoreCard ||
         !r.stationView.controlPanel ||
         r.stationView.unifiedResourceCards !== 4 ||
         !r.stationView.fortifyInControlPanel ||

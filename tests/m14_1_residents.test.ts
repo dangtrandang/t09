@@ -33,22 +33,22 @@ describe('M14.1 Bunker residents, job assignments, capacity 4->8 & wanderer arri
     expect(res.statusCode).toBe(200);
     const body = res.json();
 
-    expect(body.roster.scavengers).toHaveLength(4);
-    expect(body.community.residents).toHaveLength(4);
-    expect(body.community.capacity).toBe(4);
+    expect(body.roster.scavengers).toHaveLength(2);
+    expect(body.community.residents).toHaveLength(6);
+    expect(body.community.capacity).toBe(6);
     expect(body.community.unlimited_capacity).toBe(false);
     expect(body.community.assigned_guard_count).toBe(1);
     expect(body.community.relationships.length).toBeGreaterThanOrEqual(4);
 
-    // Reassign a resident to FARM_WATER and verify heartbeat production increases
+    // Reassign a resident to FARM_WATER (2 starters already FARM_WATER -> 3 total -> +6)
     const assignRes = await app.inject({
       method: 'POST',
       url: '/api/actions/residents/res-tu-hien/assign',
       payload: { jobRole: 'FARM_WATER' },
     });
     expect(assignRes.statusCode).toBe(200);
-    expect(assignRes.json().bonuses.farmWaterBonus).toBe(2);
-    expect(assignRes.json().bonuses.farmFoodBonus).toBe(2);
+    expect(assignRes.json().bonuses.farmWaterBonus).toBe(6);
+    expect(assignRes.json().bonuses.farmFoodBonus).toBe(6);
 
     // Reassign another resident to GUARD and verify assignedGuardCount becomes 2
     const assignGuard = await app.inject({
@@ -77,9 +77,9 @@ describe('M14.1 Bunker residents, job assignments, capacity 4->8 & wanderer arri
     });
     expect(blocked.statusCode).toBe(400);
 
-    // Upgrade water_purifier and hydroponic_garden to Lv3 -> capacity = 4 + 2 + 2 = 8
-    db.db.prepare("UPDATE buildings SET level=3 WHERE world_id='station-09' AND building_id IN ('water_purifier','hydroponic_garden')").run();
-    expect(getResidentCapacity(db, 'station-09').capacity).toBe(8);
+    // Build living_quarters Lv1 -> capacity = 6 + 4 = 10
+    db.db.prepare("INSERT INTO buildings(world_id,building_id,level,status,condition) VALUES('station-09','living_quarters',1,'ACTIVE','INTACT')").run();
+    expect(getResidentCapacity(db, 'station-09').capacity).toBe(10);
 
     const accepted = await app.inject({
       method: 'POST',
@@ -91,7 +91,7 @@ describe('M14.1 Bunker residents, job assignments, capacity 4->8 & wanderer arri
     expect(accepted.json().newResidentId).toBeTruthy();
 
     const stateAfter = (await app.inject({ method: 'GET', url: '/api/state' })).json();
-    expect(stateAfter.community.living_count).toBe(5);
+    expect(stateAfter.community.living_count).toBe(7);
     expect(stateAfter.community.role_bonuses.extraWaterDrain).toBe(1);
     expect(stateAfter.community.role_bonuses.extraFoodDrain).toBe(1);
     expect(stateAfter.priority_queue.wanderer_arrivals).toHaveLength(0);
@@ -137,10 +137,10 @@ describe('M14.1 Bunker residents, job assignments, capacity 4->8 & wanderer arri
     expect(res.power).toBeGreaterThanOrEqual(10);
 
     const residents = db.db.prepare('SELECT * FROM residents WHERE world_id=?').all('station-09') as any[];
-    expect(residents).toHaveLength(4);
+    expect(residents).toHaveLength(6);
     expect(residents.every((r) => r.status === 'ACTIVE')).toBe(true);
     expect(residents.every((r) => Number(r.trust) >= 15)).toBe(true);
-    expect(getResidentRoleBonuses(db, 'station-09').livingCount).toBe(4);
+    expect(getResidentRoleBonuses(db, 'station-09').livingCount).toBe(6);
   });
 
   it('prevents assigning an INJURED resident to active labor roles until recovered', () => {

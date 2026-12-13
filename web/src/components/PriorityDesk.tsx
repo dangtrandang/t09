@@ -661,8 +661,10 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
             const exposure = pendingEvent.threatExposure ?? {};
             const threatId = enc?.threatId || pendingEvent.threatId || Object.keys(exposure).sort((a,b) => Number(exposure[b]) - Number(exposure[a]))[0];
             const threatName = enc?.threatName || (threatId ? threats[threatId]?.name : null);
+            const speciesName = enc?.speciesName || pendingEvent.speciesName || null;
+            const legLabel = enc?.legLabel || (pendingEvent.leg === 'OUTBOUND' ? 'Trên đường đi' : pendingEvent.leg === 'RETURN' ? 'Trên đường về' : 'Tại điểm thám hiểm');
             const encounterTitle = pendingEvent.kind === 'ENCOUNTER'
-              ? `Đụng độ ${threatName || 'mối đe dọa chưa rõ'}`
+              ? `Đụng độ ${speciesName || threatName || 'mối đe dọa chưa rõ'}`
               : pendingEvent.kind === 'BLIND_VAULT' ? 'Phát hiện Kho Bí Mật' : 'Sự cố hiện trường';
             const vaultEntry = e.vault_entry ?? null;
 
@@ -722,15 +724,29 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
               <article className="desk-slip order-card" key={e.id}>
                 <div className="card-head">
                   <h3>{zone?.name || 'Khu vực thực địa'}</h3>
-                  <span className="stamp stamp-warn">CHỜ CHỈ THỊ</span>
+                  <div className="card-head-badges">
+                    <span className="leg-badge">{legLabel}</span>
+                    <span className="stamp stamp-warn">CHỜ CHỈ THỊ</span>
+                  </div>
                 </div>
+                {enc?.speciesId && (
+                  <SketchFrame
+                    category="bestiary"
+                    id={enc.speciesId}
+                    fallbackId={threatId || 'mutant_beast'}
+                    title={speciesName || threatName || 'Sinh vật thực địa'}
+                    subtitle={enc.enemyRankLabel}
+                    compact
+                  />
+                )}
                 <p className="meta-line">
                   Nhân sự: <strong>{scav?.name || 'Chưa rõ'}</strong> · {waitingLabel}
                 </p>
                 <p className="encounter-detail">
                   {encounterTitle}
+                  {enc?.newlyDiscovered && <span className="stamp stamp-ok">MỚI VÀO SỔ TAY</span>}
                   {enc?.enemyRankLabel && (
-                    <span className={`stamp ${enc.enemyRank === 'ALPHA' ? 'stamp-danger' : enc.enemyRank === 'ELITE' ? 'stamp-warn' : 'stamp-steel'}`}>
+                    <span className={`stamp ${enc.enemyRank === 'APEX' || enc.enemyRank === 'ALPHA' ? 'stamp-danger' : enc.enemyRank === 'ELITE' ? 'stamp-warn' : 'stamp-steel'}`}>
                       {enc.enemyRankLabel}
                     </span>
                   )}
@@ -740,6 +756,11 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                     </span>
                   )}
                 </p>
+                {enc?.speciesTraits?.length > 0 && (
+                  <p className="meta-line">
+                    <strong>Đặc tính:</strong> {enc.speciesTraits[0]}{enc.speciesWeakness ? ` · Điểm yếu: ${enc.speciesWeakness}` : ''}
+                  </p>
+                )}
                 <p className="meta-line">
                   Thời gian chờ còn lại: <strong>{remaining}</strong>
                 </p>
