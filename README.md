@@ -226,7 +226,7 @@ Các lệnh thường dùng:
 | `npm run simulate:balance` | Chạy mô phỏng audit cân bằng. |
 | `npm start` | Chạy server đã build. |
 
-Trước khi đẩy thay đổi, quy trình chuẩn chạy `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`). Test bao phủ migration, state/engine, timeline, API, xác thực, M11/M12, M13–M13.11 và **M14.1–M14.5** (cư dân boong-ke 4→8, phân công 5 vai trò, người xin trú `WANDERER_ARRIVAL`, bất biến `Realchill` 30 ngày offline, `CombatResolver` 2 lớp thủ Trạm, phòng ngừa sớm `MITIGATE_THREAT`, 5 nhóm xung đột nội/ngoại trạm, điều tra `Case Facts` + xét xử/kết án oan, Bản sắc Trạm 09 & hồi kết Tháp Phát Sóng), cùng PWA/Web Push; hiện có **99 tests trên 27 file**. Migrations hiện tại từ `001_init.sql` đến `018_m14_4_crime_cases.sql`; migration tiếp theo bắt đầu `019_`. Không sửa migration đã chạy trên production.
+Trước khi đẩy thay đổi, quy trình chuẩn chạy `validate:config`, `typecheck`, `test`, `build`, `simulate:balance` và kiểm tra Chrome CDP (Desktop `1440px` & Mobile `375px`, gồm cả `tools/m14_cdp_check.mjs` xác nhận 0 lỗi 404/runtime, không tràn ngang, đầy đủ Cư dân, Người xin trú, Xung đột, Cảnh báo sớm, Điều tra `InvestigationModal`, Bản sắc Trạm 09 & 3 Hồi kết Tháp Phát Sóng). Test bao phủ migration, state/engine, timeline, API, xác thực, M11/M12, M13–M13.11 và **trọn bộ M14 (`M14.1–M14.6`)**, cùng PWA/Web Push; hiện có **99 tests trên 27 file**. Migrations hiện tại từ `001_init.sql` đến `018_m14_4_crime_cases.sql`; migration tiếp theo bắt đầu `019_`. Không sửa migration đã chạy trên production.
 
 ## Docker, Dockge và GHCR
 

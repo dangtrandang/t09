@@ -1,0 +1,219 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+const serverPort = Number(process.env.M14_QA_PORT || 3099);
+const cdpPort = Number(process.env.CDP_PORT || 9226);
+const appUrl = `http://127.0.0.1:${serverPort}`;
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 't09-m14-cdp-'));
+const dbPath = path.join(tmpDir, 'qa.sqlite');
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function apiJson(url, init) {
+  const r = await fetch(url, init);
+  const text = await r.text();
+  if (!r.ok) throw new Error(`${url} -> ${r.status}: ${text}`);
+  return text ? JSON.parse(text) : {};
+}
+
+const server = spawn(process.execPath, ['dist/index.js'], {
+  env: { ...process.env, HOST: '127.0.0.1', PORT: String(serverPort), DB_PATH: dbPath, COMMANDER_PASSWORD: '', ADMIN_TOKEN: '' },
+  stdio: 'ignore',
+});
+
+const chrome = spawn(
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  [
+    '--headless=new',
+    '--no-sandbox',
+    '--disable-gpu',
+    `--remote-debugging-port=${cdpPort}`,
+    `--user-data-dir=${path.join(tmpDir, 'chrome')}`,
+    'about:blank',
+  ],
+  { stdio: 'ignore' },
+);
+
+try {
+  // Wait for server health
+  for (let i = 0; i < 40; i++) {
+    try {
+      const h = await apiJson(`${appUrl}/health`);
+      if (h.status === 'ok') break;
+    } catch {
+      await pause(200);
+    }
+  }
+  // Seed live M14 cards (wanderer, foreshadowing alert, internal conflict, crime case)
+  await apiJson(`${appUrl}/api/state`);
+  await apiJson(`${appUrl}/api/admin/spawn-wanderer`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  await apiJson(`${appUrl}/api/admin/add-threat-pressure`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ threat: 'mutant_beast', amount: 45 }),
+  });
+  await apiJson(`${appUrl}/api/admin/spawn-conflict`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ category: 'IDEOLOGY' }),
+  });
+  await apiJson(`${appUrl}/api/admin/spawn-case`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ crimeType: 'THEFT' }),
+  });
+
+  // Connect CDP
+  let version;
+  for (let i = 0; i < 40; i++) {
+    try {
+      version = await apiJson(`http://127.0.0.1:${cdpPort}/json/version`);
+      break;
+    } catch {
+      await pause(250);
+    }
+  }
+  if (!version) throw new Error('Chrome DevTools did not start');
+
+  const target = await apiJson(`http://127.0.0.1:${cdpPort}/json/new?${encodeURIComponent(appUrl)}`, { method: 'PUT' });
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    ws.onopen = resolve;
+    ws.onerror = reject;
+  });
+
+  let seq = 0;
+  const pending = new Map();
+  const failures = { notFound: [], runtime: [] };
+  ws.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.method === 'Network.responseReceived' && msg.params.response.status === 404) {
+      failures.notFound.push(msg.params.response.url);
+    }
+    if (msg.method === 'Runtime.exceptionThrown') {
+      failures.runtime.push(msg.params.exceptionDetails.text || 'Runtime exception');
+    }
+    if (msg.id && pending.has(msg.id)) {
+      const p = pending.get(msg.id);
+      pending.delete(msg.id);
+      msg.error ? p.reject(new Error(msg.error.message)) : p.resolve(msg.result);
+    }
+  };
+
+  const send = (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      const id = ++seq;
+      pending.set(id, { resolve, reject });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Network.enable');
+
+  const evalPage = async (expression) => {
+    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.text);
+    return r.result.value;
+  };
+
+  const results = [];
+  for (const width of [1440, 375]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
+    await send('Page.navigate', { url: appUrl });
+    await pause(1500);
+
+    // If mobile, switch to Priority Desk first to inspect M14 cards
+    if (width < 600) {
+      await evalPage(`Array.from(document.querySelectorAll('.mobile-bottom-nav button')).find(b => b.textContent.includes('Cần ký'))?.click()`);
+      await pause(300);
+    }
+
+    const desk = await evalPage(`(() => ({
+      wandererCard: !!document.querySelector('.wanderer-card'),
+      conflictCard: !!document.querySelector('.conflict-card'),
+      foreshadowCard: !!document.querySelector('.foreshadow-card'),
+      crimeCaseCard: !!document.querySelector('.crime-case-card'),
+      overflowXDesk: document.documentElement.scrollWidth > innerWidth
+    }))()`);
+
+    // Open InvestigationModal and inspect first evidence item on Desktop
+    let modalCheck = { opened: false, inspectedAfter: 0 };
+    if (width === 1440) {
+      await evalPage(`document.querySelector('.crime-case-card button')?.click()`);
+      await pause(250);
+      const opened = await evalPage(`!!document.querySelector('.investigation-modal')`);
+      await evalPage(`document.querySelector('.investigation-modal .inv-evidence-list button')?.click()`);
+      await pause(450);
+      const inspectedAfter = await evalPage(`document.querySelectorAll('.investigation-modal .inv-clue-text').length`);
+      await evalPage(`document.querySelector('.investigation-modal .modal-head button')?.click()`);
+      await pause(200);
+      modalCheck = { opened, inspectedAfter };
+    }
+
+    // Open Roster -> Residents sub-tab
+    if (width < 600) {
+      await evalPage(`Array.from(document.querySelectorAll('.mobile-bottom-nav button')).find(b => b.textContent.includes('Đội ngũ'))?.click()`);
+    } else {
+      await evalPage(`Array.from(document.querySelectorAll('.folder-tab')).find(x => x.textContent.includes('Đội ngũ'))?.click()`);
+    }
+    await pause(250);
+    await evalPage(`Array.from(document.querySelectorAll('.roster-subtabs button')).find(x => x.textContent.includes('Cư dân Trạm'))?.click()`);
+    await pause(300);
+    const residentsView = await evalPage(`(() => ({
+      summary: !!document.querySelector('.residents-summary'),
+      residentCards: document.querySelectorAll('.resident-card').length,
+      overflowXRes: document.documentElement.scrollWidth > innerWidth
+    }))()`);
+
+    // Open World & Ledger -> Station Identity & Broadcast Endings
+    if (width < 600) {
+      await evalPage(`Array.from(document.querySelectorAll('.mobile-bottom-nav button')).find(b => b.textContent.includes('Sổ cái'))?.click()`);
+    } else {
+      await evalPage(`Array.from(document.querySelectorAll('.folder-tab')).find(x => x.textContent.includes('Thế giới'))?.click()`);
+    }
+    await pause(300);
+    const worldView = await evalPage(`(() => ({
+      identityBanner: !!document.querySelector('.identity-banner'),
+      endingsSheet: !!document.querySelector('.endings-sheet'),
+      endingCards: document.querySelectorAll('.ending-card').length,
+      overflowXWorld: document.documentElement.scrollWidth > innerWidth
+    }))()`);
+
+    results.push({ width, desk, modalCheck, residentsView, worldView });
+  }
+
+  ws.close();
+  console.log(JSON.stringify({ results, notFound: failures.notFound, runtimeErrors: failures.runtime }, null, 2));
+
+  const failed =
+    failures.notFound.length > 0 ||
+    failures.runtime.length > 0 ||
+    results.some(
+      (r) =>
+        !r.desk.wandererCard ||
+        !r.desk.conflictCard ||
+        !r.desk.foreshadowCard ||
+        !r.desk.crimeCaseCard ||
+        r.desk.overflowXDesk ||
+        !r.residentsView.summary ||
+        r.residentsView.residentCards !== 4 ||
+        r.residentsView.overflowXRes ||
+        !r.worldView.identityBanner ||
+        !r.worldView.endingsSheet ||
+        r.worldView.endingCards !== 3 ||
+        r.worldView.overflowXWorld,
+    ) ||
+    !results[0]?.modalCheck.opened ||
+    results[0]?.modalCheck.inspectedAfter < 1;
+
+  if (failed) process.exitCode = 1;
+} finally {
+  chrome.kill();
+  server.kill();
+  await pause(300);
+  try {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  } catch {}
+}
