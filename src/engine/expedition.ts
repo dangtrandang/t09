@@ -639,6 +639,61 @@ function mergeLootEntries(entries: Array<{ item_id: string; qty: number; source?
   return [...map.values()];
 }
 
+function dropLootFraction(
+  entries: Array<{ item_id: string; qty: number; source?: string }>,
+  dropRatio = 0.35
+): { kept: Array<{ item_id: string; qty: number; source?: string }>; dropped: Array<{ item_id: string; qty: number }> } {
+  const normalized = mergeLootEntries(entries);
+  const totalQty = normalized.reduce((sum, x) => sum + Number(x.qty || 0), 0);
+  if (totalQty < 2) {
+    return { kept: normalized, dropped: [] };
+  }
+  let toDrop = Math.max(1, Math.round(totalQty * dropRatio));
+  const kept: Array<{ item_id: string; qty: number; source?: string }> = [];
+  const dropped: Array<{ item_id: string; qty: number }> = [];
+  for (const item of normalized) {
+    const qty = Number(item.qty || 0);
+    if (toDrop <= 0 || qty <= 0) {
+      if (qty > 0) kept.push({ ...item });
+      continue;
+    }
+    const take = Math.min(qty, toDrop);
+    toDrop -= take;
+    if (take > 0) dropped.push({ item_id: item.item_id, qty: take });
+    const rem = qty - take;
+    if (rem > 0) kept.push({ ...item, qty: rem });
+  }
+  return { kept, dropped };
+}
+
+function rollZoneFieldLoot(
+  db: GameDatabase,
+  worldId: string,
+  e: any,
+  zone: any,
+  rng: DeterministicRng,
+  log: any[],
+  worldTier: number
+): Array<{ item_id: string; qty: number; source?: string }> {
+  const scav = db.db.prepare('SELECT * FROM scavengers WHERE id=?').get(e.scavenger_id) as any;
+  const profile = scav ? calcScavengerProfile(db, worldId, scav, { id: e.zone_id, ...zone }) : null;
+  const worldLootBonusPct = getWorldTierEffects(worldTier).loot_quality_bonus_pct;
+  const baseRolls = Math.max(1, 2 + (profile?.extraLootSlots ?? 0));
+  const dispatchEntry = log.find((x: any) => x.type === 'DISPATCH');
+  const weatherLootPct = Number(getWeatherModifiers(dispatchEntry?.weatherCode).loot_bonus_pct ?? 0);
+  const zoneLoot: Array<{ item_id: string; qty: number; source?: string }> = [];
+  for (let r = 0; r < baseRolls; r += 1) {
+    const item = weightedLoot(zone, rng, e.id, r);
+    let bonusMult = Math.max(0.5, 1 + (profile?.lootBonusPct ?? 0) / 100 + weatherLootPct / 100 + worldLootBonusPct / 100);
+    if (ELECTRIC_ITEMS.has(item.item_id) && (profile?.electricLootBonusPct ?? 0) > 0) {
+      bonusMult += (profile?.electricLootBonusPct ?? 0) / 100;
+    }
+    const scaled = Math.max(1, Math.floor(item.qty * bonusMult));
+    zoneLoot.push({ item_id: item.item_id, qty: scaled, source: 'zone_loot' });
+  }
+  return mergeLootEntries(zoneLoot);
+}
+
 export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtcMs: number): any {
   const e = db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(expeditionId) as any;
   if (!e) throw new Error(`Unknown expedition ${expeditionId}`);
@@ -659,6 +714,12 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
   const worldTier = getWorldTier(db, e.world_id);
   const hasLeg = (leg: string) => legEvents.some((ev: any) => ev.leg === leg);
   const pauseCount = () => legEvents.filter((ev: any) => ev.paused).length;
+  const ensureFieldLootBagRolled = (atMs: number) => {
+    if (log.some((x: any) => x.type === 'FIELD_LOOT_ROLLED')) return;
+    const rolled = rollZoneFieldLoot(db, e.world_id, e, zone, rng, log, worldTier);
+    stagedLoot = mergeLootEntries([...stagedLoot, ...rolled]);
+    log.push({ at: atMs, type: 'FIELD_LOOT_ROLLED', items: rolled });
+  };
   let mutated = false;
 
   const triggerEncounterPause = (
@@ -667,6 +728,7 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
     eventAt: number,
     seedSuffix: string,
   ) => {
+    ensureFieldLootBagRolled(eventAt);
     const threatId = rollWeightedThreat(zone, rng, seedSuffix);
     const species = pickEncounterSpecies(threatId, e.zone_id, worldTier, rng, seedSuffix);
     const enemyRank = rollEnemyMutationRank(Number(zone.tier ?? 1), rng, seedSuffix, worldTier);
@@ -828,6 +890,7 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
     }
     const vault = pauseCount() < 2 ? discoverBlindVault(db, e.world_id, e.id, zone.tier, exploreAt) : null;
     if (vault) {
+      ensureFieldLootBagRolled(exploreAt);
       const deadline = exploreAt + 24 * HOUR;
       const remaining = Math.max(0, eta - exploreAt);
       const ev = {
@@ -941,31 +1004,10 @@ export function advanceExpedition(db: GameDatabase, expeditionId: string, nowUtc
   // ARRIVAL
   if (phase === 'RETURNING' && nowUtcMs >= eta) {
     phase = 'ARRIVED_WAIT_CLAIM';
-    const scav = db.db.prepare('SELECT * FROM scavengers WHERE id=?').get(e.scavenger_id) as any;
-    const profile = scav ? calcScavengerProfile(db, e.world_id, scav, { id: e.zone_id, ...zone }) : null;
-    const encOutcome = parsed<any>(e.outcome_json, null);
-    const lootMultiplier = typeof encOutcome?.lootMultiplier === 'number' ? encOutcome.lootMultiplier : 1;
-    const worldLootBonusPct = getWorldTierEffects(worldTier).loot_quality_bonus_pct;
-
-    const baseRolls = Math.max(1, 2 + (profile?.extraLootSlots ?? 0));
-    const dispatchEntry = log.find((x: any) => x.type === 'DISPATCH');
-    const weatherLootPct = Number(getWeatherModifiers(dispatchEntry?.weatherCode).loot_bonus_pct ?? 0);
-    const zoneLoot: Array<{ item_id: string; qty: number }> = [];
-    for (let r = 0; r < baseRolls; r += 1) {
-      const item = weightedLoot(zone, rng, e.id, r);
-      let bonusMult = Math.max(0.5, 1 + (profile?.lootBonusPct ?? 0) / 100 + weatherLootPct / 100 + worldLootBonusPct / 100);
-      if (ELECTRIC_ITEMS.has(item.item_id) && (profile?.electricLootBonusPct ?? 0) > 0) {
-        bonusMult += (profile?.electricLootBonusPct ?? 0) / 100;
-      }
-      const scaled = Math.floor(item.qty * bonusMult * lootMultiplier);
-      if (scaled > 0) zoneLoot.push({ item_id: item.item_id, qty: scaled });
-      else if (lootMultiplier >= 0.5) zoneLoot.push({ item_id: item.item_id, qty: 1 });
-      else if (lootMultiplier > 0 && r === 0 && rng.next('retreat-scrap', e.id, 0) < lootMultiplier) {
-        zoneLoot.push({ item_id: item.item_id, qty: 1 });
-      }
-    }
-
-    const merged = mergeLootEntries([...zoneLoot, ...stagedLoot]);
+    const alreadyRolled = log.some((x: any) => x.type === 'FIELD_LOOT_ROLLED');
+    const merged = alreadyRolled
+      ? mergeLootEntries(stagedLoot)
+      : mergeLootEntries([...rollZoneFieldLoot(db, e.world_id, e, zone, rng, log, worldTier), ...stagedLoot]);
     db.db
       .prepare('UPDATE expeditions SET phase=?,eta_return_utc_ms=?,staged_loot_json=?,leg_events_json=?,log_json=? WHERE id=?')
       .run(phase, eta, JSON.stringify(merged), JSON.stringify(legEvents), JSON.stringify([...log, { at: eta, type: 'ARRIVED', loot: merged }]), e.id);
@@ -1081,8 +1123,8 @@ export function resolveEncounter(
       db.db.prepare('UPDATE expeditions SET carried_countermeasure = MAX(0, carried_countermeasure - 1) WHERE id=?').run(e.id);
       const carriedCost = parsed<{ items?: Record<string, number>; power?: number }>(e.carried_countermeasure_cost_json, {});
       result.hpDelta = -Math.max(2, Math.round(3 * Number(combat.tactics.COUNTERMEASURE.risk_mult ?? 0.6) + 1));
-      result.lootDelta = 1;
-      result.lootMultiplier = 1.0;
+      result.lootDelta = 0;
+      result.lootMultiplier = 0.65;
       result.threatDelta = -10;
       result.usedCarriedCountermeasure = true;
       result.itemsSpent = carriedCost.items ?? {};
@@ -1104,9 +1146,9 @@ export function resolveEncounter(
       result.hpDelta = -graze;
       result.staminaDelta = -10;
       result.gearWear = rng.int(2, 4, 'gear-retreat-wear', e.id, 0);
-      result.lootDelta = -2;
-      result.lootMultiplier = profile.retreatLootKeepPct / 100;
-      result.threatDelta = threat === 'mutant_flora' ? 0 : 3;
+      result.lootDelta = -4;
+      result.lootMultiplier = 0;
+      result.threatDelta = threat === 'mutant_flora' ? 0 : 2;
     } else {
       if (threat !== 'roaming_raiders') throw new Error('NEGOTIATE is only valid against Raiders');
       const negCost = getNegotiateCost(db, e.world_id);
@@ -1129,7 +1171,7 @@ export function resolveEncounter(
       }
       result.hpDelta = 0;
       result.lootDelta = 0;
-      result.lootMultiplier = 0.8;
+      result.lootMultiplier = 1.0;
       result.trustDelta = 3;
       result.threatDelta = -8;
       result.itemsSpent = negCost.items;
@@ -1196,11 +1238,24 @@ export function resolveEncounter(
       const nextPhase = pending.resumePhase || (pending.kind === 'BLIND_VAULT' ? 'RETURNING' : 'EXPLORING');
       const nextStarted = Number(e.started_at_utc_ms) + waited;
       const nextEta = nowUtcMs + returnDuration;
-      const nextLog = [...parsed<any[]>(e.log_json, []), { at: nowUtcMs, type: 'ENCOUNTER_RESOLVED', result }, { at: nowUtcMs, type: 'PHASE', phase: nextPhase }];
       const prevStagedLoot = parsed<any[]>(e.staged_loot_json, []);
       const prevStagedGear = parsed<any[]>(e.staged_gear_json, []);
-      const nextStagedLoot = mergeLootEntries([...prevStagedLoot, ...result.bonusLoot]);
-      const nextStagedGear = result.droppedGear ? [...prevStagedGear, result.droppedGear] : prevStagedGear;
+      let nextStagedLoot = prevStagedLoot;
+      let nextStagedGear = prevStagedGear;
+      if (action === 'RETREAT') {
+        result.droppedFromBag = prevStagedLoot;
+        nextStagedLoot = [];
+        nextStagedGear = [];
+      } else if (action === 'COUNTERMEASURE') {
+        const split = dropLootFraction(prevStagedLoot, 0.35);
+        result.droppedFromBag = split.dropped;
+        nextStagedLoot = mergeLootEntries([...split.kept, ...result.bonusLoot]);
+        nextStagedGear = result.droppedGear ? [...prevStagedGear, result.droppedGear] : prevStagedGear;
+      } else {
+        nextStagedLoot = mergeLootEntries([...prevStagedLoot, ...result.bonusLoot]);
+        nextStagedGear = result.droppedGear ? [...prevStagedGear, result.droppedGear] : prevStagedGear;
+      }
+      const nextLog = [...parsed<any[]>(e.log_json, []), { at: nowUtcMs, type: 'ENCOUNTER_RESOLVED', result }, { at: nowUtcMs, type: 'PHASE', phase: nextPhase }];
       db.db
         .prepare('UPDATE expeditions SET phase=?,started_at_utc_ms=?,eta_return_utc_ms=?,remaining_trip_ms=?,paused_at_utc_ms=NULL,waiting_deadline_utc_ms=NULL,pending_event_json=NULL,outcome_json=?,staged_loot_json=?,staged_gear_json=?,log_json=? WHERE id=?')
         .run(nextPhase, nextStarted, nextEta, returnDuration, JSON.stringify(result), JSON.stringify(nextStagedLoot), JSON.stringify(nextStagedGear), JSON.stringify(nextLog), e.id);

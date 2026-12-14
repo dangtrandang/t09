@@ -55,6 +55,9 @@ describe('M6 causal expedition timeline', () => {
     expect(Number(expedition.remaining_trip_ms)).toBeGreaterThan(0);
     expect(scavenger.status).toBe('ON_EXPEDITION');
     expect(state.priority_queue.waiting_orders.some((e: any) => e.id === trip.id)).toBe(true);
+    const waitingOrder = state.priority_queue.waiting_orders.find((e: any) => e.id === trip.id);
+    expect(Array.isArray(waitingOrder.field_loot_bag)).toBe(true);
+    expect(waitingOrder.field_loot_bag.length).toBeGreaterThan(0);
     expect(state.expeditions.find((e: any) => e.id === trip.id).eta_utc_ms).toBeNull();
   });
 

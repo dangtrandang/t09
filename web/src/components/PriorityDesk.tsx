@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   FEEDBACK_LABELS,
   GEAR_RARITY_LABELS,
@@ -79,6 +79,8 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
   const npcs = data.catalogs?.npcs ?? {};
   const scavMap = new Map<string, any>(data.roster.scavengers.map((s: any) => [s.id, s]));
   const zoneMap = new Map<string, any>(data.zones.map((z: any) => [z.id, z]));
+  const [openBags, setOpenBags] = useState<Record<string, boolean>>({});
+  const toggleBag = (id: string) => setOpenBags(prev => ({ ...prev, [id]: !prev[id] }));
 
   const crises: any[] = pending.crises ?? [];
   const waitingOrders: any[] = pending.waiting_orders ?? [];
@@ -955,7 +957,11 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
               : pendingEvent.kind === 'BLIND_VAULT' ? 'Phát hiện Kho Bí Mật' : 'Sự cố hiện trường';
             const vaultEntry = e.vault_entry ?? null;
             const scavRarity = String(scav?.rarity || 'R');
-            const stagedLoot: Array<{ item_id: string; qty: number }> = Array.isArray(e.staged_loot) ? e.staged_loot : [];
+            const stagedLoot: Array<{ item_id: string; qty: number }> = Array.isArray(e.field_loot_bag)
+              ? e.field_loot_bag
+              : Array.isArray(e.staged_loot)
+                ? e.staged_loot
+                : [];
             const stagedGear: Array<{ name?: string }> = Array.isArray(e.staged_gear) ? e.staged_gear : [];
             const totalBackpackQty = stagedLoot.reduce((sum, it) => sum + Number(it.qty || 0), 0) + stagedGear.length;
             const itemCatalog = data.catalogs?.items ?? {};
@@ -1045,6 +1051,8 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
             }
 
             const carriedCm = Math.max(0, Number(enc?.carriedCountermeasure ?? e.carried_countermeasure ?? 0));
+            const scavPower = enc?.scavengerPower ?? scav?.effective_stats?.combat_power ?? scav?.base_combat_power ?? 20;
+            const bagOpen = Boolean(openBags[e.id]);
             return (
               <article className="desk-slip order-card order-card-compact" key={e.id}>
                 <div className="card-head">
@@ -1057,52 +1065,60 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                     <span className="stamp stamp-warn">CHỜ CHỈ THỊ</span>
                   </div>
                 </div>
-                <div className="encounter-vs-stage" aria-label={`Đối đầu ${scav?.name || 'Nhân sự'} với ${speciesName || threatName || 'Sinh vật thực địa'}`}>
-                  <div className="vs-fighter is-scavenger">
-                    <SketchFrame
-                      category="scavengers"
-                      id={scav?.portrait_key || scav?.id || 'scav-pragmatic'}
-                      fallbackId={scav?.background_id}
-                      title={scav?.name || 'Nhân sự'}
-                      subtitle={`Hạng ${scavRarity}`}
-                      className="vs-fighter-art"
-                      compact
-                    />
-                    <div className="vs-fighter-meta">
+                <div className="vs-clash-wrap" aria-label={`Đối đầu ${scav?.name || 'Nhân sự'} với ${speciesName || threatName || 'Sinh vật thực địa'}`}>
+                  <div className="vs-clash-banner">
+                    <div className="vs-clash-half is-left">
+                      <SketchFrame
+                        category="scavengers"
+                        id={scav?.portrait_key || scav?.id || 'scav-pragmatic'}
+                        fallbackId={scav?.background_id}
+                        title={scav?.name || 'Nhân sự'}
+                        subtitle={`Hạng ${scavRarity}`}
+                        className="vs-clash-art"
+                        compact
+                      />
+                    </div>
+                    <div className="vs-clash-half is-right">
+                      <SketchFrame
+                        category="bestiary"
+                        id={enc?.speciesId || threatId || 'mutant_beast'}
+                        fallbackId={threatId || 'mutant_beast'}
+                        title={speciesName || threatName || 'Sinh vật thực địa'}
+                        subtitle={enc?.enemyRankLabel}
+                        className="vs-clash-art"
+                        compact
+                      />
+                    </div>
+                    <div className="vs-clash-slash" aria-hidden="true" />
+                    <span className="vs-clash-badge" aria-hidden="true">VS</span>
+                  </div>
+                  <div className="vs-clash-strip">
+                    <div className="vs-strip-side is-left">
                       <span className="vs-fighter-name-row">
                         <span className={`rarity-badge rarity-${scavRarity.toLowerCase()}`}>{scavRarity}</span>
                         <strong className="vs-fighter-name">{scav?.name || 'Chưa rõ'}</strong>
                       </span>
                       <span className="vs-fighter-sub">
-                        Máu {scav?.hp ?? '—'}/{scav?.max_hp ?? 100} · Rủi ro {e.risk?.threatEstimate ?? '—'}/100 · {TRAIT_LABELS[trait] || 'Thực dụng'}
+                        Máu {scav?.hp ?? '—'}/{scav?.max_hp ?? 100} · Lực {scavPower}
                       </span>
                     </div>
-                  </div>
-                  <div className="vs-center-col">
-                    <span className="vs-emblem">VS</span>
-                    {enc && (
-                      <span className={`matchup-pill ${enc.powerRatioLabel === 'Áp đảo' ? 'is-ok' : enc.powerRatioLabel === 'Bất lợi' ? 'is-danger' : 'is-warn'}`}>
-                        {enc.scavengerPower} vs {enc.threatRating} · {enc.powerRatioLabel}
+                    <div className="vs-strip-center">
+                      {enc && (
+                        <span className={`matchup-pill ${enc.powerRatioLabel === 'Áp đảo' ? 'is-ok' : enc.powerRatioLabel === 'Bất lợi' ? 'is-danger' : 'is-warn'}`}>
+                          {scavPower} vs {enc.threatRating} · {enc.powerRatioLabel}
+                        </span>
+                      )}
+                      <span className="vs-fighter-sub">
+                        Rủi ro {e.risk?.threatEstimate ?? '—'}/100 · {TRAIT_LABELS[trait] || 'Thực dụng'}
                       </span>
-                    )}
-                  </div>
-                  <div className="vs-fighter is-enemy">
-                    <SketchFrame
-                      category="bestiary"
-                      id={enc?.speciesId || threatId || 'mutant_beast'}
-                      fallbackId={threatId || 'mutant_beast'}
-                      title={speciesName || threatName || 'Sinh vật thực địa'}
-                      subtitle={enc?.enemyRankLabel}
-                      className="vs-fighter-art"
-                      compact
-                    />
-                    <div className="vs-fighter-meta">
+                    </div>
+                    <div className="vs-strip-side is-right">
                       <span className="vs-fighter-name-row">
                         <strong className="vs-fighter-name">{speciesName || threatName || 'Sinh vật thực địa'}</strong>
                         {enc?.newlyDiscovered && <span className="status-tag is-ok">Mới</span>}
                       </span>
                       <span className="vs-fighter-sub">
-                        {enc?.enemyRankLabel || threatName || 'Mối đe dọa thực địa'}
+                        {enc?.enemyRankLabel || threatName || 'Địch'} · Lực {enc?.threatRating ?? '—'}
                       </span>
                     </div>
                   </div>
@@ -1113,23 +1129,40 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                       <strong>Điểm yếu:</strong> {enc.speciesWeakness}
                     </p>
                   )}
-                  <div className="order-backpack-line">
-                    <span>
-                      <strong>Balo:</strong> {totalBackpackQty} món
-                      {totalBackpackQty > 0 && (
-                        <>
-                          {' '}
-                          ({[
-                            ...stagedLoot.map(it => `${itemCatalog[it.item_id]?.name || it.item_id} ×${it.qty}`),
-                            ...stagedGear.map(g => g.name || 'Trang bị'),
-                          ].join(', ')})
-                        </>
-                      )}
-                    </span>
+                  <div className="order-backpack-bar">
+                    <button
+                      type="button"
+                      className="balo-toggle-btn"
+                      aria-expanded={bagOpen}
+                      onClick={() => toggleBag(e.id)}
+                    >
+                      <span>Balo đã loot: <strong>{totalBackpackQty} món</strong></span>
+                      <span className="balo-caret" aria-hidden="true">{bagOpen ? '▴' : '▾'}</span>
+                    </button>
                     <span className={`cm-pack-pill ${carriedCm > 0 ? 'is-ready' : 'is-empty'}`}>
                       Đối sách: {carriedCm > 0 ? `Có trong balo (×${carriedCm})` : 'Không mang'}
                     </span>
                   </div>
+                  {bagOpen && (
+                    <div className="balo-dropdown-list">
+                      {totalBackpackQty > 0 ? (
+                        <div className="backpack-loot-chips">
+                          {stagedLoot.map((it, idx) => (
+                            <span key={`${it.item_id}-${idx}`} className="backpack-chip">
+                              {itemCatalog[it.item_id]?.name || it.item_id} ×{it.qty}
+                            </span>
+                          ))}
+                          {stagedGear.map((g, idx) => (
+                            <span key={`gear-${idx}`} className="backpack-chip is-gear">
+                              Trang bị: {g.name || 'Trang bị thực địa'}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="backpack-empty">Balo hiện chưa có vật tư.</p>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div className="action-stack order-action-stack">
                   {(threatId === 'roaming_raiders'
@@ -1141,14 +1174,14 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                     const disabled = busyKey === reqKey || (actPreview ? !actPreview.available : false);
                     const summaryLine =
                       act === 'FIGHT'
-                        ? 'Giữ 120% loot & cơ hội rơi mẫu vật/Tinh thạch · Rủi ro HP & hao trang bị cao.'
+                        ? 'Giữ 100% balo + Thưởng độc quyền · Rủi ro HP & hao trang bị cao.'
                         : act === 'COUNTERMEASURE'
                           ? carriedCm > 0
-                            ? 'Tiêu hao 1 Bộ đối sách trong balo · Vượt qua an toàn, giữ trọn 100% loot.'
+                            ? 'Mất 1 phần balo (~35%) + 1 Bộ đối sách, vượt qua an toàn (-10 Đe dọa).'
                             : 'Không mang Bộ đối sách trong balo khi xuất phát.'
                           : act === 'RETREAT'
-                            ? `Bảo toàn tính mạng & trang bị · Giữ ~${enc?.retreatLootKeepPct ?? 35}% loot khu vực, -10 Thể lực.`
-                            : actPreview?.rewardSummary || 'Nộp vật tư để vượt qua Phiến Quân an toàn.';
+                            ? 'Bỏ lại toàn bộ 100% balo để bảo toàn tính mạng & trang bị (-10 Thể lực).'
+                            : actPreview?.rewardSummary || 'Nộp vật tư đổi đường đi an toàn, giữ trọn 100% balo.';
                     return (
                       <button
                         key={act}

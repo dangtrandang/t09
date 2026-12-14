@@ -182,6 +182,47 @@ describe('M12 Scavenger R/SR/SSR diversity, background perks, Awakening & balanc
     expect(Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id='station-09' AND item_id='mutant_tissue'").get() as any).quantity)).toBeGreaterThanOrEqual(1);
   });
 
+  it('enforces M13.13 3-tier balo stake: FIGHT keeps 100% + bonus, COUNTERMEASURE drops ~35%, RETREAT drops 100%', () => {
+    db = new GameDatabase(':memory:');
+    app = buildServer({ db, clock: () => START, logger: false });
+    db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','scrap_metal',20) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=20").run();
+
+    const seedBag = [
+      { item_id: 'scrap_metal', qty: 2, source: 'zone_loot' },
+      { item_id: 'cloth', qty: 2, source: 'zone_loot' },
+      { item_id: 'map_fragment', qty: 1, source: 'zone_loot' },
+    ];
+    const seedLog = [{ at: START + 1000, type: 'FIELD_LOOT_ROLLED', items: seedBag }];
+
+    // 1) FIGHT keeps 100% bag + exclusive bonus
+    const fExp = forceEncounter('station-09', 'scav-pragmatic', 'old_tenement', 'mutant_beast', START);
+    db.db.prepare('UPDATE expeditions SET staged_loot_json=?, log_json=? WHERE id=?').run(JSON.stringify(seedBag), JSON.stringify(seedLog), fExp.expeditionId);
+    resolveEncounter(db, fExp.expeditionId, 'FIGHT', fExp.encounterAt + 1000);
+    const fBag = JSON.parse((db.db.prepare('SELECT staged_loot_json FROM expeditions WHERE id=?').get(fExp.expeditionId) as any).staged_loot_json);
+    expect(fBag.find((x: any) => x.item_id === 'map_fragment')?.qty).toBe(1);
+    expect(fBag.find((x: any) => x.item_id === 'cloth')?.qty).toBe(2);
+    expect(fBag.some((x: any) => x.item_id === 'mutant_tissue')).toBe(true);
+
+    // 2) COUNTERMEASURE drops ~35% (2 of 5 units) and keeps ~65%
+    const cmExp = forceEncounter('station-09', 'scav-cautious', 'old_tenement', 'mutant_beast', START + 5000);
+    db.db.prepare('UPDATE expeditions SET staged_loot_json=?, log_json=? WHERE id=?').run(JSON.stringify(seedBag), JSON.stringify(seedLog), cmExp.expeditionId);
+    const cmRes = resolveEncounter(db, cmExp.expeditionId, 'COUNTERMEASURE', cmExp.encounterAt + 1000);
+    const droppedQty = (cmRes.result.droppedFromBag ?? []).reduce((s: number, x: any) => s + Number(x.qty), 0);
+    expect(droppedQty).toBe(2); // round(5 * 0.35) = 2
+    const cmBag = JSON.parse((db.db.prepare('SELECT staged_loot_json FROM expeditions WHERE id=?').get(cmExp.expeditionId) as any).staged_loot_json);
+    const cmKeptBase = cmBag.filter((x: any) => x.source === 'zone_loot').reduce((s: number, x: any) => s + Number(x.qty), 0);
+    expect(cmKeptBase).toBe(3);
+
+    // 3) RETREAT drops 100% of balo
+    db.db.prepare("UPDATE scavengers SET status='IDLE', hp=90, stamina=100 WHERE id='scav-pragmatic'").run();
+    const rExp = forceEncounter('station-09', 'scav-pragmatic', 'old_tenement', 'mutant_beast', START + 10_000);
+    db.db.prepare('UPDATE expeditions SET staged_loot_json=?, log_json=? WHERE id=?').run(JSON.stringify(seedBag), JSON.stringify(seedLog), rExp.expeditionId);
+    const rRes = resolveEncounter(db, rExp.expeditionId, 'RETREAT', rExp.encounterAt + 1000);
+    expect(rRes.result.lootMultiplier).toBe(0);
+    const rBag = JSON.parse((db.db.prepare('SELECT staged_loot_json FROM expeditions WHERE id=?').get(rExp.expeditionId) as any).staged_loot_json);
+    expect(rBag).toHaveLength(0);
+  });
+
   it('proves Anti-Dominant Choice in M12 balance simulator across 1,000 scenarios', () => {
     const out = runBalanceSimulation(1000);
     expect(out).toContain('no strategy is dominant across all tracked axes');
