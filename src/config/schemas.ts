@@ -127,6 +127,12 @@ export const schemas = {
  residents_p3: residentsP3Schema,
  internal_conflicts_p3: internalConflictsP3Schema,
  bestiary: bestiarySchema,
+ world_lore_base: obj({
+  setting: obj({ title: text, tone: text, catastrophe: text, location: text, bunker_network: z.array(text) }),
+  factions_and_phenomena: z.array(obj({ id: text, name: text, summary: text })),
+  open_mysteries: z.array(text),
+  guardrails: z.array(text),
+ }),
 } as const;
 export type ConfigName = keyof typeof schemas;
 export type LeadershipTag = z.infer<typeof leadershipTag>;

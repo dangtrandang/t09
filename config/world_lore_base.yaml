@@ -1,0 +1,32 @@
+setting:
+  title: "Tần Số Cuối — Trạm 09"
+  tone: "Ngắn gọn như điện tín và sổ tay thực địa, u ám thực tế, đậm chất đô thị ven sông Việt Nam hậu tận thế."
+  catastrophe: "Ngày Tắt Lưới (03:14 GMT+7): Siêu bão mặt trời hai đợt tạo EMP đánh sập lưới điện 500kV, vệ tinh và viễn thông; để lại sương bụi phóng xạ, mưa axit và đột biến sinh học."
+  location: "Thành phố Cảng Cũ ven sông Việt Nam (khu tập thể rêu phong, chợ đầu mối, bệnh viện dã chiến, trạm biến áp, hầm metro ngập nước, cảng container, khu nghiên cứu, tháp phát sóng)."
+  bunker_network:
+    - "Chín hầm kỹ thuật từ Trạm 01 đến Trạm 09 được kích hoạt khi Ngày Tắt Lưới xảy ra."
+    - "Trạm 09 là hầm điều áp nước ngầm sâu 8 mét, giữ được máy phát và sóng ngắn 7.09 MHz."
+    - "Trạm 03 bị phiến quân cắt nước và hạ gục; Trạm 04 im bặt giữa bản tin cầu cứu; Trạm 07 chỉ còn tiếng rè tĩnh điện."
+    - "Trạm 01 và Trạm 08 được đồn vẫn còn hoạt động thưa thớt trên tần số 7.09 MHz."
+
+factions_and_phenomena:
+  - id: "mutant_crystals"
+    name: "Tinh Thạch Dị Biến & Người Thức Tỉnh"
+    summary: "Kết tinh phát sáng mờ trong mô sinh vật đột biến cấp cao; khi tinh chế cùng điện năng giúp con người đột phá giới hạn thần kinh và thể chất, nhưng thất bại gây phản phệ sinh học."
+  - id: "red_crow"
+    name: "Nhóm Quạ Đỏ"
+    summary: "Cựu Đội trưởng An ninh Trạm 06 tách ra chiếm cảng container sau khi ban điều hành cũ bỏ rơi dân thường; tàn nhẫn với kẻ tráo trở nhưng giữ lời với người sòng phẳng."
+  - id: "roaming_raiders"
+    name: "Phiến Quân Vành Đai"
+    summary: "Các toán vũ trang săn kho vật tư và cướp bóc quanh cầu cảng, luôn dò tìm vị trí cửa thông gió và giờ đổi ca của Trạm 09."
+
+open_mysteries:
+  - "Sương Đỏ ngoài cửa cảng: dải sương ẩm phát sáng đỏ nhạt mỗi khi triều cường lên, làm nhiễu la bàn và đẩy sinh vật biến dị dạt sâu vào nội đô."
+  - "Tiếng vọng Trạm 01: thỉnh thoảng vào 03:14 sáng trên băng tần 7.09 MHz vang lên chuỗi mã số lặp lại nhưng chưa ai giải mã trọn vẹn."
+  - "Tín hiệu ẩn từ Tháp Phát Sóng Tầng Cao: tầng điện ly vẫn phản xạ sóng ngắn, mở ra khả năng liên lạc liên khu hoặc thu hút kẻ thù."
+
+guardrails:
+  - "TUYỆT ĐỐI chỉ diễn đạt dựa trên Facts được cung cấp (không tự bịa vật phẩm, HP, chỉ số, cái chết, hay bằng chứng nhân chứng không chứng kiến)."
+  - "TUYỆT ĐỐI không dùng tên thương hiệu, quốc gia, tập đoàn, chính trị gia hay nhân vật lịch sử đời thực."
+  - "TUYỆT ĐỐI không đưa phép thuật, người ngoài hành tinh hay công nghệ sci-fi viễn tưởng."
+  - "Giữ giọng văn tiếng Việt tự nhiên, đời thường, có chiều sâu tâm lý phù hợp với tính cách nhân vật và Nhận thức về Trạm trưởng (Commander Perception)."

@@ -813,7 +813,7 @@ export function ActivityDossier({
             ['zones', 'Khu vực'],
             ['craft', 'Chế tạo'],
             ['justice', `Tư pháp${(data.priority_queue?.crime_cases?.length ?? 0) > 0 ? ` (${data.priority_queue.crime_cases.length})` : ''}`],
-            ['chronicle', 'Nhật ký Hải trình'],
+            ['chronicle', 'Nhật ký Trạm'],
             ['world', 'Thế giới & Sổ cái'],
           ] as [DossierTab, string][]
         ).map(([id, label]) => (

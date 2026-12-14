@@ -42,6 +42,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
   const [vaultStats, setVaultStats] = useState<any | null>(null);
   const [telemetry, setTelemetry] = useState<any | null>(null);
   const [spawnCrimeType, setSpawnCrimeType] = useState<string>('');
+  const [spawnConflictCategory, setSpawnConflictCategory] = useState<string>('IDEOLOGY');
   const [rssEnabled, setRssEnabled] = useState<boolean>(Boolean(data.world?.rss_enabled));
   const [llmEnabled, setLlmEnabled] = useState<boolean>(Boolean(data.world?.llm_enabled));
   const [weatherLocation, setWeatherLocation] = useState<string>(String(data.world?.weather_location || 'Thành phố Cảng (VN)'));
@@ -501,10 +502,19 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
             type="button"
             className="btn"
             onClick={() =>
-              callAdmin('unrest-40', '/api/admin/set-unrest', { unrest: 40 }, 'Đã đặt Bất mãn về 40% (Nấc 1: Bất ổn).')
+              callAdmin('res-all0', '/api/admin/resources', { water: 0, food: 0, power: 0 }, 'Đã đặt cả ba tài nguyên về 0 (kiểm thử Cạn kiệt & Anti-Softlock).')
             }
           >
-            Bất mãn 40%
+            Đặt cả 3 về 0
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              callAdmin('unrest-plus25', '/api/admin/set-unrest', { delta: 25 }, 'Đã tăng +25% Bất mãn.')
+            }
+          >
+            Bất mãn +25%
           </button>
           <button
             type="button"
@@ -523,6 +533,24 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
             }
           >
             Hạ Bất mãn 0%
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              callAdmin('trust-25', '/api/admin/resident-trust', { trust: 25, loyalty: 25 }, 'Đã hạ Trust & Loyalty cư dân về 25% (test phản kháng/án mạng).')
+            }
+          >
+            Trust/Loyalty dân → 25%
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              callAdmin('trust-75', '/api/admin/resident-trust', { trust: 75, loyalty: 75 }, 'Đã nâng Trust & Loyalty cư dân lên 75%.')
+            }
+          >
+            Trust/Loyalty dân → 75%
           </button>
         </div>
 
@@ -574,11 +602,23 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
             >
               Gọi người xin trú
             </button>
+            <select
+              className="field-select compact-select"
+              aria-label="Nhóm xung đột kiểm thử"
+              value={spawnConflictCategory}
+              onChange={e => setSpawnConflictCategory(e.target.value)}
+            >
+              <option value="RESOURCE">Xung đột: Tài nguyên</option>
+              <option value="INTEREST">Xung đột: Lợi ích</option>
+              <option value="RELATIONSHIP">Xung đột: Quan hệ</option>
+              <option value="IDEOLOGY">Xung đột: Tư tưởng</option>
+              <option value="POWER">Xung đột: Quyền lực</option>
+            </select>
             <button
               type="button"
               className="btn"
               onClick={() =>
-                callAdmin('spawn-conflict', '/api/admin/spawn-conflict', { category: 'IDEOLOGY' }, 'Đã kích hoạt 1 xung đột nội bộ có liên kết ngoài trạm.')
+                callAdmin('spawn-conflict', '/api/admin/spawn-conflict', { category: spawnConflictCategory }, `Đã kích hoạt 1 xung đột nội bộ (${spawnConflictCategory}).`)
               }
             >
               Tạo xung đột nội bộ
@@ -590,6 +630,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
               onChange={e => setSpawnCrimeType(e.target.value)}
             >
               <option value="">Vụ án: Xoay vòng ngẫu nhiên</option>
+              <option value="MURDER">Án mạng nội bộ (MURDER)</option>
               <option value="THEFT">Trộm cắp kho vật tư</option>
               <option value="SABOTAGE">Phá hoại thiết bị</option>
               <option value="ESPIONAGE">Tuồn tin cho Phiến quân</option>

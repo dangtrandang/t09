@@ -17,7 +17,7 @@ import {
   recordSupplyLedger,
 } from './supplyLedger.js';
 
-export type CrimeType = 'THEFT' | 'SABOTAGE' | 'BRAWL' | 'ESPIONAGE';
+export type CrimeType = 'THEFT' | 'SABOTAGE' | 'BRAWL' | 'ESPIONAGE' | 'MURDER';
 export type VerdictSentence = 'WARNING' | 'RESTITUTION' | 'DETAIN' | 'EXILE' | 'DISMISS_CASE';
 
 export interface CaseEvidence {
@@ -117,6 +117,17 @@ const CRIME_META: Record<
     ev2Title: 'Vết va đập trên tủ sắt ở độ cao vai',
     ev3Title: 'Lời xác nhận chấn thương từ phòng y tế lúc 23:25',
   },
+  MURDER: {
+    label: 'Án mạng nội bộ',
+    title: 'Án mạng tại Hành Lang Kỹ Thuật Tầng B2',
+    summary: 'Một cư dân được phát hiện đã tắt thở trong ca trực đêm với dấu vết vật sắc nhọn; hung thủ đã xóa vội dấu chân trước khi còi báo động vang lên.',
+    location: 'Hành Lang Kỹ Thuật Tầng B2',
+    method: 'Phục kích khi đổi ca đêm bằng dụng cụ kim loại mài sắc trong góc khuất camera.',
+    motive: 'Thù hận tích tụ kéo dài hoặc bị nạn nhân phát hiện hành vi phản bội Trạm 09.',
+    ev1Title: 'Dấu vết dụng cụ dính máu mờ tại góc ống thông gió',
+    ev2Title: 'Bảng thẻ ra vào tầng B2 bị quẹt sai giờ lúc 23:10',
+    ev3Title: 'Biên bản khám nghiệm sơ bộ từ Phòng Y tế lúc 23:30',
+  },
 };
 
 function jsonParse<T>(raw: string | null | undefined, fallback: T): T {
@@ -180,7 +191,14 @@ export function generateCrimeCase(
         .prepare('SELECT crime_type FROM crime_cases WHERE world_id=? ORDER BY created_at_utc_ms DESC LIMIT 1')
         .get(worldId) as { crime_type: CrimeType } | undefined
     )?.crime_type;
-    const allTypes: CrimeType[] = ['THEFT', 'SABOTAGE', 'ESPIONAGE', 'BRAWL'];
+    const worldUnrestNow = Number((db.db.prepare('SELECT unrest FROM worlds WHERE id=?').get(worldId) as any)?.unrest ?? 0);
+    const hasRivalPair = Number(
+      (db.db.prepare("SELECT COUNT(*) AS n FROM resident_relationships WHERE world_id=? AND affinity <= -15").get(worldId) as any)?.n ?? 0,
+    ) > 0;
+    const canNaturalMurder = residents.length >= 4 && (worldUnrestNow >= 35 || hasRivalPair);
+    const allTypes: CrimeType[] = canNaturalMurder
+      ? ['THEFT', 'SABOTAGE', 'ESPIONAGE', 'BRAWL', 'MURDER']
+      : ['THEFT', 'SABOTAGE', 'ESPIONAGE', 'BRAWL'];
     const typePool = lastType ? allTypes.filter((t) => t !== lastType) : allTypes;
     const caseSeq = Number((db.db.prepare('SELECT COUNT(*) AS n FROM crime_cases WHERE world_id=?').get(worldId) as any)?.n ?? 0);
     const crimeType: CrimeType =
@@ -196,9 +214,33 @@ export function generateCrimeCase(
     });
     const culprit = scored[caseSeq % Math.min(scored.length, 3)] ?? scored[0]!;
     const others = residents.filter((r) => r.id !== culprit.id);
-    const victim = crimeType === 'BRAWL' ? others[0]! : null;
-    const keyWitness = others.find((r) => r.id !== victim?.id) ?? others[0]!;
-    const alibiWitness = others.find((r) => r.id !== keyWitness.id) ?? others[0]!;
+
+    // For MURDER, prefer a rival of the culprit if available, and immediately transition victim to MURDERED
+    let victim: any = null;
+    if (crimeType === 'MURDER') {
+      const rivalRow = db.db
+        .prepare(
+          `SELECT resident_a_id, resident_b_id FROM resident_relationships
+           WHERE world_id=? AND (resident_a_id=? OR resident_b_id=?) ORDER BY affinity ASC LIMIT 1`,
+        )
+        .get(worldId, culprit.id, culprit.id) as any;
+      const rivalId = rivalRow ? (rivalRow.resident_a_id === culprit.id ? rivalRow.resident_b_id : rivalRow.resident_a_id) : null;
+      victim = others.find((r) => r.id === rivalId) ?? others[0]!;
+      transitionResidentStatus(
+        db,
+        worldId,
+        victim.id,
+        'MURDERED',
+        `Bị sát hại trong vụ án tại ${meta.location}`,
+        nowUtcMs,
+      );
+    } else if (crimeType === 'BRAWL') {
+      victim = others[0]!;
+    }
+
+    const livingOthers = crimeType === 'MURDER' ? others.filter((r) => r.id !== victim?.id) : others;
+    const keyWitness = livingOthers.find((r) => r.id !== victim?.id) ?? livingOthers[0] ?? others[0]!;
+    const alibiWitness = livingOthers.find((r) => r.id !== keyWitness.id) ?? null;
     const distantWitnesses = alibiWitness && alibiWitness.id !== keyWitness.id ? [alibiWitness] : [];
 
     const culpritRoleLabel = ROLE_VI[culprit.job_role] || culprit.job_role;
@@ -292,6 +334,12 @@ export function generateCrimeCase(
       ],
     };
 
+    const caseTitle = crimeType === 'MURDER' && victim ? `Án mạng: ${victim.name} bị sát hại tại ${meta.location}` : meta.title;
+    const caseSummary =
+      crimeType === 'MURDER' && victim
+        ? `${victim.name} được phát hiện đã tử vong trong ca trực đêm tại ${meta.location}. Toàn bộ boong-ke chấn động — cần điều tra vật chứng và thẩm vấn nghi phạm ngay.`
+        : meta.summary;
+
     db.db
       .prepare(
         `INSERT INTO crime_cases(
@@ -299,7 +347,7 @@ export function generateCrimeCase(
           interviewed_witnesses_json, revealed_evidence_ids_json, created_at_utc_ms, deadline_utc_ms
         ) VALUES(?,?,?,?,?,'OPEN',?,'[]','[]',?,?)`,
       )
-      .run(caseId, worldId, crimeType, meta.title, meta.summary, JSON.stringify(facts), nowUtcMs, nowUtcMs + CASE_DEADLINE_MS);
+      .run(caseId, worldId, crimeType, caseTitle, caseSummary, JSON.stringify(facts), nowUtcMs, nowUtcMs + CASE_DEADLINE_MS);
 
     new EventLedger(db).append({
       worldId,
@@ -307,10 +355,10 @@ export function generateCrimeCase(
       actorType: 'SYSTEM',
       occurredAtUtcMs: nowUtcMs,
       seed: caseId,
-      summaryShort: `Mở hồ sơ điều tra: ${meta.title}`.slice(0, 140),
-      facts: { caseId, crimeType, location: meta.location, witnessCount: witnessKnowledge.length },
+      summaryShort: `Mở hồ sơ điều tra: ${caseTitle}`.slice(0, 140),
+      facts: { caseId, crimeType, location: meta.location, victimId: victim?.id ?? null, victimName: victim?.name ?? null, witnessCount: witnessKnowledge.length },
       outcome: { status: 'OPEN' },
-      consequences: {},
+      consequences: crimeType === 'MURDER' ? { victimStatus: 'MURDERED', unrestDelta: 14 } : {},
     });
 
     return projectCrimeCaseForClient(db.db.prepare('SELECT * FROM crime_cases WHERE id=?').get(caseId));
@@ -685,6 +733,27 @@ export function projectCrimeCaseForClient(row: any) {
     interviews,
     verdict,
   };
+}
+
+export function updateWitnessStatementText(
+  db: GameDatabase,
+  worldId: string,
+  caseId: string,
+  residentId: string,
+  statementText: string,
+) {
+  return db.transaction(() => {
+    const row = db.db
+      .prepare("SELECT interviewed_witnesses_json FROM crime_cases WHERE id=? AND world_id=?")
+      .get(caseId, worldId) as any;
+    if (!row) return null;
+    const interviews = jsonParse<WitnessStatement[]>(row.interviewed_witnesses_json, []);
+    const target = interviews.find((s) => s.resident_id === residentId);
+    if (!target) return null;
+    target.statement_text = statementText;
+    db.db.prepare('UPDATE crime_cases SET interviewed_witnesses_json=? WHERE id=?').run(JSON.stringify(interviews), caseId);
+    return target;
+  });
 }
 
 export function listOpenCrimeCases(db: GameDatabase, worldId: string) {

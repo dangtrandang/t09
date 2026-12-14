@@ -6341,6 +6341,21 @@ pre {
   letter-spacing: 0.05em;
 }
 
+.chronicle-day-toggle {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--rule-strong);
+  padding: 6px 2px;
+  cursor: pointer;
+  color: var(--ink);
+  text-align: left;
+}
+
+.chronicle-day-toggle:hover {
+  background: rgba(30, 27, 24, 0.04);
+}
+
 .chronicle-entries {
   display: flex;
   flex-direction: column;

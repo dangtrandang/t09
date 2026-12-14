@@ -66,6 +66,7 @@ export function ChroniclePanel({ data, busyKey, onAction }: ChroniclePanelProps)
   const [nameInput, setNameInput] = useState(String(identity.commander_name || 'Chỉ huy Trạm 09'));
   const [portraitInput, setPortraitInput] = useState(String(identity.commander_portrait_key || 'command_desk'));
   const [catFilter, setCatFilter] = useState<string>('ALL');
+  const [toggledDays, setToggledDays] = useState<Record<number, boolean>>({});
 
   const filteredEntries = useMemo(() => {
     const list: any[] = chronicle.entries ?? [];
@@ -82,6 +83,16 @@ export function ChroniclePanel({ data, busyKey, onAction }: ChroniclePanelProps)
     }
     return [...map.entries()].sort((a, b) => b[0] - a[0]);
   }, [filteredEntries]);
+
+  const isDayExpanded = (day: number, index: number) => {
+    if (day in toggledDays) return Boolean(toggledDays[day]);
+    // Default: expand ONLY the 2 most recent days so older days stay collapsed cleanly
+    return index < 2;
+  };
+
+  const toggleDay = (day: number, currentlyExpanded: boolean) => {
+    setToggledDays((prev) => ({ ...prev, [day]: !currentlyExpanded }));
+  };
 
   const portraitKey = String(identity.commander_portrait_key || 'command_desk');
   const portraitCategory = portraitKey === 'command_desk' ? 'station' : 'scavengers';
@@ -248,10 +259,10 @@ export function ChroniclePanel({ data, busyKey, onAction }: ChroniclePanelProps)
         </div>
       </section>
 
-      <section className="chronicle-timeline-section" aria-label="Nhật ký Hải trình từng ngày">
+      <section className="chronicle-timeline-section" aria-label="Sổ Nhật Ký Trạm Trưởng từng ngày">
         <div className="section-head-line">
-          <h3>Nhật ký Hải trình Trạm Trưởng</h3>
-          <div className="chip-filter-row" role="tablist" aria-label="Lọc Nhật ký Hải trình">
+          <h3>Sổ Nhật Ký Trạm Trưởng</h3>
+          <div className="chip-filter-row" role="tablist" aria-label="Lọc Sổ Nhật Ký Trạm Trưởng">
             {CATEGORY_FILTERS.map((f) => (
               <button
                 key={f.id}
@@ -266,37 +277,47 @@ export function ChroniclePanel({ data, busyKey, onAction }: ChroniclePanelProps)
         </div>
 
         {groupedByDay.length === 0 ? (
-          <p className="muted">Chưa có biến cố chỉ huy lớn nào được ghi vào Nhật ký Hải trình cho bộ lọc này.</p>
+          <p className="muted">Chưa có biến cố chỉ huy trọng yếu nào được ghi vào Sổ Nhật Ký Trạm Trưởng cho bộ lọc này.</p>
         ) : (
           <div className="chronicle-days">
-            {groupedByDay.map(([day, list]) => (
-              <div key={day} className="chronicle-day-group">
-                <div className="chronicle-day-header">
-                  <strong>NGÀY SINH TỒN THỨ {day}</strong>
-                  <span className="meta-note">{list.length} sự kiện trọng yếu</span>
+            {groupedByDay.map(([day, list], idx) => {
+              const expanded = isDayExpanded(day, idx);
+              return (
+                <div key={day} className={`chronicle-day-group ${expanded ? 'is-open' : 'is-collapsed'}`}>
+                  <button
+                    type="button"
+                    className="chronicle-day-header chronicle-day-toggle"
+                    aria-expanded={expanded}
+                    onClick={() => toggleDay(day, expanded)}
+                  >
+                    <strong>Ngày sinh tồn thứ {day} · {list.length} sự kiện {expanded ? '▾' : '▸'}</strong>
+                    <span className="meta-note">{expanded ? 'Thu gọn' : 'Bấm để mở chi tiết'}</span>
+                  </button>
+                  {expanded && (
+                    <div className="chronicle-entries">
+                      {list.map((e: any) => (
+                        <article key={e.seq} className={`chronicle-entry cat-${String(e.category).toLowerCase()}`}>
+                          <div className="chronicle-entry-meta">
+                            <span className="status-tag">{CATEGORY_LABELS[e.category] || e.category}</span>
+                            <span className="meta-note">{formatDayClock(e.occurred_at_utc_ms)}</span>
+                            {(e.leadership_tags ?? []).map((t: string) => (
+                              <span key={t} className="meta-note">#{LEADERSHIP_LABELS[t] || t}</span>
+                            ))}
+                          </div>
+                          <div className="chronicle-3layer">
+                            <p><strong>Biến cố:</strong> {e.incident}</p>
+                            <p><strong>Quyết định:</strong> {e.decision}</p>
+                            {e.consequences?.length > 0 && (
+                              <p><strong>Hậu quả:</strong> {e.consequences.join(' · ')}</p>
+                            )}
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <div className="chronicle-entries">
-                  {list.map((e: any) => (
-                    <article key={e.seq} className={`chronicle-entry cat-${String(e.category).toLowerCase()}`}>
-                      <div className="chronicle-entry-meta">
-                        <span className="status-tag">{CATEGORY_LABELS[e.category] || e.category}</span>
-                        <span className="meta-note">{formatDayClock(e.occurred_at_utc_ms)}</span>
-                        {(e.leadership_tags ?? []).map((t: string) => (
-                          <span key={t} className="meta-note">#{LEADERSHIP_LABELS[t] || t}</span>
-                        ))}
-                      </div>
-                      <div className="chronicle-3layer">
-                        <p><strong>Biến cố:</strong> {e.incident}</p>
-                        <p><strong>Quyết định:</strong> {e.decision}</p>
-                        {e.consequences?.length > 0 && (
-                          <p><strong>Hậu quả:</strong> {e.consequences.join(' · ')}</p>
-                        )}
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

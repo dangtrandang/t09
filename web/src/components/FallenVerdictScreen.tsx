@@ -79,7 +79,7 @@ export function FallenVerdictScreen({ data, busyKey, onAction }: FallenVerdictSc
 
         {summary.key_mistakes?.length > 0 && (
           <div className="fallen-mistakes">
-            <h3>Các Dấu Mốc Dẫn Tới Sụp Đổ (Trích Nhật ký Hải trình)</h3>
+            <h3>Các Dấu Mốc Dẫn Tới Sụp Đổ (Trích Sổ Nhật Ký Trạm Trưởng)</h3>
             <ul>
               {summary.key_mistakes.map((m: string, i: number) => (
                 <li key={i}>{m}</li>
