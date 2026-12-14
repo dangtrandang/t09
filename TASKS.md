@@ -340,7 +340,8 @@
 - [x] **`M16` — Vòng Đời Sinh/Lão/Bệnh/Tử, Gia Đình & Thế Hệ F2 (`Sinh trong Boong-ke`), Modal Hồ Sơ `Án Đã Khép` & Dọn UX Cư Dân**
   - **Nội dung:** Migration `026_m16_lifecycle_family.sql` mở rộng tuổi `0–95`, `life_stage` (`INFANT`/`CHILD`/`ADULT`/`ELDER`), `health`/`illness_state` (`NONE`/`SICK`/`CRITICAL`), mang thai & `PARTNER`/`PARENT`/`CHILD`; vòng đời tăng tuổi (+1t/3 ngày), bệnh tật (chữa bằng `herbal_medkit`/`rad_detox` hoặc tử vong tự nhiên `DEAD`), kết đôi `PARTNER` → mang thai `3 ngày` → sinh bé F2 `INFANT` (khóa lao động) → `5 ngày` trưởng thành `ADULT` mang nội tại `bunker_born`; dropdown phân công 1 dòng, Modal Hồ sơ Vụ án Lưu trữ khi bấm `Án đã khép`, Web Push sinh/bệnh/tử & cụm nút QA `/admin`.
 
-- [x] **`M16.1` — Thanh điều hướng đáy Mobile giấy mực thanh mảnh (`49px`, 5 nút + khay nổi `Hồ sơ ☰` chứa `Chế tạo`/`Tư pháp`/`Nhật ký Trạm`/`Sổ cái`), 7 tai bìa Desktop gọn 1 hàng & đồng nhất tên `Trung Tâm Chỉ Huy`**
+- [x] **`M16.1` — Thanh điều hướng đáy Mobile giấy mực thanh mảnh (`49px`, 5 nút + khay nổi `Hồ sơ` chứa `Chế tạo`/`Tư pháp`/`Nhật ký Trạm`/`Sổ cái`), 7 tai bìa Desktop gọn 1 hàng & đồng nhất tên `Trung Tâm Chỉ Huy`**
+- [x] **`M16.2` — Chia trang `/admin` (`AdminConsole.tsx`) thành 4 Tab kẹp bìa (`Thời gian & Thời tiết` · `Kịch bản & Cân bằng` với 3 nhóm QA + bảng Cân bằng thu gọn · `RSS & AI (LLM)` bỏ lặp `Đã lưu key:` · `Sổ cái, YAML & Reset`) & thu gọn thanh `ADMIN_TOKEN` khi đã xác thực**
 
 ---
 
@@ -358,4 +359,6 @@
 | **`M15.1` → `M15.3` + `M13.12–14`** | **Hoàn thiện UX/UI & Thực địa** | Hồ sơ mở, Font Việt `Lora/JetBrains Mono`, Responsive, Kiểm kê 5 dòng, Khung VS SVG cắt chéo khít 100%, Balo thực địa cược 3 mức trực tiếp, Modal lập lệnh gọn sạch, `63` ảnh `.webp` & icon PWA Đài Radio | Hoàn tất | `100%` |
 | **`M15A`** | **Giai đoạn F1** | Bỏ Floor 10 (Thiếu thốn thật + Anti-Softlock), Bất mãn/Tối hậu thư 24h/Đảo chính `FALLEN`, `Commander Identity & Perception` 3 góc nhìn, Badge Ngày sinh tồn & Tab `Nhật ký Hải trình` | Hoàn tất | `100%` |
 | **`M15B`** | **Giai đoạn F2** | World Lore Base (`world_lore_base.yaml`), Án mạng thật `MURDER`, `Narrative Engine` + `narration_cache`, Tab `Nhật ký Trạm` gập ngày & QA xã hội `/admin` | Hoàn tất | `100%` |
+| **`M16`** | **Giai đoạn F3** | Vòng đời Sinh/Lão/Bệnh/Tử, Gia đình & Thế hệ F2 (`Sinh trong Boong-ke`), Modal Hồ sơ `Án đã khép`, Web Push sinh/bệnh/tử & QA vòng đời | Hoàn tất | `100%` |
+| **`M16.1`–`M16.2`** | **Tinh chỉnh UI tiền-M17** | Thanh đáy Mobile giấy mực `49px` (5 nút + khay nổi `Hồ sơ` có `Tư pháp`/`Nhật ký Trạm`), 7 tai bìa Desktop 1 hàng, chuẩn hóa tên `Trung Tâm Chỉ Huy` & trang `/admin` 4 Tab gọn gàng | Hoàn tất | `100%` |
 | **`M16`** | **Giai đoạn F3** | Vòng đời Sinh/Lão/Bệnh/Tử, Gia đình F2 `Sinh trong Boong-ke`, Modal `Án đã khép` & Dọn UX Cư dân | Hoàn tất | `100%` |
