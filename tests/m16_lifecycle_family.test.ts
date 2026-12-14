@@ -2,9 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildServer } from '../src/api/app.js';
 import { GameDatabase } from '../src/db/connection.js';
 import {
-  adminPairAndPregnant,
   adminTriggerIllnessOrAge,
-  assignResidentRole,
   getCommunityState,
   runDailyResidentTick,
   treatResidentIllness,
@@ -22,7 +20,7 @@ describe('M16: Resident Lifecycle (Aging, Illness/Natural Death, F2 Family) & Cl
     app = undefined;
   });
 
-  it('supports age 0-95, PARTNER/PARENT/CHILD relations, F2 birth work-lock & maturation to bunker_born adult', async () => {
+  it('supports adult emotional PARTNER bonds and aging into ELDER without spawning pregnancies or infants', async () => {
     const gdb = new GameDatabase(':memory:');
     try {
       app = buildServer({ db: gdb, clock: () => START, logger: false });
@@ -30,48 +28,34 @@ describe('M16: Resident Lifecycle (Aging, Illness/Natural Death, F2 Family) & Cl
       expect(initRes.statusCode).toBe(200);
       const worldId = 'station-09';
 
-      // Pair & trigger pregnancy
-      const pairRes = adminPairAndPregnant(gdb, worldId, START);
-      expect(pairRes.mother).toBeTruthy();
-      expect(pairRes.partner).toBeTruthy();
-      expect(pairRes.due_day).toBeGreaterThan(1);
+      // Boost affinity between an eligible adult pair -> upgrades to emotional PARTNER, NO pregnancy
+      const activeAdults = gdb.db
+        .prepare("SELECT id, gender, age FROM residents WHERE world_id=? AND status='ACTIVE' ORDER BY id ASC")
+        .all(worldId) as Array<{ id: string; gender: string; age: number }>;
+      const female = activeAdults.find((r) => r.gender === 'female')!;
+      const male = activeAdults.find((r) => r.gender === 'male' && Math.abs(r.age - female.age) <= 20)!;
+      const [ra, rb] = female.id < male.id ? [female.id, male.id] : [male.id, female.id];
+      gdb.db
+        .prepare(
+          `INSERT INTO resident_relationships(world_id, resident_a_id, resident_b_id, affinity, relation_label, updated_at_utc_ms)
+           VALUES(?,?,?,50,'ALLY',?)
+           ON CONFLICT(world_id, resident_a_id, resident_b_id) DO UPDATE SET affinity=50`,
+        )
+        .run(worldId, ra, rb, START);
 
-      const relRow = gdb.db
-        .prepare(`SELECT relation_label FROM resident_relationships WHERE world_id = ? AND relation_label = 'PARTNER' LIMIT 1`)
-        .get(worldId) as { relation_label: string } | undefined;
-      expect(relRow?.relation_label).toBe('PARTNER');
-
-      // Advance 3 survival days to trigger F2 birth naturally via daily tick
       const day4Ms = START + 3 * 86_400_000;
       gdb.db.prepare('UPDATE worlds SET last_advanced_at_utc_ms = ? WHERE id = ?').run(day4Ms, worldId);
       runDailyResidentTick(gdb, worldId, day4Ms);
 
-      const communityAfterBirth = getCommunityState(gdb, worldId, day4Ms);
-      const baby = communityAfterBirth.residents.find((r: any) => r.life_stage === 'INFANT');
-      expect(baby).toBeDefined();
-      expect(baby!.age).toBe(0);
-      expect(baby!.birth_traits).toContain('bunker_born');
-      expect(baby!.parent_ids.length).toBeGreaterThanOrEqual(2);
+      const relRow = gdb.db
+        .prepare(`SELECT relation_label FROM resident_relationships WHERE world_id=? AND resident_a_id=? AND resident_b_id=?`)
+        .get(worldId, ra, rb) as { relation_label: string } | undefined;
+      expect(relRow?.relation_label).toBe('PARTNER');
 
-      // Child / infant MUST be locked from work assignment
-      expect(() => assignResidentRole(gdb, worldId, baby!.id, 'GUARD', day4Ms)).toThrow(/Trẻ nhỏ/);
-
-      // Advance 5 more survival days so F2 matures to ADULT
-      const day9Ms = day4Ms + 5 * 86_400_000;
-      gdb.db.prepare('UPDATE worlds SET last_advanced_at_utc_ms = ? WHERE id = ?').run(day9Ms, worldId);
-      runDailyResidentTick(gdb, worldId, day9Ms);
-
-      const communityAfterMature = getCommunityState(gdb, worldId, day9Ms);
-      const grown = communityAfterMature.residents.find((r: any) => r.id === baby!.id);
-      expect(grown).toBeDefined();
-      expect(grown!.life_stage).toBe('ADULT');
-      expect(grown!.age).toBeGreaterThanOrEqual(15);
-      expect(grown!.birth_traits).toContain('bunker_born');
-
-      // Now assignable!
-      assignResidentRole(gdb, worldId, grown!.id, 'FARM_WATER', day9Ms);
-      const afterAssign = getCommunityState(gdb, worldId, day9Ms).residents.find((r: any) => r.id === grown!.id);
-      expect(afterAssign?.job_role).toBe('FARM_WATER');
+      // M17.2: Nobody becomes pregnant or spawns INFANT
+      const community = getCommunityState(gdb, worldId, day4Ms);
+      expect(community.residents.some((r: any) => r.is_pregnant)).toBe(false);
+      expect(community.residents.some((r: any) => r.life_stage === 'INFANT')).toBe(false);
     } finally {
       if (app) {
         await app.close();
@@ -147,11 +131,7 @@ describe('M16: Resident Lifecycle (Aging, Illness/Natural Death, F2 Family) & Cl
       });
       expect(verdictRes.statusCode).toBe(200);
 
-      // Admin lifecycle endpoints
-      const birthRes = await app.inject({ method: 'POST', url: '/api/admin/lifecycle/advance-birth', payload: {} });
-      expect(birthRes.statusCode).toBe(200);
-      expect(birthRes.json().action).toBe('BORN');
-
+      // Admin lifecycle endpoint (illness)
       const illRes = await app.inject({
         method: 'POST',
         url: '/api/admin/lifecycle/trigger-illness',

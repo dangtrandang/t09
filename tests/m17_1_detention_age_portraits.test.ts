@@ -3,18 +3,14 @@ import { GameDatabase } from '../src/db/connection.js';
 import { bootstrapWorld, buildServer } from '../src/api/app.js';
 import { DETENTION_DAYS_STANDARD, generateCrimeCase, submitCaseVerdict } from '../src/engine/investigation.js';
 import {
-  adminAdvanceBirthOrMature,
-  adminPairAndPregnant,
   adminTriggerIllnessOrAge,
   assignResidentRole,
   getCommunityState,
   isEligibleCouple,
-  pardonDetainedResident,
   pickAgeGenderPortrait,
   releaseExpiredDetainees,
   transitionResidentStatus,
 } from '../src/engine/residents.js';
-import { openOrGetDialogueSession } from '../src/services/dialogueEngine.js';
 
 const BASE_TIME = Date.UTC(2026, 6, 1, 8, 0, 0);
 const DAY_MS = 86_400_000;
@@ -84,20 +80,13 @@ describe('M17.1: Timed Detention & Pardon, Age-Gated Reproduction, Infant Chat L
     expect(isEligibleCouple(oldWoman, youngMan, emptyBlood)).toBe(false);
     expect(isEligibleCouple(youngWoman, tooWideGap, emptyBlood)).toBe(false); // 24y gap > 20
     expect(isEligibleCouple(youngWoman, { ...youngWoman, id: 'f3' }, emptyBlood)).toBe(false);
-
-    // Also verify adminPairAndPregnant refuses when all residents are elders or detained
-    const db = new GameDatabase(':memory:');
-    const worldId = bootstrapWorld(db, BASE_TIME);
-    db.db.prepare("UPDATE residents SET age=75, life_stage='ELDER' WHERE world_id=?").run(worldId);
-    expect(() => adminPairAndPregnant(db, worldId, BASE_TIME)).toThrow(/độ tuổi sinh sản/i);
-    db.close();
   });
 
-  it('3. Assigns age/gender-matched portraits (elder_male, elder_female, child_infant, child_older) and locks infant chat (<5y)', () => {
+  it('3. Assigns age/gender-matched portraits (elder_male, elder_female, adult pools) cleanly when aging', () => {
     expect(pickAgeGenderPortrait('male', 79, 'ELDER')).toBe('elder_male');
     expect(pickAgeGenderPortrait('female', 68, 'ELDER')).toBe('elder_female');
-    expect(pickAgeGenderPortrait('female', 0, 'INFANT')).toBe('child_infant');
-    expect(pickAgeGenderPortrait('male', 11, 'CHILD')).toBe('child_older');
+    expect(pickAgeGenderPortrait('male', 32, 'ADULT')).not.toBe('elder_male');
+    expect(pickAgeGenderPortrait('female', 29, 'ADULT')).not.toBe('elder_female');
 
     const db = new GameDatabase(':memory:');
     const worldId = bootstrapWorld(db, BASE_TIME);
@@ -105,17 +94,6 @@ describe('M17.1: Timed Detention & Pardon, Age-Gated Reproduction, Infant Chat L
     // Age oldest resident into ELDER -> portrait_key becomes elder_male / elder_female
     const aged = adminTriggerIllnessOrAge(db, worldId, 'AGE', BASE_TIME);
     expect(['elder_male', 'elder_female']).toContain(aged.portrait_key);
-
-    // Birth an F2 infant -> portrait_key MUST be child_infant, and RESIDENT_CHAT must be rejected
-    const born = adminAdvanceBirthOrMature(db, worldId, BASE_TIME + 1000);
-    expect(born.action).toBe('BORN');
-    const babyRow = db.db.prepare('SELECT age, life_stage, portrait_key FROM residents WHERE id=?').get(born.resident_id) as any;
-    expect(babyRow.age).toBe(0);
-    expect(babyRow.portrait_key).toBe('child_infant');
-
-    expect(() =>
-      openOrGetDialogueSession(db, worldId, { sessionType: 'RESIDENT_CHAT', targetId: born.resident_id }, BASE_TIME + 2000),
-    ).toThrow(/Trẻ nhỏ dưới 5 tuổi/i);
     db.close();
   });
 

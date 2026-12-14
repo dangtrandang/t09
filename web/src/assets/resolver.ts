@@ -45,7 +45,7 @@ const KNOWN_SKETCHES: Record<SketchCategory, ReadonlySet<string>> = {
     'diverse_09',
     'diverse_10',
   ]),
-  residents: new Set(['elder_male', 'elder_female', 'child_infant', 'child_older']),
+  residents: new Set(['elder_male', 'elder_female']),
   npcs: new Set([
     'old_hung',
     'dr_mai',

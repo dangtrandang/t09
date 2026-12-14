@@ -1468,7 +1468,7 @@ export function ActivityDossier({
                       <div>
                         <h3>Cộng đồng Boong-ke Trạm 09</h3>
                         <p className="meta-line">
-                          Sĩ số: <strong>{community.living_count}/{community.capacity}</strong> chỗ ở (Trưởng thành: <strong>{bonuses.adultCount ?? community.living_count}</strong> · Trẻ F2: <strong>{bonuses.childCount ?? 0}</strong>) · Bảo vệ thủ Trạm: <strong>{community.assigned_guard_count}</strong>
+                          Sĩ số: <strong>{community.living_count}/{community.capacity}</strong> chỗ ở · Bảo vệ thủ Trạm: <strong>{community.assigned_guard_count}</strong>
                         </p>
                       </div>
                       <span className={`status-tag ${worldUnrest >= 70 ? 'is-danger' : worldUnrest >= 35 ? 'is-warn' : 'is-ok'}`}>
@@ -1547,15 +1547,6 @@ export function ActivityDossier({
                                       ? `Mãn hạn Ngày #${r.detained_until_day} (còn ${r.detained_days_remaining ?? 0} ngày)`
                                       : 'Đang bị biệt giam'}
                                   </span>
-                                )}
-                                {isBunkerBorn && <span className="status-tag is-ok">Sinh trong Boong-ke (Kháng xạ)</span>}
-                                {r.is_pregnant && (
-                                  <span className="status-tag is-warn">
-                                    Đang mang thai · Dự sinh Ngày thứ {r.pregnancy_due_day ?? '?'}
-                                  </span>
-                                )}
-                                {isChild && r.child_matures_at_day && (
-                                  <span className="meta-note">Trưởng thành vào Ngày thứ {r.child_matures_at_day}</span>
                                 )}
                               </div>
                               <p className="resident-origin">{r.origin}</p>

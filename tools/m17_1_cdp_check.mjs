@@ -47,18 +47,12 @@ try {
 
   // Seed world:
   // 1) Age oldest resident into elder (elder_male / elder_female)
-  // 2) Birth an F2 infant (child_infant, no chat button)
-  // 3) Spawn a case and DETAIN a suspect (shows Mãn hạn Ngày #X & Ân xá button)
+  // 2) Spawn a case and DETAIN a suspect (shows Mãn hạn Ngày #X & Ân xá button)
   await apiJson(`${appUrl}/api/state`);
   await apiJson(`${appUrl}/api/admin/lifecycle/trigger-illness`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ mode: 'AGE' }),
-  });
-  await apiJson(`${appUrl}/api/admin/lifecycle/advance-birth`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({}),
   });
   const spawnedCase = await apiJson(`${appUrl}/api/admin/spawn-case`, {
     method: 'POST',
@@ -140,14 +134,12 @@ try {
     const text = document.querySelector('.residents-section')?.innerText || '';
     const imgs = [...document.querySelectorAll('.residents-section img')].map(i => i.getAttribute('src') || '');
     const hasElderPortrait = imgs.some(s => s.includes('/residents/elder_'));
-    const hasInfantPortrait = imgs.some(s => s.includes('/residents/child_infant.webp'));
     const hasDetainedDeadline = text.toLowerCase().includes('mãn hạn ngày #');
     const hasPardonBtn = Boolean(document.querySelector('.resident-pardon-btn'));
-    const infantCard = [...document.querySelectorAll('.resident-card')].find(c => c.innerText.includes('0t (Trẻ nhỏ)'));
-    const infantHasNoChatBtn = infantCard ? !infantCard.querySelector('.resident-chat-btn') : false;
+    const noPregnancyBadge = !text.includes('Đang mang thai') && !text.includes('Trẻ F2');
     const noRawResId = !/\\bres-[a-z0-9-]+/i.test(text);
     const overflowX = document.documentElement.scrollWidth > window.innerWidth + 1;
-    return { hasElderPortrait, hasInfantPortrait, hasDetainedDeadline, hasPardonBtn, infantHasNoChatBtn, noRawResId, overflowX };
+    return { hasElderPortrait, hasDetainedDeadline, hasPardonBtn, noPregnancyBadge, noRawResId, overflowX };
   })()`);
 
   // Click Ân xá / Phóng thích sớm and confirm release works cleanly
@@ -167,10 +159,9 @@ try {
 
   const ok =
     desktopCheck.hasElderPortrait &&
-    desktopCheck.hasInfantPortrait &&
     desktopCheck.hasDetainedDeadline &&
     desktopCheck.hasPardonBtn &&
-    desktopCheck.infantHasNoChatBtn &&
+    desktopCheck.noPregnancyBadge &&
     desktopCheck.noRawResId &&
     !desktopCheck.overflowX &&
     afterPardon.pardonBtnGone &&

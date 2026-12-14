@@ -32,12 +32,12 @@ export function computeLifeStage(age: number): LifeStage {
   return 'ADULT';
 }
 
-const AGE_SPECIAL_PORTRAITS = new Set(['child_infant', 'child_older', 'elder_male', 'elder_female']);
+const AGE_SPECIAL_PORTRAITS = new Set(['elder_male', 'elder_female']);
 const FEMALE_ADULT_KEYS = new Set(PORTRAIT_POOL_FEMALE.map((p) => p.key));
 const MALE_ADULT_KEYS = new Set(PORTRAIT_POOL_MALE.map((p) => p.key));
 
 /**
- * M17.1: Strictly matches resident portrait_key to BOTH age/life_stage and gender.
+ * M17.1/M17.2: Strictly matches resident portrait_key to BOTH age/life_stage and gender (ADULT vs ELDER).
  */
 export function pickAgeGenderPortrait(
   gender: 'male' | 'female',
@@ -47,8 +47,6 @@ export function pickAgeGenderPortrait(
   seedHint = 'res',
 ): string {
   const stage: LifeStage = (lifeStage as LifeStage) || computeLifeStage(age);
-  if (age <= 5 || stage === 'INFANT') return 'child_infant';
-  if (age <= 14 || stage === 'CHILD') return 'child_older';
   if (age >= 60 || stage === 'ELDER') return gender === 'female' ? 'elder_female' : 'elder_male';
 
   const key = String(currentKey || '').trim();
@@ -1150,24 +1148,13 @@ export function deliverBabyF2(
 function runFamilyLifecycleTick(
   db: GameDatabase,
   worldId: string,
-  survivalDay: number,
+  _survivalDay: number,
   nowUtcMs: number,
-  anyStasis: boolean,
+  _anyStasis: boolean,
 ) {
-  const rng = new DeterministicRng(worldSeedOf(db, worldId));
-  const dayKey = new Date(nowUtcMs + 3_600_000).toISOString().slice(0, 10);
-
-  // 1) Deliver due pregnancies (only ACTIVE/INJURED, never DETAINED)
-  const dueMothers = db.db
-    .prepare("SELECT * FROM residents WHERE world_id=? AND status IN ('ACTIVE','INJURED') AND is_pregnant=1 AND pregnancy_due_day<=?")
-    .all(worldId, survivalDay) as any[];
-  for (const m of dueMothers) {
-    deliverBabyF2(db, worldId, m, survivalDay, nowUtcMs);
-  }
-
   const bloodPairs = getBloodRelativePairs(db, worldId);
 
-  // 2) Upgrade strong adult bonds (affinity >= 35) to PARTNER — strictly age/gender/health gated
+  // M17.2: Deep adult emotional bonds only (affinity >= 35 -> PARTNER, no pregnancy/childbirth)
   const rels = db.db
     .prepare("SELECT * FROM resident_relationships WHERE world_id=? AND affinity>=35 AND relation_label NOT IN ('PARTNER','PARENT','CHILD')")
     .all(worldId) as any[];
@@ -1189,43 +1176,6 @@ function runFamilyLifecycleTick(
       .run(nowUtcMs, worldId, rel.resident_a_id, rel.resident_b_id);
     existingPartners.add(rel.resident_a_id);
     existingPartners.add(rel.resident_b_id);
-  }
-
-  // 3) Evaluate pregnancy for PARTNER pairs if bunker is stable
-  const w = db.db.prepare('SELECT unrest FROM worlds WHERE id=?').get(worldId) as any;
-  const res = getResourceSnapshot(db, worldId);
-  const cap = getResidentCapacity(db, worldId);
-  if (anyStasis || Number(w?.unrest ?? 0) >= 65 || res.water <= 0 || res.food <= 0 || cap.livingCount >= cap.capacity) {
-    return;
-  }
-
-  const allPartners = db.db
-    .prepare("SELECT resident_a_id, resident_b_id FROM resident_relationships WHERE world_id=? AND relation_label='PARTNER'")
-    .all(worldId) as Array<{ resident_a_id: string; resident_b_id: string }>;
-  for (const pair of allPartners) {
-    const ra = db.db.prepare('SELECT * FROM residents WHERE id=?').get(pair.resident_a_id) as any;
-    const rb = db.db.prepare('SELECT * FROM residents WHERE id=?').get(pair.resident_b_id) as any;
-    if (!isEligibleCouple(ra, rb, bloodPairs)) continue;
-    if (ra.is_pregnant || rb.is_pregnant) continue;
-    const mother = ra.gender === 'female' ? ra : rb;
-    const partner = mother.id === ra.id ? rb : ra;
-    if (rng.int(1, 100, 'f2_preg_roll', `${dayKey}:${mother.id}`, 0) <= 18) {
-      db.db
-        .prepare('UPDATE residents SET is_pregnant=1, pregnancy_partner_id=?, pregnancy_due_day=?, updated_at_utc_ms=? WHERE id=?')
-        .run(partner.id, survivalDay + 3, nowUtcMs, mother.id);
-      new EventLedger(db).append({
-        worldId,
-        eventType: 'RESIDENT_PREGNANCY_STARTED',
-        actorType: 'SYSTEM',
-        occurredAtUtcMs: nowUtcMs,
-        seed: `${dayKey}:${mother.id}`,
-        summaryShort: `${mother.name} & ${partner.name} đón tin vui mang thai (dự sinh Ngày thứ ${survivalDay + 3})`.slice(0, 140),
-        facts: { motherId: mother.id, motherName: mother.name, partnerId: partner.id, partnerName: partner.name, dueDay: survivalDay + 3 },
-        outcome: { dueDay: survivalDay + 3 },
-        consequences: {},
-      });
-      break;
-    }
   }
 }
 

@@ -29,20 +29,18 @@ describe('M11 UX, WebP assets, HTTP compression/cache, solar_grid defense_max & 
     db = undefined as any;
   });
 
-  it('stores all 76 sketches as WebP under 5.0 MB and eliminates 404 cascade in resolver', () => {
+  it('stores all 74 sketches as WebP under 5.0 MB and eliminates 404 cascade in resolver', () => {
     const dir = path.resolve('web/public/assets/sketches');
     const images = walkFiles(dir).filter(f => !f.endsWith('.gitkeep'));
-    expect(images.length).toBe(76);
+    expect(images.length).toBe(74);
     expect(images.every(f => f.endsWith('.webp'))).toBe(true);
     const totalBytes = images.reduce((sum, f) => sum + fs.statSync(f).size, 0);
     expect(totalBytes).toBeLessThan(5.0 * 1024 * 1024);
 
     expect(getSketchCandidates('residents', 'elder_male')).toEqual(['/assets/sketches/residents/elder_male.webp']);
     expect(getSketchCandidates('residents', 'elder_female')).toEqual(['/assets/sketches/residents/elder_female.webp']);
-    expect(getSketchCandidates('residents', 'child_infant')).toEqual(['/assets/sketches/residents/child_infant.webp']);
-    expect(getSketchCandidates('residents', 'child_older')).toEqual(['/assets/sketches/residents/child_older.webp']);
     expect(getSketchCandidates('scavengers', 'elder_male')).toEqual(['/assets/sketches/residents/elder_male.webp']);
-    expect(getSketchCandidates('scavengers', 'child_infant')).toEqual(['/assets/sketches/residents/child_infant.webp']);
+    expect(getSketchCandidates('scavengers', 'elder_female')).toEqual(['/assets/sketches/residents/elder_female.webp']);
 
     expect(getSketchCandidates('events', 'sealed_vault')).toEqual(['/assets/sketches/events/sealed_vault.webp']);
     expect(getSketchCandidates('crimes', 'murder_scene')).toEqual(['/assets/sketches/crimes/murder_scene.webp']);

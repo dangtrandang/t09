@@ -355,6 +355,7 @@
     - **Tù giam (`DETAINED`) có thời hạn (`5 ngày` thường / `7 ngày` án mạng):** hiển thị mộc đỏ `ĐANG GIAM GIỮ · Mãn hạn Ngày #X (còn Y ngày)`, khóa phân công lao động/nghi phạm/sinh sản, tự động phóng thích khi hết hạn và thêm nút **`Ân xá / Phóng thích sớm`** (`POST /api/actions/residents/:id/pardon`).
     - **Khóa chặt Sinh sản & Trẻ sơ sinh:** chỉ ghép đôi & mang thai khi cả hai `ACTIVE` + `illness_state='NONE'`, 1 Nam (`18–58t`) + 1 Nữ (`18–50t`), chênh lệch `≤ 20t`, khác huyết thống (áp dụng cả tự nhiên & nút QA `/admin`); ẩn & khóa `Trò chuyện` cho trẻ `< 5 tuổi`.
     - **Ảnh chân dung theo Độ tuổi/Giới tính & Sửa raw ID `res-...`:** thêm 4 ảnh `.webp` `540×720` (`residents/elder_male.webp`, `elder_female.webp`, `child_infant.webp`, `child_older.webp`, tổng `76` ảnh `.webp`), `pickAgeGenderPortrait` tự động đồng bộ khi sinh/lão hóa/trưởng thành; `getCommunityState` tra tên cả cư dân đã mất/rời (`Minh Khôi (Đã mất)`), tuyệt đối không lòi `res-...`.
+- [x] **`M17.2` — Tinh gọn Vòng đời Cư dân (Phương án 1): Gỡ bỏ cơ chế mang thai / đẻ con F2 (`029_m17_2_remove_f2_pregnancy.sql`), giữ trọn Quan hệ cảm xúc người lớn (`PARTNER`/`ALLY`/`MENTOR`), Bệnh tật (`SICK`/`CRITICAL`), Lão hóa (`ELDER`) & bổ sung nhân sự từ `Wanderer`**
 
 ---
 
@@ -375,5 +376,5 @@
 | **`M16`** | **Giai đoạn F3** | Vòng đời Sinh/Lão/Bệnh/Tử, Gia đình & Thế hệ F2 (`Sinh trong Boong-ke`), Modal Hồ sơ `Án đã khép`, Web Push sinh/bệnh/tử & QA vòng đời | Hoàn tất | `100%` |
 | **`M16.1`–`M16.2`** | **Tinh chỉnh UI tiền-M17** | Thanh đáy Mobile giấy mực `49px` (5 nút + khay nổi `Hồ sơ` có `Tư pháp`/`Nhật ký Trạm`), 7 tai bìa Desktop 1 hàng, chuẩn hóa tên `Trung Tâm Chỉ Huy` & trang `/admin` 4 Tab gọn gàng | Hoàn tất | `100%` |
 | **`M17`** | **Giai đoạn G (Live AI)** | Phá án không Spoiler + đảo ngẫu nhiên hung thủ, Trí nhớ 3 tầng có giới hạn cứng (`8 lượt`, `10 ký ức`, chống cày 1x/ngày), Phòng Đối thoại/Thẩm vấn trực tiếp & AI Social Director (`SMALL/MEDIUM/LARGE`) | Hoàn tất | `100%` |
-| **`M17.1`** | **Ổn định thực chiến** | Tù giam có thời hạn (`5/7 ngày`) + tự phóng thích & Ân xá sớm, khóa sinh sản theo tuổi/sức khỏe, khóa chat trẻ `< 5t`, 4 chân dung đúng độ tuổi/giới tính (`76` `.webp`) & tên sạch quan hệ không lòi `res-...` | Hoàn tất | `100%` |
+| **`M17.1`–`M17.2`** | **Ổn định thực chiến** | Tù giam có thời hạn (`5/7 ngày`) + tự phóng thích & Ân xá sớm, gỡ bỏ cơ chế mang thai/đẻ con F2 (giữ quan hệ cảm xúc người lớn, bệnh tật, lão hóa `ELDER` & nhân sự mới từ `Wanderer`), `74` ảnh `.webp` vẽ tay đồng nhất & tên sạch không lòi `res-...` | Hoàn tất | `100%` |
 | **`M16`** | **Giai đoạn F3** | Vòng đời Sinh/Lão/Bệnh/Tử, Gia đình F2 `Sinh trong Boong-ke`, Modal `Án đã khép` & Dọn UX Cư dân | Hoàn tất | `100%` |

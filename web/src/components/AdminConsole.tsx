@@ -735,26 +735,8 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
                   </div>
 
                   <div className="admin-qa-group">
-                    <h4>3. Vòng đời &amp; Thế hệ F2</h4>
+                    <h4>3. Sức khỏe &amp; Lão hóa cư dân</h4>
                     <div className="inline-actions">
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() =>
-                          callAdmin('m16-pair', '/api/admin/lifecycle/pair-pregnant', {}, 'Đã kết đôi Bạn đời (PARTNER) & kích hoạt mang thai (dự sinh +3 ngày).')
-                        }
-                      >
-                        Thúc đẩy Kết đôi &amp; Mang thai
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() =>
-                          callAdmin('m16-birth', '/api/admin/lifecycle/advance-birth', {}, 'Đã sinh bé F2 / hoặc cho trẻ F2 trưởng thành ngay!')
-                        }
-                      >
-                        Đẻ con / Trẻ F2 trưởng thành ngay
-                      </button>
                       <button
                         type="button"
                         className="btn btn-sm"
