@@ -19,12 +19,14 @@ import { SketchFrame } from './SketchFrame';
 import { CraftOutputIcon } from './CraftOutputIcon';
 import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
 import { cleanJourneyLogs } from '../lib/journey';
+import type { DialogueOpenRequest } from './DialogueModal';
 
 interface PriorityDeskProps {
   data: any;
   busyKey: string | null;
   onAction: (key: string, url: string, body: Record<string, any>, successMsg: string) => Promise<void>;
   onOpenJustice?: () => void;
+  onOpenDialogue?: (req: DialogueOpenRequest) => void;
 }
 
 function formatDebriefOutcome(v: any, itemCat: Record<string, any>): string {
@@ -60,7 +62,7 @@ function formatDebriefOutcome(v: any, itemCat: Record<string, any>): string {
   return parts.length > 0 ? parts.join(' · ') : 'Đã hoàn tất xử lý.';
 }
 
-export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: PriorityDeskProps) {
+export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDialogue }: PriorityDeskProps) {
   const pending = data.priority_queue;
   const timeScale = Number(data.world?.time_scale || 1);
   const deadlines = [
@@ -94,6 +96,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
   const wandererArrivals: any[] = pending.wanderer_arrivals ?? [];
   const internalConflicts: any[] = pending.internal_conflicts ?? [];
   const crimeCases: any[] = pending.crime_cases ?? [];
+  const socialEvents: any[] = pending.social_events ?? [];
   const foreshadowingAlerts: any[] = pending.foreshadowing_alerts ?? [];
   const returnReports: any[] = (pending.return_reports ?? []).filter((r:any) => !r.acknowledged);
   const telegraph: string | null = data.station.telegraph_esp32 ?? null;
@@ -130,6 +133,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
     wandererArrivals.length > 0 ||
     internalConflicts.length > 0 ||
     crimeCases.length > 0 ||
+    socialEvents.length > 0 ||
     foreshadowingAlerts.length > 0;
 
   return (
@@ -149,6 +153,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
             wandererArrivals.length +
             internalConflicts.length +
             crimeCases.length +
+            socialEvents.length +
             foreshadowingAlerts.length}
         </span>
       </div>
@@ -186,6 +191,24 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                 </div>
                 <h4>{u.title}</h4>
                 <p className="slip-desc">{u.summary}</p>
+                {onOpenDialogue && (
+                  <div className="inline-actions" style={{ marginBottom: 8 }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() =>
+                        onOpenDialogue({
+                          sessionType: 'ULTIMATUM_NEGOTIATION',
+                          targetId: u.id,
+                          contextRefId: u.id,
+                          subtitle: `Thương lượng Tối hậu thư (Bất mãn ${u.unrest_at_trigger}%)`,
+                        })
+                      }
+                    >
+                      Thương lượng trực tiếp
+                    </button>
+                  </div>
+                )}
                 <div className="ultimatum-options">
                   {(u.options ?? []).map((opt: any) => {
                     const reqKey = `ult-${u.id}-${opt.id}`;
@@ -849,6 +872,22 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                   </div>
                 </div>
                 <div className="choice-stack">
+                  {onOpenDialogue && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() =>
+                        onOpenDialogue({
+                          sessionType: 'CONFLICT_NEGOTIATION',
+                          targetId: cf.id,
+                          contextRefId: cf.id,
+                          subtitle: `Hòa giải trực tiếp · ${cf.title}`,
+                        })
+                      }
+                    >
+                      Thương lượng trực tiếp với hai phía
+                    </button>
+                  )}
                   {(cf.options ?? []).map((opt: any) => {
                     const busyId = `conf-${cf.id}-${opt.id}`;
                     return (
@@ -867,6 +906,51 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                         }
                       >
                         <strong>{opt.label}</strong>
+                        <small>{opt.summary}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {socialEvents.length > 0 && (
+        <section className="priority-group social-director-group" aria-label="Sự kiện Đời sống Boong-ke">
+          <div className="group-title">Đời sống Boong-ke · Đạo diễn Xã hội ({socialEvents.length})</div>
+          {socialEvents.map((ev: any) => {
+            const tierLabels: Record<string, string> = { SMALL: 'GÓI NHỎ', MEDIUM: 'GÓI VỪA', LARGE: 'GÓI LỚN' };
+            return (
+              <article className="desk-slip social-event-card" key={ev.id}>
+                <div className="card-head">
+                  <h3>{ev.title}</h3>
+                  <span className="status-tag is-steel">{ev.source === 'LLM' ? 'AI ĐỘC BẢN' : 'ĐỜI SỐNG'}</span>
+                </div>
+                <p className="desk-pitch">{ev.description}</p>
+                {(ev.featured_names ?? []).length > 0 && (
+                  <p className="meta-line">Nhân vật liên quan: <strong>{ev.featured_names.join(', ')}</strong></p>
+                )}
+                <div className="choice-stack">
+                  {(ev.options ?? []).map((opt: any) => {
+                    const bKey = `sdir-${ev.id}-${opt.id}`;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className="btn"
+                        disabled={busyKey === bKey}
+                        onClick={() =>
+                          void onAction(
+                            bKey,
+                            `/api/actions/social-events/${ev.id}/resolve`,
+                            { optionId: opt.id },
+                            `Đã phản hồi sự kiện "${ev.title}": ${opt.label}.`,
+                          )
+                        }
+                      >
+                        <strong>{opt.label} <span className="meta-note">[{tierLabels[opt.budget_tier] || opt.budget_tier}]</span></strong>
                         <small>{opt.summary}</small>
                       </button>
                     );
@@ -1457,21 +1541,39 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                   )}
                   <div className="offer-card-foot">
                     <span className="meta-line">Hạn: <strong>{remaining}</strong></span>
-                    <button
-                      type="button"
-                      className={`btn btn-sm ${canAfford ? 'btn-primary' : ''}`}
-                      disabled={busyKey === reqKey}
-                      onClick={() =>
-                        onAction(
-                          reqKey,
-                          `/api/actions/npc/${o.npc_id}/offer`,
-                          { offerId: o.offer_id },
-                          `Đã chấp nhận đề nghị từ ${npcDef?.name || 'NPC bên ngoài'}.`
-                        )
-                      }
-                    >
-                      {busyKey === reqKey ? 'Đang đổi...' : 'Chấp nhận trao đổi'}
-                    </button>
+                    <div className="inline-actions">
+                      {onOpenDialogue && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() =>
+                            onOpenDialogue({
+                              sessionType: 'NPC_NEGOTIATION',
+                              targetId: o.npc_id,
+                              contextRefId: o.npc_id,
+                              subtitle: `Thương lượng sóng ngắn · ${npcDef?.name || o.npc_id}`,
+                            })
+                          }
+                        >
+                          Thương lượng
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${canAfford ? 'btn-primary' : ''}`}
+                        disabled={busyKey === reqKey}
+                        onClick={() =>
+                          onAction(
+                            reqKey,
+                            `/api/actions/npc/${o.npc_id}/offer`,
+                            { offerId: o.offer_id },
+                            `Đã chấp nhận đề nghị từ ${npcDef?.name || 'NPC bên ngoài'}.`
+                          )
+                        }
+                      >
+                        {busyKey === reqKey ? 'Đang đổi...' : 'Chấp nhận trao đổi'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

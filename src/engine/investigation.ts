@@ -6,6 +6,7 @@ import { DeterministicRng } from './rng.js';
 import { transitionResidentStatus } from './residents.js';
 import { adjustUnrest } from './unrest.js';
 import { recordPerceptionDecision } from './perception.js';
+import { addCharacterMemory } from './memory.js';
 import {
   buildWitnessStatement,
   type WitnessKnowledgeRecord,
@@ -224,13 +225,10 @@ export function generateCrimeCase(
       rng.pick(typePool, 'crime_type', dayKey, caseSeq + (options.force ? Math.floor(nowUtcMs / 1000) : 0));
     const meta = CRIME_META[crimeType];
 
-    // Pick culprit deterministically, rotating across residents when multiple cases occur
-    const scored = [...residents].sort((a, b) => {
-      const aSec = jsonParse<string[]>(a.secrets_json, []).length > 0 ? -12 : 0;
-      const bSec = jsonParse<string[]>(b.secrets_json, []).length > 0 ? -12 : 0;
-      return Number(a.trust) + aSec - (Number(b.trust) + bSec);
-    });
-    const culprit = scored[caseSeq % Math.min(scored.length, 3)] ?? scored[0]!;
+    // Pick culprit deterministically across residents (shuffled/varied, never fixed to slot 1)
+    const eligibleCulprits = [...residents].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    const culpritEntropy = caseSeq + (options.force ? Math.floor(nowUtcMs / 1000) : 0);
+    const culprit = rng.pick(eligibleCulprits, 'crime_culprit', dayKey, culpritEntropy);
     const others = residents.filter((r) => r.id !== culprit.id);
 
     // For MURDER, prefer a rival of the culprit if available, and immediately transition victim to MURDERED
@@ -243,7 +241,7 @@ export function generateCrimeCase(
         )
         .get(worldId, culprit.id, culprit.id) as any;
       const rivalId = rivalRow ? (rivalRow.resident_a_id === culprit.id ? rivalRow.resident_b_id : rivalRow.resident_a_id) : null;
-      victim = others.find((r) => r.id === rivalId) ?? others[0]!;
+      victim = others.find((r) => r.id === rivalId) ?? rng.pick(others, 'murder_victim', dayKey, culpritEntropy);
       transitionResidentStatus(
         db,
         worldId,
@@ -253,7 +251,7 @@ export function generateCrimeCase(
         nowUtcMs,
       );
     } else if (crimeType === 'BRAWL') {
-      victim = others[0]!;
+      victim = rng.pick(others, 'brawl_victim', dayKey, culpritEntropy);
     }
 
     const livingOthers = crimeType === 'MURDER' ? others.filter((r) => r.id !== victim?.id) : others;
@@ -264,52 +262,61 @@ export function generateCrimeCase(
     const culpritRoleLabel = ROLE_VI[culprit.job_role] || culprit.job_role;
     const caseId = `case-${rng.uint32('case_id', `${dayKey}:${crimeType}:${culprit.id}:${caseSeq}`, options.force ? nowUtcMs : 0).toString(16)}`;
 
+    const timeWindows = [
+      { check: '22:45', leave: '23:00', incident: '23:10', ret: '23:20', discover: '23:25', alibiStart: '22:30' },
+      { check: '23:30', leave: '23:50', incident: '00:05', ret: '00:15', discover: '00:25', alibiStart: '23:15' },
+      { check: '01:00', leave: '01:15', incident: '01:25', ret: '01:40', discover: '01:50', alibiStart: '00:45' },
+      { check: '02:10', leave: '02:20', incident: '02:35', ret: '02:45', discover: '02:55', alibiStart: '02:00' },
+    ];
+    const tw = rng.pick(timeWindows, 'crime_window', caseId, 0);
+
     const ev1Id = `${caseId}-ev1`;
     const ev2Id = `${caseId}-ev2`;
 
+    // Indirect evidence ONLY — never name the culprit directly; player must cross-check role, shift & statements
     const evidence: CaseEvidence[] = [
       {
         id: ev1Id,
         title: meta.ev1Title,
         location: meta.location,
-        detail: `Dấu vết tại ${meta.location} lúc 23:10 gắn trực tiếp với đồ nghề của nhóm ${culpritRoleLabel}.`,
+        detail: `Dấu vết dụng cụ tại ${meta.location} lúc ${tw.incident} khớp với đồ nghề chuyên dụng của nhóm ${culpritRoleLabel}.`,
       },
       {
         id: ev2Id,
         title: meta.ev2Title,
         location: 'Bảng trực hành lang',
-        detail: `Sổ trực ghi nhận ${culprit.name} rời phòng ngủ lúc 23:00–23:20 (phủ nhận lời khai ở yên trong phòng).`,
+        detail: `Cảm biến cửa khu ngủ ghi nhận 1 lượt mở trái giờ lúc ${tw.leave}–${tw.ret} trùng khung ca nhóm ${culpritRoleLabel}, không ký sổ bàn giao.`,
       },
     ];
 
     const witnessKnowledge: WitnessKnowledgeRecord[] = [];
-    // Culprit gives crisp deceptive alibi that contradicts ev2 & keyWitness
+    // Culprit gives deceptive alibi that contradicts ev2 & keyWitness
     witnessKnowledge.push({
       resident_id: culprit.id,
       resident_name: culprit.name,
       role: culpritRoleLabel,
       was_present: true,
-      knows_facts: [`Khoảng 23:00 hành lang tối, tôi không thấy ai ở ${meta.location}.`],
-      alibi_claim: 'Tôi ngủ liền mạch trong khoang từ 22:30 tới sáng, không bước ra ngoài.',
+      knows_facts: [`Khoảng ${tw.leave} hành lang tắt đèn, tôi không thấy ai qua ${meta.location}.`],
+      alibi_claim: `Tôi ngủ liền mạch trong khoang từ ${tw.alibiStart} tới sáng, không bước chân ra hành lang.`,
       is_deceptive: true,
       motivation: 'Che giấu hành vi.',
     });
 
-    // Key witness saw the culprit's role gear leaving the scene at 23:10
+    // Key witness saw the culprit's role gear leaving the scene
     witnessKnowledge.push({
       resident_id: keyWitness.id,
       resident_name: keyWitness.name,
       role: ROLE_VI[keyWitness.job_role] || keyWitness.job_role,
       was_present: true,
       knows_facts: [
-        `Lúc 23:10 tôi thấy người mặc đồ nhóm ${culpritRoleLabel} vội rời ${meta.location} — chắc chắn không ngủ trong phòng.`,
+        `Lúc ${tw.incident} tôi thấy bóng người mang đồ nghề nhóm ${culpritRoleLabel} vội rời ${meta.location} về hướng khoang ngủ.`,
       ],
-      alibi_claim: 'Tôi kiểm tra đường ống cuối ca tối, có ký sổ trực.',
+      alibi_claim: `Tôi đi kiểm tra đường ống cuối ca tối lúc ${tw.check}, có ký sổ trực đầy đủ.`,
       is_deceptive: false,
       motivation: 'Làm rõ sự thật.',
     });
 
-    // 1 Alibi witness (not present — strictly bounded by witness_knowledge[])
+    // Alibi witness (not present — strictly bounded by witness_knowledge[])
     for (const dw of distantWitnesses) {
       witnessKnowledge.push({
         resident_id: dw.id,
@@ -320,10 +327,18 @@ export function generateCrimeCase(
         alibi_claim:
           victim && dw.id === victim.id
             ? 'Tôi bị đẩy từ phía sau trong hành lang tối nên không thấy rõ mặt.'
-            : 'Tôi trực ca đêm ở khoang đối diện suốt tối qua.',
+            : `Tôi trực ca ở khoang đối diện suốt từ ${tw.alibiStart} đến sáng, không nghe thấy động tĩnh.`,
         is_deceptive: false,
         motivation: 'Khai báo trung thực.',
       });
+    }
+
+    // Deterministic Fisher-Yates shuffle so culprit is NEVER fixed to slot #1 and alibi witness is NEVER fixed to slot #3
+    for (let i = witnessKnowledge.length - 1; i > 0; i--) {
+      const j = rng.uint32('shuffle_suspects', `${caseId}:${i}`, culpritEntropy) % (i + 1);
+      const tmp = witnessKnowledge[i]!;
+      witnessKnowledge[i] = witnessKnowledge[j]!;
+      witnessKnowledge[j] = tmp;
     }
 
     const facts: CaseFacts = {
@@ -333,12 +348,12 @@ export function generateCrimeCase(
       culprit_id: culprit.id,
       culprit_name: culprit.name,
       motive: meta.motive,
-      opportunity: `Khoảng 23:00–23:20 ca trực mỏng tại ${meta.location}.`,
+      opportunity: `Khoảng ${tw.leave}–${tw.ret} ca trực mỏng tại ${meta.location}.`,
       method: meta.method,
       timeline: [
-        { time: '22:45', event: 'Ca trực tối hoàn tất kiểm kê lần cuối, khu vực vẫn bình thường.' },
-        { time: '23:10', event: `Sự việc xảy ra tại ${meta.location}; xuất hiện người di chuyển vội ra hành lang.` },
-        { time: '23:25', event: 'Sự cố được phát hiện và báo khẩn lên bàn Chỉ huy Trạm 09.' },
+        { time: tw.check, event: 'Ca trực tối hoàn tất kiểm kê lần cuối, khu vực vẫn bình thường.' },
+        { time: tw.incident, event: `Sự việc xảy ra tại ${meta.location}; xuất hiện người di chuyển vội ra hành lang.` },
+        { time: tw.discover, event: 'Sự cố được phát hiện và báo khẩn lên bàn Chỉ huy Trạm 09.' },
       ],
       witnesses: witnessKnowledge.map((w) => w.resident_id),
       evidence,
@@ -347,7 +362,7 @@ export function generateCrimeCase(
         {
           claim_by: culprit.id,
           contradicted_by_evidence_id: ev2Id,
-          explanation: `${culprit.name} khai ngủ yên từ 22:30 nhưng bảng giờ ra vào ghi nhận rời khoang lúc 23:00–23:20.`,
+          explanation: `${culprit.name} (${culpritRoleLabel}) khai ở yên trong khoang từ ${tw.alibiStart}, nhưng cảm biến cửa ghi nhận lượt ra ngoài trái giờ lúc ${tw.leave}–${tw.ret} và nhân chứng thấy đồ nghề nhóm ${culpritRoleLabel} rời hiện trường.`,
         },
       ],
     };
@@ -618,7 +633,13 @@ export function submitCaseVerdict(
       }
       consequences.wrongfulConviction = true;
       consequences.culpritAtLarge = true;
-      summary = `Kết án oan ${accused.name}! Uy tín Chỉ huy giảm mạnh và hung thủ thật vẫn đang tự do hoạt động ngầm trong Trạm.`;
+      summary = `Kết án oan ${accused.name} (${SENTENCE_LABEL_VI[sentence] || sentence})! Uy tín Chỉ huy giảm mạnh và hung thủ thật vẫn đang tự do hoạt động ngầm trong Trạm.`;
+      addCharacterMemory(db, worldId, 'RESIDENT', accusedResidentId, {
+        text: `Bị Trạm trưởng kết án oan (${SENTENCE_LABEL_VI[sentence] || sentence}) trong vụ "${row.title}".`,
+        core: true,
+        tag: 'wrongful_conviction',
+        nowUtcMs,
+      });
       adjustUnrest(db, worldId, 16, `Kết án oan ${accused.name} gây phẫn nộ trong cộng đồng Trạm 09.`, nowUtcMs);
       recordPerceptionDecision(db, worldId, 'CASE_VERDICT_WRONGFUL', { subjectName: accused.name, sentence }, nowUtcMs);
     }

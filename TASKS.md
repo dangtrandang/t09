@@ -342,6 +342,13 @@
 
 - [x] **`M16.1` — Thanh điều hướng đáy Mobile giấy mực thanh mảnh (`49px`, 5 nút + khay nổi `Hồ sơ` chứa `Chế tạo`/`Tư pháp`/`Nhật ký Trạm`/`Sổ cái`), 7 tai bìa Desktop gọn 1 hàng & đồng nhất tên `Trung Tâm Chỉ Huy`**
 - [x] **`M16.2` — Chia trang `/admin` (`AdminConsole.tsx`) thành 4 Tab kẹp bìa (`Thời gian & Thời tiết` · `Kịch bản & Cân bằng` với 3 nhóm QA + bảng Cân bằng thu gọn · `RSS & AI (LLM)` bỏ lặp `Đã lưu key:` · `Sổ cái, YAML & Reset`) & thu gọn thanh `ADMIN_TOKEN` khi đã xác thực**
+- [x] **`M17` — Trạm 09 Live: Phá án không Spoiler, Đối thoại Thật với Trí nhớ 3 Tầng Có Giới Hạn Cứng & AI Social Director**
+  - **Nội dung:**
+    - Migration `027_m17_dialogue_memory_social.sql`: thêm bảng `dialogue_sessions`, `dialogue_messages`, `social_director_events`, cùng `scavengers.memories_json`, `last_chat_effect_day` (trên `residents` & `scavengers`) và `worlds.last_social_director_day_key`.
+    - **Phá án không Spoiler (`investigation.ts`, `InvestigationPanel.tsx`):** bỏ hoàn toàn nhãn lộ đáp án `Ngoại phạm`/`Gần hiện trường`; đảo ngẫu nhiên vị trí hung thủ và thứ tự nghi phạm bằng `DeterministicRng`; thay vật chứng chỉ thẳng tên bằng manh mối gián tiếp (thời gian, cảm biến cửa, đồ nghề ca trực) để đối chất.
+    - **Trí nhớ 3 Tầng Có Giới Hạn Cứng (`memory.ts`):** Tầng 1 giới hạn `6–8 lượt/phiên`, tự nén thành 1 dòng Ký ức `<= 160 ký tự` khi đóng hoặc quá `24h` và tự dọn log chat thô quá `7 ngày` (giữ tối đa `2` phiên đóng gần nhất ngoài án đang mở); Tầng 2 kẹp cứng tối đa `10 mục/người` (`4` Khắc cốt `core: true` không bị đẩy trôi + `6` Gần đây FIFO); Tầng 3 kẹp ngân sách ngữ cảnh LLM `~600–800 tokens` + chống cày chỉ số tối đa **1 lần/ngày** (`-6..+6`).
+    - **Phòng Đối Thoại & Thẩm Vấn Trực Tiếp (`dialogueEngine.ts`, `DialogueModal.tsx`):** hỗ trợ Thẩm vấn Vụ án, Thương lượng Tối hậu thư/Xung đột/Quạ Đỏ và Trò chuyện Cư dân/Scavenger (kèm gợi ý câu hỏi nhanh & fallback sạch khi tắt LLM).
+    - **AI Social Director (`socialDirector.ts`):** Async Side-Channel sinh Sự kiện Đời sống Boong-ke Độc bản từ Nhật ký Trạm + Gia đình + Commander Perception, kẹp cứng tác động trong 3 gói ngân sách an toàn `SMALL / MEDIUM / LARGE`.
 
 ---
 
@@ -361,4 +368,5 @@
 | **`M15B`** | **Giai đoạn F2** | World Lore Base (`world_lore_base.yaml`), Án mạng thật `MURDER`, `Narrative Engine` + `narration_cache`, Tab `Nhật ký Trạm` gập ngày & QA xã hội `/admin` | Hoàn tất | `100%` |
 | **`M16`** | **Giai đoạn F3** | Vòng đời Sinh/Lão/Bệnh/Tử, Gia đình & Thế hệ F2 (`Sinh trong Boong-ke`), Modal Hồ sơ `Án đã khép`, Web Push sinh/bệnh/tử & QA vòng đời | Hoàn tất | `100%` |
 | **`M16.1`–`M16.2`** | **Tinh chỉnh UI tiền-M17** | Thanh đáy Mobile giấy mực `49px` (5 nút + khay nổi `Hồ sơ` có `Tư pháp`/`Nhật ký Trạm`), 7 tai bìa Desktop 1 hàng, chuẩn hóa tên `Trung Tâm Chỉ Huy` & trang `/admin` 4 Tab gọn gàng | Hoàn tất | `100%` |
+| **`M17`** | **Giai đoạn G (Live AI)** | Phá án không Spoiler + đảo ngẫu nhiên hung thủ, Trí nhớ 3 tầng có giới hạn cứng (`8 lượt`, `10 ký ức`, chống cày 1x/ngày), Phòng Đối thoại/Thẩm vấn trực tiếp & AI Social Director (`SMALL/MEDIUM/LARGE`) | Hoàn tất | `100%` |
 | **`M16`** | **Giai đoạn F3** | Vòng đời Sinh/Lão/Bệnh/Tử, Gia đình F2 `Sinh trong Boong-ke`, Modal `Án đã khép` & Dọn UX Cư dân | Hoàn tất | `100%` |

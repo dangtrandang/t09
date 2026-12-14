@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { formatCountdown, formatRealRemaining } from '../hooks/useLiveSimNow';
 import { SketchFrame } from './SketchFrame';
+import type { DialogueOpenRequest } from './DialogueModal';
 
 interface InvestigationPanelProps {
   openCases: any[];
@@ -10,6 +11,7 @@ interface InvestigationPanelProps {
   timeScale: number;
   busyKey: string | null;
   onAction: (key: string, url: string, body: Record<string, any>, successMsg: string) => Promise<void>;
+  onOpenDialogue?: (req: DialogueOpenRequest) => void;
 }
 
 function resolveCrimeSceneArt(activeCase: any): { category: 'crimes' | 'buildings'; id: string; label: string } {
@@ -48,6 +50,7 @@ export function InvestigationPanel({
   timeScale,
   busyKey,
   onAction,
+  onOpenDialogue,
 }: InvestigationPanelProps) {
   const activeCase = openCases[0] ?? null;
   const suspects: any[] = activeCase?.suspects ?? [];
@@ -223,26 +226,59 @@ export function InvestigationPanel({
                     {statement ? (
                       <>
                         <p className="inv-quote">{statement.statement_text}</p>
-                        <span className={`status-tag ${statement.was_present ? 'is-warn' : 'is-ok'}`}>
-                          {statement.was_present ? 'Gần hiện trường' : 'Ngoại phạm'}
-                        </span>
+                        {onOpenDialogue && (
+                          <button
+                            type="button"
+                            className="btn btn-sm inv-interrogate-btn"
+                            onClick={() =>
+                              onOpenDialogue({
+                                sessionType: 'CASE_INTERROGATION',
+                                targetId: s.resident_id,
+                                contextRefId: activeCase.id,
+                                portraitKey: portraitId,
+                                subtitle: `${s.role} · Thẩm vấn vụ án`,
+                              })
+                            }
+                          >
+                            Thẩm vấn trực tiếp
+                          </button>
+                        )}
                       </>
                     ) : (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        disabled={busyKey === bKey}
-                        onClick={() =>
-                          onAction(
-                            bKey,
-                            `/api/actions/cases/${activeCase.id}/question`,
-                            { residentId: s.resident_id },
-                            `Đã lấy lời khai của ${s.resident_name}.`,
-                          )
-                        }
-                      >
-                        {busyKey === bKey ? 'Đang hỏi...' : 'Lấy lời khai'}
-                      </button>
+                      <div className="inline-actions">
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          disabled={busyKey === bKey}
+                          onClick={() =>
+                            onAction(
+                              bKey,
+                              `/api/actions/cases/${activeCase.id}/question`,
+                              { residentId: s.resident_id },
+                              `Đã lấy lời khai của ${s.resident_name}.`,
+                            )
+                          }
+                        >
+                          {busyKey === bKey ? 'Đang hỏi...' : 'Lấy lời khai'}
+                        </button>
+                        {onOpenDialogue && (
+                          <button
+                            type="button"
+                            className="btn btn-sm inv-interrogate-btn"
+                            onClick={() =>
+                              onOpenDialogue({
+                                sessionType: 'CASE_INTERROGATION',
+                                targetId: s.resident_id,
+                                contextRefId: activeCase.id,
+                                portraitKey: portraitId,
+                                subtitle: `${s.role} · Thẩm vấn vụ án`,
+                              })
+                            }
+                          >
+                            Thẩm vấn trực tiếp
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 );

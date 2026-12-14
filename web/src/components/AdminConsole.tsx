@@ -717,6 +717,20 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
                       >
                         Mở hồ sơ điều tra
                       </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() =>
+                          callAdmin(
+                            'spawn-social-event',
+                            '/api/admin/spawn-social-event',
+                            {},
+                            'Đã tạo 1 Sự kiện Đời sống Boong-ke (AI Social Director) trên Khay Việc Cần Ký.'
+                          )
+                        }
+                      >
+                        Tạo sự kiện Đời sống
+                      </button>
                     </div>
                   </div>
 

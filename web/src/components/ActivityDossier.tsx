@@ -31,6 +31,7 @@ import { SketchFrame } from './SketchFrame';
 import { CraftOutputIcon, GearSlotIcon } from './CraftOutputIcon';
 import { InvestigationPanel } from './InvestigationPanel';
 import { ChroniclePanel } from './ChroniclePanel';
+import type { DialogueOpenRequest } from './DialogueModal';
 import { computeSuggestedResupply } from '../lib/resupply';
 import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
 import { cleanJourneyLogs } from '../lib/journey';
@@ -43,6 +44,7 @@ interface ActivityDossierProps {
   onSelectTab: (tab: DossierTab) => void;
   busyKey: string | null;
   onAction: (key: string, url: string, body: Record<string, any>, successMsg: string) => Promise<void>;
+  onOpenDialogue?: (req: DialogueOpenRequest) => void;
 }
 
 const ZONE_MAP_COORDS: Record<string, { x: number; y: number }> = {
@@ -62,6 +64,7 @@ export function ActivityDossier({
   onSelectTab,
   busyKey,
   onAction,
+  onOpenDialogue,
 }: ActivityDossierProps) {
   const res = data.station.resources;
   const scavengers: any[] = data.roster.scavengers ?? [];
@@ -320,6 +323,22 @@ export function ActivityDossier({
               </span>
               {trait && TRAIT_AUTONOMY_HINT[trait] && (
                 <span className="muted">({TRAIT_AUTONOMY_HINT[trait]})</span>
+              )}
+              {onOpenDialogue && s.status !== 'DEAD' && s.status !== 'DISCHARGED' && (
+                <button
+                  type="button"
+                  className="btn btn-sm scav-chat-btn"
+                  onClick={() =>
+                    onOpenDialogue({
+                      sessionType: 'SCAVENGER_CHAT',
+                      targetId: s.id,
+                      portraitKey: s.portrait_key || s.id,
+                      subtitle: `Scavenger · ${bg?.name || s.background_id}`,
+                    })
+                  }
+                >
+                  Trò chuyện
+                </button>
               )}
             </div>
 
@@ -1590,6 +1609,22 @@ export function ActivityDossier({
                                 <small className="meta-line">{rolesCat[r.job_role]?.summary || ''}</small>
                               </>
                             )}
+                            {onOpenDialogue && (
+                              <button
+                                type="button"
+                                className="btn btn-sm resident-chat-btn"
+                                onClick={() =>
+                                  onOpenDialogue({
+                                    sessionType: 'RESIDENT_CHAT',
+                                    targetId: r.id,
+                                    portraitKey: r.portrait_key || 'mechanic',
+                                    subtitle: `${r.name} · ${isChild ? 'Thế hệ F2' : (rolesCat[r.job_role]?.name || r.job_role)}`,
+                                  })
+                                }
+                              >
+                                Trò chuyện
+                              </button>
+                            )}
                           </div>
                         </article>
                       );
@@ -2030,6 +2065,7 @@ export function ActivityDossier({
             timeScale={timeScale}
             busyKey={busyKey}
             onAction={onAction}
+            onOpenDialogue={onOpenDialogue}
           />
         )}
 

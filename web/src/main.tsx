@@ -6,6 +6,7 @@ import { PriorityDesk } from './components/PriorityDesk';
 import { ActivityDossier, type DossierTab } from './components/ActivityDossier';
 import { AdminConsole } from './components/AdminConsole';
 import { FallenVerdictScreen } from './components/FallenVerdictScreen';
+import { DialogueModal, type DialogueOpenRequest } from './components/DialogueModal';
 import { computeSuggestedResupply } from './lib/resupply';
 import './style.css';
 
@@ -84,6 +85,7 @@ function App() {
   const [desktopTab, setDesktopTab] = useState<DossierTab>('station');
   const [mobileView, setMobileView] = useState<MobileView>('station');
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [dialogueRequest, setDialogueRequest] = useState<DialogueOpenRequest | null>(null);
   const [token, setToken] = useState(() => localStorage.getItem('t09-admin-token') || '');
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
@@ -220,6 +222,7 @@ function App() {
     (pq.wanderer_arrivals?.length ?? 0) +
     (pq.internal_conflicts?.length ?? 0) +
     (pq.crime_cases?.length ?? 0) +
+    (pq.social_events?.length ?? 0) +
     (pq.foreshadowing_alerts?.length ?? 0) +
     (pq.external_npc_offers?.length ?? 0);
 
@@ -279,6 +282,7 @@ function App() {
             data={data}
             busyKey={busyKey}
             onAction={handleAction}
+            onOpenDialogue={setDialogueRequest}
             onOpenJustice={() => {
               setDesktopTab('justice');
               setMobileView('justice');
@@ -294,6 +298,7 @@ function App() {
             }}
             busyKey={busyKey}
             onAction={handleAction}
+            onOpenDialogue={setDialogueRequest}
           />
         </div>
       )}
@@ -417,6 +422,13 @@ function App() {
           </>
         );
       })()}
+
+      <DialogueModal
+        request={dialogueRequest}
+        onClose={() => setDialogueRequest(null)}
+        onRefresh={refresh}
+        onFeedback={showFeedback}
+      />
     </main>
   );
 }

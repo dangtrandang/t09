@@ -8,6 +8,7 @@ import { computeStationIdentity } from './identity.js';
 import { PORTRAIT_POOL_FEMALE, PORTRAIT_POOL_MALE } from './station.js';
 import { adjustUnrest } from './unrest.js';
 import { getSurvivalDay, recordPerceptionDecision } from './perception.js';
+import { addCharacterMemory, normalizeMemoryList } from './memory.js';
 import {
   getInventoryQty,
   getResourceSnapshot,
@@ -914,14 +915,21 @@ export function transitionResidentStatus(
     for (const bond of bonds) {
       const otherId = bond.resident_a_id === residentId ? bond.resident_b_id : bond.resident_a_id;
       const other = db.db
-        .prepare("SELECT id, trust, loyalty, memories_json FROM residents WHERE id=? AND world_id=? AND status IN ('ACTIVE','INJURED')")
+        .prepare("SELECT id, trust, loyalty FROM residents WHERE id=? AND world_id=? AND status IN ('ACTIVE','INJURED')")
         .get(otherId, worldId) as any;
       if (!other) continue;
-      const otherMem = jsonParse<string[]>(other.memories_json, []);
-      otherMem.push(`Chịu ảnh hưởng tinh thần sau khi ${resident.name} ${statusLabel[nextStatus].toLowerCase()}.`);
+      const isFamilyBond = ['PARTNER', 'PARENT', 'CHILD'].includes(bond.relation_label);
       db.db
-        .prepare('UPDATE residents SET trust=MAX(0, trust-6), loyalty=MAX(0, loyalty-4), memories_json=?, updated_at_utc_ms=? WHERE id=? AND world_id=?')
-        .run(JSON.stringify(otherMem.slice(-6)), nowUtcMs, otherId, worldId);
+        .prepare('UPDATE residents SET trust=MAX(0, trust-6), loyalty=MAX(0, loyalty-4), updated_at_utc_ms=? WHERE id=? AND world_id=?')
+        .run(nowUtcMs, otherId, worldId);
+      addCharacterMemory(db, worldId, 'RESIDENT', otherId, {
+        text: isFamilyBond
+          ? `Mất người thân ${resident.name} (${statusLabel[nextStatus].toLowerCase()}) — vết thương khó nguôi trong hầm.`
+          : `Chịu ảnh hưởng tinh thần sau khi ${resident.name} ${statusLabel[nextStatus].toLowerCase()}.`,
+        core: isFamilyBond && (nextStatus === 'DEAD' || nextStatus === 'MURDERED'),
+        tag: isFamilyBond ? 'family_loss' : 'bond_loss',
+        nowUtcMs,
+      });
       affectedBonds.push(otherId);
     }
 
@@ -991,7 +999,16 @@ export function deliverBabyF2(
       JSON.stringify(['Lớn lên cùng Trạm 09 và tiếp nối thế hệ cha anh']),
       JSON.stringify({ rest: 95, safety: 90, supply: 90 }),
       JSON.stringify({ FARM_WATER: 2, MAINTENANCE: 1 }),
-      JSON.stringify([`Chào đời tại Trạm 09 ngày sinh tồn thứ ${survivalDay} (Thế hệ F2 · Sinh trong Boong-ke)`]),
+      JSON.stringify([
+        {
+          id: `core-born-${babyId}`,
+          text: `Chào đời tại Trạm 09 ngày sinh tồn thứ ${survivalDay} (Thế hệ F2 · Sinh trong Boong-ke).`,
+          core: true,
+          day: survivalDay,
+          created_at_utc_ms: nowUtcMs,
+          tag: 'bunker_born',
+        },
+      ]),
       '[]',
       portraitKey,
       nowUtcMs,
@@ -1267,7 +1284,8 @@ export function getCommunityState(db: GameDatabase, worldId: string, simNow: num
       supply: 80,
     }),
     skills: jsonParse<Record<string, number>>(r.skills_json, {}),
-    memories: jsonParse<string[]>(r.memories_json, []),
+    memories: normalizeMemoryList(r.memories_json).map((m) => m.text),
+    memory_entries: normalizeMemoryList(r.memories_json),
     has_secrets: jsonParse<string[]>(r.secrets_json, []).length > 0,
   }));
   const residents = allResidents.filter((r) => !DEPARTED_SET.has(String(r.status)));
