@@ -943,7 +943,7 @@ export function transitionResidentStatus(
       actorType: nextStatus === 'EXILED' ? 'COMMANDER' : 'SYSTEM',
       occurredAtUtcMs: nowUtcMs,
       seed: worldSeedOf(db, worldId),
-      summaryShort: `${resident.name} · ${statusLabel[nextStatus]} (${reason})`,
+      summaryShort: `${resident.name} · ${statusLabel[nextStatus]} (${reason})`.slice(0, 140),
       facts: { residentId, name: resident.name, nextStatus, reason, affectedBonds },
       outcome: { status: nextStatus, affectedBondCount: affectedBonds.length },
       consequences: {},

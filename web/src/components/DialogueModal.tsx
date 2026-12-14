@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { apiRequest } from '../lib/api';
 
 export type DialogueSessionType =
@@ -151,7 +152,7 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
     ? `/assets/sketches/scavengers/${request.portraitKey}.webp`
     : null;
 
-  return (
+  const modalContent = (
     <div
       className="modal-backdrop"
       role="dialog"
@@ -314,4 +315,6 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

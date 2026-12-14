@@ -259,6 +259,19 @@ describe('M17: Spoiler-Free Investigation, 3-Tier Bounded Memory, Live Dialogue 
     const replied = msgRes.json();
     expect(replied.reply).toContain('đồ nghề');
 
+    // Also verify sentencing EXECUTE on a long-title MURDER case never throws "summary_short exceeds 140 characters"
+    submitCaseVerdict(db, worldId, c.id, null, 'DISMISS_CASE', BASE_TIME + 2 * DAY_MS + 2000);
+    const murderCase = generateCrimeCase(db, worldId, BASE_TIME + 6 * DAY_MS, { force: true, crimeType: 'MURDER' })!;
+    const rawMurder = db.db.prepare('SELECT case_facts_json FROM crime_cases WHERE id=?').get(murderCase.id) as any;
+    const murderFacts = JSON.parse(rawMurder.case_facts_json);
+    const execRes = await app.inject({
+      method: 'POST',
+      url: `/api/actions/cases/${murderCase.id}/verdict`,
+      payload: { accusedResidentId: murderFacts.culprit_id, sentence: 'EXECUTE' },
+    });
+    expect(execRes.statusCode).toBe(200);
+    expect(execRes.json().status).toBe('CLOSED_CORRECT');
+
     await app.close();
     db.close();
   });

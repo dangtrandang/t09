@@ -143,10 +143,14 @@ try {
   await evalJs(`document.querySelector('.dialogue-quick-btn')?.click()`);
   await pause(500);
   const interrogationCheck = await evalJs(`(() => {
+    const backdrop = document.querySelector('.modal-backdrop');
     const modal = document.querySelector('.dialogue-modal');
+    const isFixedOverlay = backdrop ? getComputedStyle(backdrop).position === 'fixed' : false;
+    const rect = modal ? modal.getBoundingClientRect() : null;
+    const insideViewport = Boolean(rect && rect.top >= 0 && rect.bottom <= window.innerHeight + 2 && rect.left >= 0 && rect.right <= window.innerWidth + 2);
     const bubbles = [...document.querySelectorAll('.dialogue-bubble.is-character')].length;
     const overflowX = document.documentElement.scrollWidth > window.innerWidth + 1;
-    return { modalOpen: Boolean(modal), characterReplies: bubbles, overflowX };
+    return { modalOpen: Boolean(modal), isFixedOverlay, insideViewport, characterReplies: bubbles, overflowX };
   })()`);
 
   // Close interrogation modal
@@ -180,6 +184,8 @@ try {
     justiceCheck.hasInterrogateBtn &&
     !justiceCheck.overflowX &&
     interrogationCheck.modalOpen &&
+    interrogationCheck.isFixedOverlay &&
+    interrogationCheck.insideViewport &&
     interrogationCheck.characterReplies >= 1 &&
     !interrogationCheck.overflowX &&
     mobileChatCheck.modalOpen &&
