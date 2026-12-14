@@ -247,6 +247,7 @@
   - **Nội dung:**
     - Chốt 3 điểm Nhóm B (`01-world-design.md`): định mức tiêu hao tài nguyên của cư dân, khung 3–4 dân khởi đầu, điều kiện mở rộng sức chứa lên 8 dân.
     - Tạo migration mới (`011+`): bảng `residents` (`identity`, `personality`, `goals_json`, `needs_json`, `skills_json`, `trust`, `loyalty`, `memories_json`, `secrets_json`, `job_role`, `status`), `resident_relationships`, `wanderer_arrivals`.
+    - **Vòng đời sinh/tử/trục xuất của Cư dân (`residents.status`):** hỗ trợ đầy đủ 5 trạng thái `ACTIVE` (đang sinh sống & làm việc), `DEAD` (tử vong do dịch bệnh / khủng hoảng / thủ thành thất bại), `MURDERED` (bị sát hại trong án mạng nội bộ), `EXILED` (bị Tư pháp xử trục xuất khỏi Trạm 09), và `LEFT` (chủ động rời bỏ Trạm do bất mãn kéo dài). Tuân thủ bất biến `Realchill`: tuyệt đối không tự giết dân hàng loạt chỉ vì người chơi offline.
     - Tách biệt hoàn toàn `residents` với `scavengers`. Hỗ trợ phân công 5 vai trò cốt lõi: **Kỹ thuật bảo trì**, **Y tế**, **Kho & Hậu cần**, **Trồng trọt/Lọc nước**, **Bảo vệ thủ Trạm** (`assignedGuardCount`).
     - Mô phỏng theo `Daily Heartbeat` + `event-driven` (tuân thủ `Realchill`: offline không giết cư dân). Sự kiện `WANDERER_ARRIVAL` chờ Commander duyệt nhận/từ chối.
     - UI quản lý Cư dân & Phân công trên Web Companion.
@@ -284,6 +285,7 @@
     - Bổ sung ghi `leadership_tags` còn thiếu trong `resolveEncounter()` (`src/engine/expedition.ts`) và toàn bộ quyết định cư dân/xung đột/tư pháp theo `config/leadership_tags.yaml`.
     - Tính toán **Bản sắc Trạm 09 (`Station Identity`)** động từ tổng hợp 6 `leadership_tags` trong `event_ledger` (Nhân đạo / Quân sự kỷ luật / Thương mại thực dụng / Độc tài kiểm soát / Chia rẽ), tác động ngược lên thái độ NPC ngoài, tỷ lệ người xin trú và phản ứng cư dân.
     - Bổ sung các mốc kết cục mở tại `broadcast_tower` phản ánh Bản sắc Trạm 09 & tiến trình giải mật Ngày Tắt Lưới.
+    - **Hậu quả cộng đồng & Sổ lưu trữ cư dân đã khuất/bị trục xuất:** ghi nhận đầy đủ cư dân `DEAD` / `MURDERED` / `EXILED` / `LEFT` vào hồ sơ lưu trữ cộng đồng; xử oan hoặc trục xuất bất công làm tăng bất mãn toàn Trạm và kéo theo phản ứng tức thì từ các cư dân có quan hệ thân thiết (`resident_relationships`), đồng thời giữ nguyên tắc `Realchill` (không tự giết dân hàng loạt khi offline).
   - **File dự kiến:** `src/engine/expedition.ts`, `src/engine/identity.ts`, `src/api/app.ts`, `web/src/components/ActivityDossier.tsx`.
   - **Tiêu chí hoàn thành (DoD):** `leadership_profile` phản ánh đầy đủ mọi quyết định chỉ huy; Bản sắc Trạm 09 hiển thị trực quan và có tác động gameplay thật.
 

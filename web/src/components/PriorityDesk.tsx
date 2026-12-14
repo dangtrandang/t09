@@ -1095,15 +1095,15 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                     </div>
                     <svg className="vs-clash-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                       <defs>
-                        <linearGradient id={`vs-grad-${e.id}`} x1="54%" y1="0%" x2="46%" y2="100%">
+                        <linearGradient id={`vs-grad-${e.id}`} x1="53%" y1="0%" x2="47%" y2="100%">
                           <stop offset="0%" stopColor="#ffe49e" />
                           <stop offset="45%" stopColor="#f3882c" />
                           <stop offset="75%" stopColor="#d63526" />
                           <stop offset="100%" stopColor="#ffe49e" />
                         </linearGradient>
                       </defs>
-                      <line x1="54" y1="0" x2="46" y2="100" stroke="rgba(243,136,44,0.55)" strokeWidth="7" vectorEffect="non-scaling-stroke" />
-                      <line x1="54" y1="0" x2="46" y2="100" stroke={`url(#vs-grad-${e.id})`} strokeWidth="2.6" vectorEffect="non-scaling-stroke" />
+                      <line x1="53" y1="0" x2="47" y2="100" stroke="rgba(243,136,44,0.55)" strokeWidth="7" vectorEffect="non-scaling-stroke" />
+                      <line x1="53" y1="0" x2="47" y2="100" stroke={`url(#vs-grad-${e.id})`} strokeWidth="2.6" vectorEffect="non-scaling-stroke" />
                     </svg>
                     <span className="vs-clash-badge" aria-hidden="true">VS</span>
                   </div>
