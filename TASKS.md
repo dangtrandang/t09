@@ -314,6 +314,7 @@
 - [x] **`M15.1` — Đại tu thị giác Hồ sơ mở: gỡ lạm dụng border 4 cạnh (`83 → 21`), phân cấp 3 tầng dấu mộc (`.stamp` / `.status-tag` / `.meta-note`), bỏ nền màu bọc nguyên liệu & ô vuông quanh icon**
 - [x] **`M15.2` — Cặp font chuẩn tiếng Việt (`Lora` + `JetBrains Mono`), sửa responsive header & lưới nút tablet/mobile, thêm chân dung & ảnh hiện trường Tư pháp/Xung đột/Cảnh báo sớm, thu gọn Phiếu kết quả chuyến đi, bỏ câu đỏ lặp lại trên Công trình & cân bằng tỷ lệ kỳ ngộ 3 chặng (`35% / zone_chance+25% / 30%`)**
 - [x] **`M15.3` — Thay Sơ đồ Trang bị 5 ô chữ thập + người que bằng Danh sách Kiểm kê Quân nhu 5 dòng, gắn ảnh bối cảnh Tín hiệu Đài 09 / Tư pháp / Xưởng chế tạo (`workbench.webp`), thu gọn nút mở Tư pháp & giải thích bản chất 4 phương án chỉ thị thực địa**
+- [x] **`M13.12` — Bộ đối sách dã chiến mang theo balo (`022_m13_12_field_countermeasure_pack.sql`, checkbox lúc lập lệnh, hoàn trả kho khi về an toàn nếu chưa dùng, khóa `COUNTERMEASURE` cả thủ công & Autonomy khi không mang) + Thu gọn thẻ `CHỜ CHỈ THỊ` không lặp thông tin, ảnh Kho niêm phong (`sealed_vault.webp`), icon PWA Đài phát Radio, fix deadlock nâng cấp Nhà Chính Cấp 2–4 & fix `SketchFrame` load ảnh tức thì**
 
 ---
 
@@ -328,4 +329,4 @@
 | **`M14` + `M14.7–11`** | **Giai đoạn D** | Dân cư, Thủ Trạm 2 lớp, Xung đột, Tư pháp, Station Identity & Bậc đột biến | Hoàn tất | `100%` |
 | **`ASSETS-FINAL`** | Bổ sung | `mechanic` & `night_guard` (`30/30` gốc) + 10 ảnh đa dạng (`40` `.webp`) | Hoàn tất | `1 / 1` |
 | **`M15` + `ASSETS-M15`** | **Giai đoạn E** | World Tier 1–10, Bestiary 12 loài Fog-of-War, 3 chặng, `62` ảnh `.webp` | Hoàn tất | `100%` |
-| **`M15.1` → `M15.3`** | **Hoàn thiện UX/UI** | Hồ sơ mở không lạm dụng hộp/dấu mộc, Font Việt `Lora/JetBrains Mono`, Responsive, Ảnh hiện trường/chân dung, Kiểm kê 5 dòng & Tỷ lệ 3 chặng | Hoàn tất | `3 / 3` |
+| **`M15.1` → `M15.3` + `M13.12`** | **Hoàn thiện UX/UI & Thực địa** | Hồ sơ mở, Font Việt `Lora/JetBrains Mono`, Responsive, Kiểm kê 5 dòng, Bộ đối sách mang theo balo (`022`), thẻ `CHỜ CHỈ THỊ` gọn sạch, `63` ảnh `.webp` & icon PWA Đài Radio | Hoàn tất | `100%` |

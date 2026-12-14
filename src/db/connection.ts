@@ -24,6 +24,10 @@ export class GameDatabase {
       try{this.db.exec(fs.readFileSync(path.join(dir,file),'utf8'));this.db.prepare('INSERT INTO schema_migrations(version,applied_at_utc_ms) VALUES(?,0)').run(version);this.db.exec('COMMIT');}
       catch(error){this.db.exec('ROLLBACK');throw error;}
     }
+    const debriefCols = (this.db.prepare('PRAGMA table_info(debrief_reports)').all() as Array<{ name: string }>).map(c => c.name);
+    if (debriefCols.length > 0 && !debriefCols.includes('pending_tags_json')) {
+      this.db.exec(`ALTER TABLE debrief_reports ADD COLUMN pending_tags_json TEXT NOT NULL DEFAULT '["DELEGATED"]';`);
+    }
   }
   private transactionDepth = 0;
   transaction<T>(fn: () => T): T {

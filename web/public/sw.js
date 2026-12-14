@@ -1,4 +1,4 @@
-const SHELL_CACHE = 't09-shell-v1';
+const SHELL_CACHE = 't09-shell-v2';
 const SKETCH_CACHE = 't09-sketches-v2';
 
 self.addEventListener('install', event => {

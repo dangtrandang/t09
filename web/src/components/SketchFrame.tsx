@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   getAspectClass,
@@ -6,6 +6,8 @@ import {
   getSketchCandidates,
   type SketchCategory,
 } from '../assets/resolver';
+
+const LOADED_SKETCH_URLS = new Set<string>();
 
 interface SketchFrameProps {
   category: SketchCategory;
@@ -30,14 +32,35 @@ export function SketchFrame({
 }: SketchFrameProps) {
   const candidates = getSketchCandidates(category, id, fallbackId);
   const candidateKey = candidates.join('|');
+  const prevKeyRef = useRef(candidateKey);
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const [index, setIndex] = useState(0);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(() => Boolean(candidates[0] && LOADED_SKETCH_URLS.has(candidates[0])));
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
+  const missing = index >= candidates.length;
+  const currentSrc = !missing ? candidates[index] : '';
+
   useEffect(() => {
-    setIndex(0);
-    setLoaded(false);
+    if (prevKeyRef.current !== candidateKey) {
+      prevKeyRef.current = candidateKey;
+      setIndex(0);
+      setLoaded(Boolean(candidates[0] && LOADED_SKETCH_URLS.has(candidates[0])));
+    }
   }, [candidateKey]);
+
+  useEffect(() => {
+    if (!currentSrc) return;
+    if (LOADED_SKETCH_URLS.has(currentSrc)) {
+      setLoaded(true);
+      return;
+    }
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      LOADED_SKETCH_URLS.add(currentSrc);
+      setLoaded(true);
+    }
+  }, [currentSrc]);
 
   useEffect(() => {
     if (!lightboxOpen) return;
@@ -48,11 +71,9 @@ export function SketchFrame({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [lightboxOpen]);
 
-  const missing = index >= candidates.length;
   const aspect = getAspectClass(category);
   const pendingPath = getPrimarySketchPath(category, id);
   const canZoom = zoomable && !missing;
-  const currentSrc = !missing ? candidates[index] : '';
 
   const openLightbox = (e: React.MouseEvent | React.KeyboardEvent) => {
     if (!canZoom) return;
@@ -88,12 +109,15 @@ export function SketchFrame({
               </div>
             )}
             <img
+              ref={imgRef}
               src={currentSrc}
               alt={title}
               className={`sketch-img ${loaded ? 'is-loaded' : ''}`}
-              loading="lazy"
               decoding="async"
-              onLoad={() => setLoaded(true)}
+              onLoad={() => {
+                if (currentSrc) LOADED_SKETCH_URLS.add(currentSrc);
+                setLoaded(true);
+              }}
               onError={() => {
                 setLoaded(false);
                 setIndex(prev => prev + 1);

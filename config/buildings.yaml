@@ -3,9 +3,9 @@ buildings:
     name: "Trung Tâm Chỉ Huy Trạm 09"
     levels:
       1: { world_tier: 1, max_building_level: 1, max_awakening_stage: 1, enemy_scale_pct: 0, loot_quality_bonus_pct: 0 }
-      2: { world_tier: 2, max_building_level: 2, max_awakening_stage: 2, enemy_scale_pct: 15, loot_quality_bonus_pct: 8, upgrade_duration_minutes: 60, upgrade_cost: { items: { scrap_metal: 12, cloth: 8, electronic_parts: 3 }, power: 14 } }
-      3: { world_tier: 3, max_building_level: 3, max_awakening_stage: 3, enemy_scale_pct: 32, loot_quality_bonus_pct: 16, upgrade_duration_minutes: 120, upgrade_cost: { items: { scrap_metal: 18, alloy_plate: 4, electronic_parts: 6, battery_cell: 3 }, power: 20 } }
-      4: { world_tier: 4, max_building_level: 4, max_awakening_stage: 4, enemy_scale_pct: 50, loot_quality_bonus_pct: 25, upgrade_duration_minutes: 180, upgrade_cost: { items: { alloy_plate: 8, electronic_parts: 10, battery_cell: 5, energy_core: 1 }, power: 28 } }
+      2: { world_tier: 2, max_building_level: 2, max_awakening_stage: 2, enemy_scale_pct: 15, loot_quality_bonus_pct: 8, upgrade_duration_minutes: 60, upgrade_cost: { items: { scrap_metal: 12, cloth: 8 }, power: 14 } }
+      3: { world_tier: 3, max_building_level: 3, max_awakening_stage: 3, enemy_scale_pct: 32, loot_quality_bonus_pct: 16, upgrade_duration_minutes: 120, upgrade_cost: { items: { scrap_metal: 18, electronic_parts: 6, battery_cell: 3 }, power: 20 } }
+      4: { world_tier: 4, max_building_level: 4, max_awakening_stage: 4, enemy_scale_pct: 50, loot_quality_bonus_pct: 25, upgrade_duration_minutes: 180, upgrade_cost: { items: { alloy_plate: 8, electronic_parts: 10, battery_cell: 5 }, power: 28 } }
       5: { world_tier: 5, max_building_level: 5, max_awakening_stage: 5, enemy_scale_pct: 70, loot_quality_bonus_pct: 35, upgrade_duration_minutes: 240, upgrade_cost: { items: { alloy_plate: 12, electronic_parts: 14, battery_cell: 7, energy_core: 1 }, power: 36 } }
       6: { world_tier: 6, max_building_level: 6, max_awakening_stage: 6, enemy_scale_pct: 92, loot_quality_bonus_pct: 46, upgrade_duration_minutes: 300, upgrade_cost: { items: { alloy_plate: 16, electronic_parts: 18, energy_core: 2, mutant_crystal: 4 }, power: 44 } }
       7: { world_tier: 7, max_building_level: 7, max_awakening_stage: 7, enemy_scale_pct: 116, loot_quality_bonus_pct: 58, upgrade_duration_minutes: 360, upgrade_cost: { items: { alloy_plate: 22, electronic_parts: 22, energy_core: 2, mutant_crystal: 6 }, power: 54 } }

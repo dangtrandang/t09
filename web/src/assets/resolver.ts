@@ -6,7 +6,8 @@ export type SketchCategory =
   | 'npcs'
   | 'threats'
   | 'bestiary'
-  | 'buildings';
+  | 'buildings'
+  | 'events';
 
 const KNOWN_SKETCHES: Record<SketchCategory, ReadonlySet<string>> = {
   station: new Set(['command_desk']),
@@ -80,6 +81,7 @@ const KNOWN_SKETCHES: Record<SketchCategory, ReadonlySet<string>> = {
     'storage_depot',
     'bunker_fortification',
   ]),
+  events: new Set(['sealed_vault']),
 };
 
 const SKETCH_ASSET_VERSIONS: Record<string, string> = {
@@ -105,6 +107,9 @@ export function getSketchCandidates(
   }
   if (category === 'bestiary' && fallbackId && KNOWN_SKETCHES.threats.has(fallbackId)) {
     return [sketchUrl('threats', fallbackId)];
+  }
+  if (category === 'events' && fallbackId && KNOWN_SKETCHES.zones.has(fallbackId)) {
+    return [sketchUrl('zones', fallbackId)];
   }
   if (fallbackId && fallbackId !== id && known.has(fallbackId)) {
     return [sketchUrl(category, fallbackId)];

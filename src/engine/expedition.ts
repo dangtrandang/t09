@@ -287,6 +287,38 @@ function formatRewardDef(threatId: string, crystalBonusPct: number): string {
   return parts.join(', ');
 }
 
+export function getZoneCountermeasurePack(db: GameDatabase, worldId: string, zoneId: string) {
+  const zone = cfg.zones[zoneId];
+  const exposure = zone?.threat_exposure ?? {};
+  const primaryThreat =
+    Object.keys(exposure).sort((a, b) => Number(exposure[b] ?? 0) - Number(exposure[a] ?? 0))[0] || 'mutant_beast';
+  const rawCost = combat.tactics.COUNTERMEASURE?.costs?.[primaryThreat] ?? { items: { scrap_metal: 2 }, power: 3 };
+  const items: Record<string, number> = { ...(rawCost.items ?? {}) };
+  const power = Number(rawCost.power ?? 0);
+  const res = db.db.prepare('SELECT power FROM base_resources WHERE world_id=?').get(worldId) as any;
+  const currentPower = Number(res?.power ?? 0);
+  const missingReasons: string[] = [];
+  for (const [id, qty] of Object.entries(items)) {
+    const have = inventory(db, worldId, id);
+    if (have < Number(qty)) missingReasons.push(`Thiếu ${itemLabel(id)} (${have}/${qty})`);
+  }
+  if (power > 0 && currentPower < power) {
+    missingReasons.push(`Thiếu Điện (${currentPower}/${power})`);
+  }
+  const costParts = [
+    ...Object.entries(items).map(([id, q]) => `-${q} ${itemLabel(id)}`),
+    ...(power > 0 ? [`-${power} Điện`] : []),
+  ];
+  return {
+    threatId: primaryThreat,
+    items,
+    power,
+    affordable: missingReasons.length === 0,
+    missingReasons,
+    costLabel: costParts.join(', '),
+  };
+}
+
 export function getEncounterPreview(db: GameDatabase, worldId: string, exp: any) {
   const scav = db.db.prepare('SELECT * FROM scavengers WHERE id=? AND world_id=?').get(exp.scavenger_id, worldId) as any;
   const zone = { id: exp.zone_id, ...cfg.zones[exp.zone_id] };
@@ -326,20 +358,9 @@ export function getEncounterPreview(db: GameDatabase, worldId: string, exp: any)
   const powerRatioLabel = effectivePower >= rating + 8 ? 'Áp đảo' : effectivePower >= rating - 8 ? 'Ngang sức' : 'Bất lợi';
   const estFightHp = estimateFightDamage(rating, profile, zoneTier);
 
-  const counterCost = combat.tactics.COUNTERMEASURE?.costs?.[threatId] ?? { items: {}, power: 0 };
-  const res = db.db.prepare('SELECT power FROM base_resources WHERE world_id=?').get(worldId) as any;
-  const counterMissing: string[] = [];
-  for (const [id, qty] of Object.entries(counterCost.items ?? {}) as [string, number][]) {
-    const have = inventory(db, worldId, id);
-    if (have < qty) counterMissing.push(`Thiếu ${itemLabel(id)} (${have}/${qty})`);
-  }
-  if (Number(counterCost.power ?? 0) > 0 && Number(res?.power ?? 0) < Number(counterCost.power)) {
-    counterMissing.push(`Thiếu Điện (${res?.power ?? 0}/${counterCost.power})`);
-  }
-  const counterCostStr = [
-    ...Object.entries(counterCost.items ?? {}).map(([id, q]) => `${itemLabel(id)} ×${q}`),
-    ...(Number(counterCost.power ?? 0) > 0 ? [`Điện ×${counterCost.power}`] : []),
-  ].join(', ');
+  const carriedCountermeasure = Math.max(0, Number(exp.carried_countermeasure ?? 0));
+  const counterAvailable = carriedCountermeasure > 0;
+  const counterDisabledReason = counterAvailable ? null : 'Không mang Bộ đối sách trong balo khi xuất phát';
 
   const negCost = getNegotiateCost(db, worldId);
   const negMissing: string[] = [];
@@ -350,7 +371,9 @@ export function getEncounterPreview(db: GameDatabase, worldId: string, exp: any)
       if (have < qty) negMissing.push(`Thiếu ${itemLabel(id)} (${have}/${qty})`);
     }
   }
-  const negCostStr = Object.entries(negCost.items ?? {}).map(([id, q]) => `${itemLabel(id)} ×${q}`).join(', ');
+  const negCostStr = Object.entries(negCost.items ?? {})
+    .map(([id, q]) => `${itemLabel(id)} ×${q}`)
+    .join(', ');
   const primarySample = threatId === 'mutant_beast' ? itemLabel('mutant_tissue') : threatId === 'mutant_flora' ? itemLabel('mutant_herb') : itemLabel('battery_cell');
   const retreatLostPct = 100 - profile.retreatLootKeepPct;
   const retreatThreatNote = threatId === 'mutant_flora' ? '0 Đe dọa đuổi bám' : '+3 Đe dọa đuổi bám';
@@ -376,29 +399,33 @@ export function getEncounterPreview(db: GameDatabase, worldId: string, exp: any)
     threatRating: rating,
     scavengerPower: effectivePower,
     powerRatioLabel,
+    retreatLootKeepPct: profile.retreatLootKeepPct,
+    carriedCountermeasure,
     actions: {
       FIGHT: {
         available: true,
         disabledReason: null,
-        rewardSummary: `Thu giữ chiến lợi phẩm từ ${displayEnemyName} (tỉ lệ Tinh thạch phụ thuộc bậc sinh vật)`,
-        costRiskSummary: `Không tốn vật tư kho · Nguy cơ thương tích và hao mòn trang bị cao`,
+        rewardSummary: `Giữ 120% chiến lợi phẩm & cơ hội rơi mẫu vật/Tinh thạch · Rủi ro HP & hao trang bị cao`,
+        costRiskSummary: `Rủi ro HP & hao trang bị cao`,
       },
       COUNTERMEASURE: {
-        available: counterMissing.length === 0,
-        disabledReason: counterMissing[0] ?? null,
-        rewardSummary: `Khắc chế trực tiếp ${displayEnemyName}, giảm nguy hiểm cho đội`,
-        costRiskSummary: `Chi phí: ${counterCostStr || '0'}`,
+        available: counterAvailable,
+        disabledReason: counterDisabledReason,
+        rewardSummary: `Dùng 1 Bộ đối sách trong balo · An toàn & giữ trọn 100% chiến lợi phẩm`,
+        costRiskSummary: counterAvailable
+          ? `Tiêu hao 1 Bộ đối sách trong balo · Giữ trọn 100% chiến lợi phẩm`
+          : `Không mang Bộ đối sách trong balo khi xuất phát`,
       },
       RETREAT: {
         available: true,
         disabledReason: null,
-        rewardSummary: `Ưu tiên rút đội về an toàn`,
+        rewardSummary: `Bảo toàn tính mạng & trang bị · Giữ ~${profile.retreatLootKeepPct}% chiến lợi phẩm, -10 Thể lực`,
         costRiskSummary: `Mất phần lớn chiến lợi phẩm và tiêu hao thể lực khi thoát thân`,
       },
       NEGOTIATE: {
         available: negMissing.length === 0,
         disabledReason: negMissing[0] ?? null,
-        rewardSummary: `Dùng vật tư đổi lấy đường lui hòa bình với Phiến Quân`,
+        rewardSummary: `Nộp ${negCostStr || 'vật tư'} để vượt qua an toàn${negCost.crowTrust >= 25 ? ' (Ưu đãi Quạ Đỏ)' : ''}`,
         costRiskSummary: `Chi phí: ${negCostStr || 'Miễn phí'}${negCost.crowTrust >= 25 ? ' (Ưu đãi Quạ Đỏ)' : ''}`,
       },
     },
@@ -472,11 +499,8 @@ export function previewExpedition(db: GameDatabase, worldId: string, scavengerId
     lootBonusPct: profile.lootBonusPct,
     speedPct: profile.speedPct,
     threatEstimate,
-    countermeasureAvailable: Object.keys(combat.tactics.COUNTERMEASURE.costs).some(
-      t =>
-        Number(zone.threat_exposure[t] ?? 0) > 0 &&
-        Object.entries(combat.tactics.COUNTERMEASURE.costs[t].items ?? {}).every(([id, q]) => inventory(db, worldId, id) >= Number(q))
-    ),
+    countermeasureAvailable: getZoneCountermeasurePack(db, worldId, zoneId).affordable,
+    countermeasurePack: getZoneCountermeasurePack(db, worldId, zoneId),
     traitFit: parsed<string[]>(scav.traits_json, []).map((t: string) => ({
       trait: t,
       fit: ({ CAUTIOUS: zone.tier <= 2, PRAGMATIC: true, RECKLESS: zone.encounter_chance > 0.65, LOYAL: zone.threat_exposure.roaming_raiders > 0 } as any)[t],
@@ -496,7 +520,15 @@ export function previewExpedition(db: GameDatabase, worldId: string, scavengerId
   };
 }
 
-export function dispatchExpedition(db: GameDatabase, worldId: string, scavengerId: string, zoneId: string, nowUtcMs: number, weatherCode = 'CLEAR_SIGNAL') {
+export function dispatchExpedition(
+  db: GameDatabase,
+  worldId: string,
+  scavengerId: string,
+  zoneId: string,
+  nowUtcMs: number,
+  weatherCode = 'CLEAR_SIGNAL',
+  options?: { bringCountermeasure?: boolean }
+) {
   const risk = previewExpedition(db, worldId, scavengerId, zoneId, weatherCode);
   if (risk.blocked) throw new Error(`Dispatch blocked: ${risk.locks.join(',') || 'zone locked by prerequisites'}`);
   return db.transaction(() => {
@@ -504,11 +536,52 @@ export function dispatchExpedition(db: GameDatabase, worldId: string, scavengerI
     if (scav.status !== 'IDLE') throw new Error('Scavenger must be IDLE');
     const stamina = Math.min(Number(scav.stamina), risk.staminaCap);
     if (stamina < risk.staminaCost) throw new Error('Insufficient stamina');
+
+    const pack = getZoneCountermeasurePack(db, worldId, zoneId);
+    const baseRes = db.db.prepare('SELECT power_stasis FROM base_resources WHERE world_id=?').get(worldId) as any;
+    const wantsPack =
+      options?.bringCountermeasure === undefined
+        ? pack.affordable && !(pack.power > 0 && Boolean(baseRes?.power_stasis))
+        : Boolean(options.bringCountermeasure);
+    let carriedCountermeasure = 0;
+    let carriedCost: { threatId?: string; items: Record<string, number>; power: number } = { items: {}, power: 0 };
+
+    if (wantsPack) {
+      if (!pack.affordable) {
+        throw new Error(`Không đủ vật tư mang Bộ đối sách dã chiến (${pack.missingReasons.join(', ')}).`);
+      }
+      const cmSpent: SupplyEntryDelta[] = [];
+      for (const [item, qty] of Object.entries(pack.items)) {
+        const before = getInventoryQty(db, worldId, item);
+        const r = db.db.prepare('UPDATE inventory_items SET quantity=quantity-? WHERE world_id=? AND item_id=? AND quantity>=?').run(qty, worldId, item, qty);
+        if (!r.changes) throw new Error(`Thiếu ${itemLabel(item)} để chuẩn bị Bộ đối sách.`);
+        cmSpent.push(makeItemDelta(item, -qty, before, before - qty));
+      }
+      if (pack.power > 0) {
+        const beforePower = getResourceSnapshot(db, worldId).power;
+        const p = db.db.prepare('UPDATE base_resources SET power=power-? WHERE world_id=? AND power>=?').run(pack.power, worldId, pack.power);
+        if (!p.changes) throw new Error('Thiếu Điện để sạc Bộ đối sách.');
+        cmSpent.push(makeResourceDelta('power', -pack.power, beforePower, beforePower - pack.power));
+      }
+      carriedCountermeasure = 1;
+      carriedCost = { threatId: pack.threatId, items: pack.items, power: pack.power };
+      if (cmSpent.length > 0) {
+        recordSupplyLedger(db, {
+          worldId,
+          simTimestamp: nowUtcMs,
+          sourceType: 'EXPEDITION',
+          sourceId: `dispatch-${scavengerId}-${nowUtcMs}`,
+          sourceTitle: `Chuẩn bị Bộ đối sách · ${cfg.zones[zoneId]?.name || zoneId} (${scav.name})`,
+          spent: cmSpent,
+        });
+      }
+    }
+
     const id = `exp-${new DeterministicRng(worldSeed(db, worldId)).uint32('expedition', `${scavengerId}:${nowUtcMs}`, 0).toString(16)}`;
     const duration = risk.durationMin * 60_000;
     const seed = `${worldSeed(db, worldId)}:${id}`;
     db.db
-      .prepare('INSERT INTO expeditions(id,world_id,scavenger_id,zone_id,phase,started_at_utc_ms,total_duration_ms,seed,log_json,remaining_trip_ms,eta_return_utc_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+      .prepare('INSERT INTO expeditions(id,world_id,scavenger_id,zone_id,phase,started_at_utc_ms,total_duration_ms,seed,log_json,remaining_trip_ms,eta_return_utc_ms,carried_countermeasure,carried_countermeasure_cost_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .run(
         id,
         worldId,
@@ -518,9 +591,11 @@ export function dispatchExpedition(db: GameDatabase, worldId: string, scavengerI
         nowUtcMs,
         duration,
         seed,
-        JSON.stringify([{ at: nowUtcMs, type: 'DISPATCH', risk, weatherCode, scavenger: { hp: Number(scav.hp), stamina: Number(scav.stamina), morale: Number(scav.morale), radiation: Number(scav.radiation) } }]),
+        JSON.stringify([{ at: nowUtcMs, type: 'DISPATCH', risk, weatherCode, carriedCountermeasure, scavenger: { hp: Number(scav.hp), stamina: Number(scav.stamina), morale: Number(scav.morale), radiation: Number(scav.radiation) } }]),
         0,
-        nowUtcMs + duration
+        nowUtcMs + duration,
+        carriedCountermeasure,
+        JSON.stringify(carriedCost)
       );
     db.db
       .prepare("UPDATE scavengers SET status='ON_EXPEDITION',stamina=?,updated_at_utc_ms=?,last_recovery_at_utc_ms=?,recovery_hp_rem=0,recovery_stamina_rem=0,recovery_morale_rem=0,recovery_rad_rem=0 WHERE id=?")
@@ -533,11 +608,11 @@ export function dispatchExpedition(db: GameDatabase, worldId: string, scavengerI
       occurredAtUtcMs: nowUtcMs,
       seed,
       summaryShort: `Dispatched to ${zoneId}`,
-      facts: { expeditionId: id, zoneId, risk },
-      outcome: { phase: 'TRAVELING_OUT' },
+      facts: { expeditionId: id, zoneId, risk, carriedCountermeasure },
+      outcome: { phase: 'TRAVELING_OUT', carriedCountermeasure },
       consequences: { staminaCost: risk.staminaCost },
     });
-    return { expeditionId: id, phase: 'TRAVELING_OUT', risk };
+    return { expeditionId: id, phase: 'TRAVELING_OUT', risk, carriedCountermeasure };
   });
 }
 
@@ -999,37 +1074,19 @@ export function resolveEncounter(
         }
       }
     } else if (action === 'COUNTERMEASURE') {
-      const cost = combat.tactics.COUNTERMEASURE.costs[threat];
-      if (!cost) throw new Error(`No countermeasure for threat ${threat}`);
-      const cmSpent: SupplyEntryDelta[] = [];
-      for (const [item, qty] of Object.entries(cost.items ?? {}) as [string, number][]) {
-        const before = getInventoryQty(db, e.world_id, item);
-        const r = db.db.prepare('UPDATE inventory_items SET quantity=quantity-? WHERE world_id=? AND item_id=? AND quantity>=?').run(qty, e.world_id, item, qty);
-        if (!r.changes) throw new Error(`Insufficient ${item}`);
-        cmSpent.push(makeItemDelta(item, -qty, before, before - qty));
+      const carried = Math.max(0, Number(e.carried_countermeasure ?? 0));
+      if (carried <= 0) {
+        throw new Error('Không mang Bộ đối sách trong balo khi xuất phát');
       }
-      if (Number(cost.power ?? 0) > 0) {
-        const beforePower = getResourceSnapshot(db, e.world_id).power;
-        const p = db.db.prepare('UPDATE base_resources SET power=power-? WHERE world_id=? AND power>=?').run(cost.power, e.world_id, cost.power);
-        if (!p.changes) throw new Error('Insufficient power for countermeasure');
-        cmSpent.push(makeResourceDelta('power', -Number(cost.power), beforePower, beforePower - Number(cost.power)));
-      }
-      if (cmSpent.length > 0) {
-        recordSupplyLedger(db, {
-          worldId: e.world_id,
-          simTimestamp: nowUtcMs,
-          sourceType: 'EXPEDITION',
-          sourceId: e.id,
-          sourceTitle: `Đối sách hiện trường · ${zone.name} (${scav.name})`,
-          spent: cmSpent,
-        });
-      }
+      db.db.prepare('UPDATE expeditions SET carried_countermeasure = MAX(0, carried_countermeasure - 1) WHERE id=?').run(e.id);
+      const carriedCost = parsed<{ items?: Record<string, number>; power?: number }>(e.carried_countermeasure_cost_json, {});
       result.hpDelta = -Math.max(2, Math.round(3 * Number(combat.tactics.COUNTERMEASURE.risk_mult ?? 0.6) + 1));
       result.lootDelta = 1;
       result.lootMultiplier = 1.0;
       result.threatDelta = -10;
-      result.itemsSpent = cost.items;
-      result.powerSpent = cost.power ?? 0;
+      result.usedCarriedCountermeasure = true;
+      result.itemsSpent = carriedCost.items ?? {};
+      result.powerSpent = Number(carriedCost.power ?? 0);
 
       const primaryItem = threat === 'mutant_beast' ? 'mutant_tissue' : threat === 'mutant_flora' ? 'mutant_herb' : 'battery_cell';
       result.bonusLoot.push({ item_id: primaryItem, qty: 1, source: 'countermeasure' });
@@ -1179,6 +1236,35 @@ export function claimExpedition(db: GameDatabase, expeditionId: string, nowUtcMs
       gainedDeltas.push(makeGearDelta(g));
     }
 
+    // Refund unused carried countermeasure pack back to Trạm 09 storage upon safe return
+    let refundedCountermeasure: { items: Record<string, number>; power: number } | null = null;
+    if (Number(e.carried_countermeasure ?? 0) > 0) {
+      const packCost = parsed<{ items?: Record<string, number>; power?: number }>(e.carried_countermeasure_cost_json, {});
+      const refItems: Record<string, number> = {};
+      for (const [itemId, qty] of Object.entries(packCost.items ?? {})) {
+        const q = Number(qty ?? 0);
+        if (q <= 0) continue;
+        const before = getInventoryQty(db, e.world_id, itemId);
+        addItem(db, e.world_id, itemId, q);
+        gainedDeltas.push(makeItemDelta(itemId, q, before, before + q, 'Hoàn trả Bộ đối sách chưa dùng'));
+        refItems[itemId] = q;
+      }
+      const refPower = Number(packCost.power ?? 0);
+      if (refPower > 0) {
+        const powerRow = db.db.prepare('SELECT power, power_max FROM base_resources WHERE world_id=?').get(e.world_id) as any;
+        const curPower = Number(powerRow?.power ?? 0);
+        const capPower = Number(powerRow?.power_max ?? 100);
+        const afterPower = Math.min(capPower, curPower + refPower);
+        db.db.prepare('UPDATE base_resources SET power=? WHERE world_id=?').run(afterPower, e.world_id);
+        const actualGain = Math.max(0, afterPower - curPower);
+        if (actualGain > 0) {
+          gainedDeltas.push(makeResourceDelta('power', actualGain, curPower, afterPower, 'Hoàn trả Bộ đối sách chưa dùng'));
+        }
+      }
+      refundedCountermeasure = { items: refItems, power: refPower };
+      db.db.prepare('UPDATE expeditions SET carried_countermeasure=0 WHERE id=?').run(e.id);
+    }
+
     const scavBefore = db.db.prepare('SELECT * FROM scavengers WHERE id=?').get(e.scavenger_id) as any;
     const zone = { id: e.zone_id, ...cfg.zones[e.zone_id] };
     const profile = calcScavengerProfile(db, e.world_id, scavBefore, zone);
@@ -1241,6 +1327,9 @@ export function claimExpedition(db: GameDatabase, expeditionId: string, nowUtcMs
     const canonical = [
       { at: dispatchedAt, order: 0, text: `Xuất phát tới ${zone.name}` },
       ...transitions,
+      ...(refundedCountermeasure
+        ? [{ at: Math.max(dispatchedAt, Number(nowUtcMs) - 2), order: Number.MAX_SAFE_INTEGER - 2, text: 'Hoàn trả Bộ đối sách dã chiến chưa dùng về kho Trạm 09' }]
+        : []),
       { at: Math.max(dispatchedAt, Number(nowUtcMs)), order: Number.MAX_SAFE_INTEGER, text: 'Về tới Trạm 09 an toàn' },
     ].sort((a, b) => a.at - b.at || a.order - b.order);
     const journey_logs = canonical
