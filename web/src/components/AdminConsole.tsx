@@ -411,7 +411,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
               <h4>Đột phá Thức Tỉnh (1–10) &amp; Áp lực Sinh tồn</h4>
               <ul>
                 <li>
-                  Thức Tỉnh <strong>Bậc I → X</strong> (mở theo cấp Nhà Chính): <strong>Bậc I {telemetry.balance.awakening_rates?.stage_1_pct ?? 75}% → Bậc V {telemetry.balance.awakening_rates?.stage_5_pct ?? 42}% → Bậc X {telemetry.balance.awakening_rates?.stage_10_pct ?? 15}%</strong>
+                  Thức Tỉnh <strong>Bậc I → X</strong> (mở theo cấp Trung Tâm Chỉ Huy): <strong>Bậc I {telemetry.balance.awakening_rates?.stage_1_pct ?? 75}% → Bậc V {telemetry.balance.awakening_rates?.stage_5_pct ?? 42}% → Bậc X {telemetry.balance.awakening_rates?.stage_10_pct ?? 15}%</strong>
                 </li>
                 <li>
                   Cộng dồn an toàn (trần {telemetry.balance.awakening_rates?.max_pct ?? 95}%): <strong>+{telemetry.balance.awakening_rates?.medical_bay_per_lv_pct ?? 3}%/cấp Trạm Xá (tối đa +30%)</strong> · <strong>+5%/+10% SR/SSR</strong> · <strong>+{telemetry.balance.awakening_rates?.pity_per_fail_pct ?? 8}% mỗi lần thất bại</strong>. Thất bại chịu phản phệ -18 HP (sàn 15), +12 Xạ, -6 Tinh thần.

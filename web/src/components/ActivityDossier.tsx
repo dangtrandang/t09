@@ -445,7 +445,7 @@ export function ActivityDossier({
                         )}
                       </span>
                       <small className="muted">
-                        Nếu thất bại: tiêu hao toàn bộ nguyên liệu, chịu phản phệ (-18 HP, +12 Xạ, -6 Tinh thần) nhưng tích lũy +8% cho lần thử sau. Xây/nâng Trạm Xá Boong-ke (+3%/cấp, tối đa +30%) để tăng độ an toàn; bậc tối đa mở theo cấp Nhà Chính (hiện Cấp {awaken.world_tier ?? data.station?.world_tier ?? 1}/10).
+                        Nếu thất bại: tiêu hao toàn bộ nguyên liệu, chịu phản phệ (-18 HP, +12 Xạ, -6 Tinh thần) nhưng tích lũy +8% cho lần thử sau. Xây/nâng Trạm Xá Boong-ke (+3%/cấp, tối đa +30%) để tăng độ an toàn; bậc tối đa mở theo cấp Trung Tâm Chỉ Huy (hiện Cấp {awaken.world_tier ?? data.station?.world_tier ?? 1}/10).
                       </small>
                     </div>
                     <div className="scav-awaken-costs">
@@ -808,15 +808,15 @@ export function ActivityDossier({
       <nav className="folder-tabs" aria-label="Nhóm hồ sơ">
         {(
           [
-            ['station', 'Trạm 09'],
-            ['roster', 'Đội ngũ'],
-            ['zones', 'Khu vực'],
-            ['craft', 'Chế tạo'],
-            ['justice', `Tư pháp${(data.priority_queue?.crime_cases?.length ?? 0) > 0 ? ` (${data.priority_queue.crime_cases.length})` : ''}`],
-            ['chronicle', 'Nhật ký Trạm'],
-            ['world', 'Thế giới & Sổ cái'],
-          ] as [DossierTab, string][]
-        ).map(([id, label]) => (
+            ['station', 'Trạm 09', 0],
+            ['roster', 'Đội ngũ', 0],
+            ['zones', 'Khu vực', 0],
+            ['craft', 'Chế tạo', 0],
+            ['justice', 'Tư pháp', data.priority_queue?.crime_cases?.length ?? 0],
+            ['chronicle', 'Nhật ký Trạm', 0],
+            ['world', 'Thế giới & Sổ cái', 0],
+          ] as [DossierTab, string, number][]
+        ).map(([id, label, badge]) => (
           <button
             key={id}
             type="button"
@@ -824,7 +824,8 @@ export function ActivityDossier({
             aria-pressed={activeTab === id}
             onClick={() => onSelectTab(id)}
           >
-            {label}
+            <span>{label}</span>
+            {badge > 0 && <span className="folder-tab-badge">{badge > 9 ? '9+' : badge}</span>}
           </button>
         ))}
       </nav>
@@ -905,7 +906,7 @@ export function ActivityDossier({
                 : lockedByActive
                   ? `Đang thi công ${buildingCat[activeUpgrade.target_id]?.name || activeUpgrade.target_id} (còn ${activeRem}).`
                   : activeUpgrade
-                    ? 'Nhà Chính đang được nâng cấp.'
+                    ? 'Trung Tâm Chỉ Huy đang được nâng cấp.'
                     : res.power_stasis
                       ? 'Tê liệt Điện đang khóa nâng cấp.'
                       : coreShortages.length
@@ -942,7 +943,7 @@ export function ActivityDossier({
                         {Number(coreBuilding.upgrade_duration_minutes) >= 60 ? `${Number(coreBuilding.upgrade_duration_minutes) / 60} giờ` : `${coreBuilding.upgrade_duration_minutes} phút`}
                       </span>
                       <span className="world-tier-warn">
-                        ⚠ Lưu ý: Khi hoàn tất nâng Nhà Chính lên Cấp {coreBuilding.next_level}, toàn bộ Quái/Thực vật/Phiến quân ngoài vùng sẽ mạnh thêm +{nextEnemyScale}% và mở khóa sinh vật bậc cao mới.
+                        ⚠ Lưu ý: Khi hoàn tất nâng Trung Tâm Chỉ Huy lên Cấp {coreBuilding.next_level}, toàn bộ Quái/Thực vật/Phiến quân ngoài vùng sẽ mạnh thêm +{nextEnemyScale}% và mở khóa sinh vật bậc cao mới.
                       </span>
                       <strong>Chi phí:</strong>
                       <div className="candidate-cost-pills">
@@ -982,7 +983,7 @@ export function ActivityDossier({
                             ? 'Khóa do Tê liệt'
                             : coreShortages.length > 0 || Number(res.power) < corePower
                               ? 'Thiếu vật tư'
-                              : `Nâng cấp Nhà Chính → World Cấp ${coreBuilding.next_level}`}
+                              : `Nâng Trung Tâm Chỉ Huy → World Cấp ${coreBuilding.next_level}`}
                       </button>
                     ) : (
                       <>
@@ -1079,7 +1080,7 @@ export function ActivityDossier({
                             )
                           }
                         >
-                          {isMax ? 'Đã tối đa' : requiresCoreLv ? `Cần Nhà Chính Cấp ${requiresCoreLv}` : res.power_stasis ? 'Khóa do Tê liệt' : upgradeShortages.length||Number(res.power)<upgradePower ? 'Thiếu vật tư' : isNotBuilt ? 'Xây dựng' : 'Nâng cấp'}
+                          {isMax ? 'Đã tối đa' : requiresCoreLv ? `Cần Trung Tâm Chỉ Huy Cấp ${requiresCoreLv}` : res.power_stasis ? 'Hết Điện (0)' : upgradeShortages.length||Number(res.power)<upgradePower ? 'Thiếu vật tư' : isNotBuilt ? 'Xây dựng' : 'Nâng cấp'}
                         </button>
                         {upgradeReason && !isMax && !requiresCoreLv && !res.power_stasis && upgradeShortages.length === 0 && Number(res.power) >= upgradePower && (
                           <small className="action-lock-reason">{upgradeReason}</small>
@@ -1328,7 +1329,7 @@ export function ActivityDossier({
             <div className="roster-capacity-banner" role="region" aria-label="Sức chứa nhân sự và cách mở rộng">
               <div>
                 <strong>Scavenger: {livingScavengers.length}/{data.recruitment?.max_living ?? 3}</strong>
-                <span className="muted"> · Khởi đầu 2/3 người · Xây &amp; nâng Doanh Trại Thực Địa (Cấp 1→10, theo cấp Nhà Chính) mở rộng tới tối đa 24 Scavenger.</span>
+                <span className="muted"> · Khởi đầu 2/3 người · Xây &amp; nâng Doanh Trại Thực Địa (Cấp 1→10, theo cấp Trung Tâm Chỉ Huy) mở rộng tới tối đa 24 Scavenger.</span>
               </div>
               <div>
                 <strong>Cư dân Trạm: {data.community?.living_count ?? 0}/{data.community?.capacity ?? 6}</strong>

@@ -463,7 +463,7 @@ export function TopCommandBar({
               <div className="pressure-col">
                 <strong>Tải điện Công trình &amp; Mở rộng (Cấp 1–10)</strong>
                 <span>Tải công trình -{bd.buildingPowerLoad} (+nền -4 = -{eco?.power?.drain ?? 8} Điện/ngày)</span>
-                <small>Nâng Nhà Chính mở trần Cấp 1–10: Doanh Trại (3 → 24 Scav) · Khu Trú Ẩn (6 → 72 Cư dân).</small>
+                <small>Nâng Trung Tâm Chỉ Huy mở trần Cấp 1–10: Doanh Trại (3 → 24 Scav) · Khu Trú Ẩn (6 → 72 Cư dân).</small>
               </div>
             </div>
           )}

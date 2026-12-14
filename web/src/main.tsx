@@ -11,7 +11,7 @@ import './style.css';
 
 type MobileView = 'desk' | DossierTab;
 
-function MobileNavIcon({ kind }: { kind: MobileView }) {
+function MobileNavIcon({ kind }: { kind: MobileView | 'more' }) {
   if (kind === 'station') {
     return (
       <svg className="mnav-icon" viewBox="0 0 20 20" aria-hidden="true">
@@ -46,10 +46,24 @@ function MobileNavIcon({ kind }: { kind: MobileView }) {
       </svg>
     );
   }
+  if (kind === 'more') {
+    return (
+      <svg className="mnav-icon" viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      </svg>
+    );
+  }
   if (kind === 'craft') {
     return (
       <svg className="mnav-icon" viewBox="0 0 20 20" aria-hidden="true">
         <path d="M12.8 4.2a3.3 3.3 0 0 0-3.9 4.5L4.2 13.4a1.6 1.6 0 1 0 2.3 2.3l4.7-4.7a3.3 3.3 0 0 0 4.5-3.9l-2 2-1.8-1.8 1.9-2.1Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (kind === 'justice') {
+    return (
+      <svg className="mnav-icon" viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M10 3.5v13M5.5 6.5h9M5.5 6.5 3.5 11h4l-2-4.5ZM14.5 6.5 12.5 11h4l-2-4.5ZM7 16.5h6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" />
       </svg>
     );
   }
@@ -69,6 +83,7 @@ function App() {
   const [isAdmin, setIsAdmin] = useState(window.location.pathname === '/admin');
   const [desktopTab, setDesktopTab] = useState<DossierTab>('station');
   const [mobileView, setMobileView] = useState<MobileView>('station');
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [token, setToken] = useState(() => localStorage.getItem('t09-admin-token') || '');
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
@@ -283,46 +298,125 @@ function App() {
         </div>
       )}
 
-      {!isAdmin && (
-        <nav className="mobile-bottom-nav" aria-label="Điều hướng di động">
-          {(
-            [
-              { id: 'station', label: 'Trạm 09' },
-              { id: 'desk', label: 'Cần ký', badge: urgentCount },
-              { id: 'roster', label: 'Đội ngũ' },
-              { id: 'zones', label: 'Khu vực' },
-              { id: 'craft', label: 'Chế tạo' },
-              { id: 'world', label: 'Sổ cái' },
-            ] as Array<{ id: MobileView; label: string; badge?: number }>
-          ).map(item => {
-            const isActive = mobileView === item.id;
-            const hasUrgent = Boolean(item.badge && item.badge > 0);
-            return (
+      {!isAdmin && (() => {
+        const openCasesCount = pq.crime_cases?.length ?? 0;
+        const drawerTabs: Array<{ id: DossierTab; label: string; shortLabel: string; badge?: number }> = [
+          { id: 'craft', label: 'Chế tạo', shortLabel: 'Chế tạo' },
+          { id: 'justice', label: 'Tư pháp', shortLabel: 'Tư pháp', badge: openCasesCount },
+          { id: 'chronicle', label: 'Nhật ký Trạm', shortLabel: 'Nhật ký' },
+          { id: 'world', label: 'Thế giới & Sổ cái', shortLabel: 'Sổ cái' },
+        ];
+        const activeDrawerTab = drawerTabs.find((t) => t.id === mobileView);
+        const primaryItems: Array<{ id: MobileView; label: string; badge?: number }> = [
+          { id: 'desk', label: 'Cần ký', badge: urgentCount },
+          { id: 'station', label: 'Trạm 09' },
+          { id: 'roster', label: 'Đội ngũ' },
+          { id: 'zones', label: 'Khu vực' },
+        ];
+        return (
+          <>
+            {mobileDrawerOpen && (
+              <div
+                className="mnav-drawer-backdrop"
+                onClick={() => setMobileDrawerOpen(false)}
+                aria-hidden="true"
+              />
+            )}
+            {mobileDrawerOpen && (
+              <div className="mnav-drawer" role="menu" aria-label="Khay hồ sơ mở rộng">
+                <div className="mnav-drawer-head">
+                  <span className="stamp">HỒ SƠ TRẠM 09</span>
+                  <button
+                    type="button"
+                    className="mnav-drawer-close"
+                    onClick={() => setMobileDrawerOpen(false)}
+                    aria-label="Đóng khay hồ sơ"
+                  >
+                    ×
+                  </button>
+                </div>
+                <div className="mnav-drawer-grid">
+                  {drawerTabs.map((item) => {
+                    const isItemActive = mobileView === item.id;
+                    const hasBadge = Boolean(item.badge && item.badge > 0);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="menuitem"
+                        className={`mnav-drawer-item ${isItemActive ? 'is-active' : ''} ${hasBadge ? 'has-urgent' : ''}`.trim()}
+                        onClick={() => {
+                          setDesktopTab(item.id);
+                          setMobileView(item.id);
+                          setMobileDrawerOpen(false);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                      >
+                        <MobileNavIcon kind={item.id} />
+                        <span>{item.label}</span>
+                        {hasBadge && (
+                          <span className="mnav-drawer-badge" aria-label={`${item.badge} hồ sơ mở`}>
+                            {item.badge! > 9 ? '9+' : item.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <nav className="mobile-bottom-nav" aria-label="Điều hướng di động">
+              {primaryItems.map((item) => {
+                const isActive = mobileView === item.id && !mobileDrawerOpen;
+                const hasUrgent = Boolean(item.badge && item.badge > 0);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`${isActive ? 'is-active' : ''} ${hasUrgent ? 'has-urgent' : ''}`.trim()}
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => {
+                      if (item.id !== 'desk') setDesktopTab(item.id);
+                      setMobileView(item.id);
+                      setMobileDrawerOpen(false);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  >
+                    <span className="mnav-icon-wrap">
+                      <MobileNavIcon kind={item.id} />
+                      {hasUrgent && (
+                        <span className="mnav-badge" aria-label={`${item.badge} việc cần xử lý`}>
+                          {item.badge! > 9 ? '9+' : item.badge}
+                        </span>
+                      )}
+                    </span>
+                    <span className="mnav-label">{item.label}</span>
+                  </button>
+                );
+              })}
               <button
-                key={item.id}
                 type="button"
-                className={`${isActive ? 'is-active' : ''} ${hasUrgent ? 'has-urgent' : ''}`.trim()}
-                aria-current={isActive ? 'page' : undefined}
-                onClick={() => {
-                  if (item.id !== 'desk') setDesktopTab(item.id);
-                  setMobileView(item.id);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
+                className={`mnav-more-btn ${activeDrawerTab || mobileDrawerOpen ? 'is-active' : ''} ${openCasesCount > 0 ? 'has-urgent' : ''}`.trim()}
+                aria-expanded={mobileDrawerOpen}
+                aria-haspopup="menu"
+                onClick={() => setMobileDrawerOpen((v) => !v)}
               >
                 <span className="mnav-icon-wrap">
-                  <MobileNavIcon kind={item.id} />
-                  {hasUrgent && (
-                    <span className="mnav-badge" aria-label={`${item.badge} việc cần xử lý`}>
-                      {item.badge! > 9 ? '9+' : item.badge}
+                  <MobileNavIcon kind={activeDrawerTab ? activeDrawerTab.id : 'more'} />
+                  {openCasesCount > 0 && (
+                    <span className="mnav-badge" aria-label={`${openCasesCount} vụ án đang mở`}>
+                      {openCasesCount > 9 ? '9+' : openCasesCount}
                     </span>
                   )}
                 </span>
-                <span className="mnav-label">{item.label}</span>
+                <span className="mnav-label">
+                  {activeDrawerTab ? `${activeDrawerTab.shortLabel} ▾` : 'Hồ sơ ☰'}
+                </span>
               </button>
-            );
-          })}
-        </nav>
-      )}
+            </nav>
+          </>
+        );
+      })()}
     </main>
   );
 }

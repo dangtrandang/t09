@@ -33,7 +33,7 @@
   - UX & Tư pháp: thay 5 nút phân công lặp lại trên thẻ Cư dân thành 1 `<select>` dropdown gọn 1 dòng; bỏ chữ cũ `RealChill` / `Tê liệt` / `(RESTITUTION)`; bấm vào thẻ `Án đã khép` mở **Modal Hồ sơ Vụ án Lưu trữ** xem đầy đủ ảnh hiện trường, nạn nhân, vật chứng, lời khai, phán quyết & hung thủ thực sự; bổ sung Web Push cho bé F2 chào đời / bệnh nguy kịch / qua đời tự nhiên & 4 nút QA `/admin`.
 - **Trạng thái `ASSETS-M15` + `M15B.1`:** **HOÀN TẤT `68` file `.webp` (`< 4.5 MB`)**, `0` lỗi 404.
 - **Mốc / Task ID đang mở:** **HOÀN TẤT 100% ROADMAP (`M1` → `M16`)**.
-- **Test / Build gần nhất (đo thực tế sau `M16`):** `validate:config` PASS (19 YAML) · `typecheck` PASS · `npm test` PASS (**38/38 files, 136/136 tests**) · `npm run build` PASS · `npm run simulate:balance` PASS · Chrome CDP (`1440px` & `375px`, dropdown phân công 1 dòng, Modal `Án đã khép`, bé F2 `Sinh trong Boong-ke`, cảnh báo bệnh `Nguy kịch`, hết `RealChill`/`Tê liệt`/`RESTITUTION`) PASS `0` 404/runtime, `overflowX: false`.
+- **Test / Build gần nhất (đo thực tế sau `M16.1`):** `validate:config` PASS (19 YAML) · `typecheck` PASS · `npm test` PASS (**38/38 files, 136/136 tests**) · `npm run build` PASS · Chrome CDP (`375px`, `1024px`, `1440px`: Bottom Nav gọn **`49px`** gồm 5 nút + khay nổi `Hồ sơ ☰` mở `Chế tạo`/`Tư pháp`/`Nhật ký Trạm`/`Thế giới & Sổ cái`, 7 tai bìa Desktop gọn 1 hàng ngang, thống nhất tên `Trung Tâm Chỉ Huy`) PASS `0` 404/runtime, `overflowX: false`.
 
 ---
 
@@ -339,6 +339,8 @@
   - **Nội dung:** Xây `config/world_lore_base.yaml` làm ngữ cảnh chung cho LLM, kích hoạt bảng `narration_cache`, nối LLM (Facts-First + Zod Guardrails + 100% fallback) cho lời khai Tư pháp, tường trình Autonomy, xung đột nội bộ, Blind Vault, thời tiết ngày và đối thoại phản ánh đúng `Commander Perception` 3 góc nhìn.
 - [x] **`M16` — Vòng Đời Sinh/Lão/Bệnh/Tử, Gia Đình & Thế Hệ F2 (`Sinh trong Boong-ke`), Modal Hồ Sơ `Án Đã Khép` & Dọn UX Cư Dân**
   - **Nội dung:** Migration `026_m16_lifecycle_family.sql` mở rộng tuổi `0–95`, `life_stage` (`INFANT`/`CHILD`/`ADULT`/`ELDER`), `health`/`illness_state` (`NONE`/`SICK`/`CRITICAL`), mang thai & `PARTNER`/`PARENT`/`CHILD`; vòng đời tăng tuổi (+1t/3 ngày), bệnh tật (chữa bằng `herbal_medkit`/`rad_detox` hoặc tử vong tự nhiên `DEAD`), kết đôi `PARTNER` → mang thai `3 ngày` → sinh bé F2 `INFANT` (khóa lao động) → `5 ngày` trưởng thành `ADULT` mang nội tại `bunker_born`; dropdown phân công 1 dòng, Modal Hồ sơ Vụ án Lưu trữ khi bấm `Án đã khép`, Web Push sinh/bệnh/tử & cụm nút QA `/admin`.
+
+- [x] **`M16.1` — Thanh điều hướng đáy Mobile giấy mực thanh mảnh (`49px`, 5 nút + khay nổi `Hồ sơ ☰` chứa `Chế tạo`/`Tư pháp`/`Nhật ký Trạm`/`Sổ cái`), 7 tai bìa Desktop gọn 1 hàng & đồng nhất tên `Trung Tâm Chỉ Huy`**
 
 ---
 
