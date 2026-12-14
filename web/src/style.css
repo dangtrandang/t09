@@ -4557,7 +4557,27 @@ pre {
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inv-card > .card-head,
+.inv-card > .inv-witness-head,
+.inv-card > .inv-clue-text,
+.inv-card > .inv-quote {
+  width: 100%;
+}
+
+.inv-card > .btn {
+  align-self: flex-start;
+  width: auto;
+  margin-top: auto;
+}
+
+.inv-card > .inline-actions {
+  margin-top: auto;
+  align-items: center;
 }
 
 .inv-clue-text,
@@ -7138,10 +7158,13 @@ pre {
   font-size: 13px;
 }
 
-.inv-interrogate-btn,
 .resident-chat-btn,
 .scav-chat-btn {
   margin-top: 4px;
+}
+
+.inv-interrogate-btn {
+  margin-top: 0;
 }
 
 .social-event-card {

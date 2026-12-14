@@ -88,6 +88,9 @@ const KNOWN_SKETCHES: Record<SketchCategory, ReadonlySet<string>> = {
 
 const SKETCH_ASSET_VERSIONS: Record<string, string> = {
   'station/command_desk': '2',
+  'crimes/murder_poison': '2',
+  'crimes/murder_electrocution': '2',
+  'crimes/murder_suffocation': '2',
 };
 
 function sketchUrl(category: SketchCategory, id: string): string {

@@ -39,9 +39,9 @@ describe('M11 UX, WebP assets, HTTP compression/cache, solar_grid defense_max & 
 
     expect(getSketchCandidates('events', 'sealed_vault')).toEqual(['/assets/sketches/events/sealed_vault.webp']);
     expect(getSketchCandidates('crimes', 'murder_scene')).toEqual(['/assets/sketches/crimes/murder_scene.webp']);
-    expect(getSketchCandidates('crimes', 'murder_poison')).toEqual(['/assets/sketches/crimes/murder_poison.webp']);
-    expect(getSketchCandidates('crimes', 'murder_electrocution')).toEqual(['/assets/sketches/crimes/murder_electrocution.webp']);
-    expect(getSketchCandidates('crimes', 'murder_suffocation')).toEqual(['/assets/sketches/crimes/murder_suffocation.webp']);
+    expect(getSketchCandidates('crimes', 'murder_poison')).toEqual(['/assets/sketches/crimes/murder_poison.webp?v=2']);
+    expect(getSketchCandidates('crimes', 'murder_electrocution')).toEqual(['/assets/sketches/crimes/murder_electrocution.webp?v=2']);
+    expect(getSketchCandidates('crimes', 'murder_suffocation')).toEqual(['/assets/sketches/crimes/murder_suffocation.webp?v=2']);
     expect(getSketchCandidates('crimes', 'sabotage_theft')).toEqual(['/assets/sketches/crimes/sabotage_theft.webp']);
     expect(getSketchCandidates('events', 'ultimatum_protest')).toEqual(['/assets/sketches/events/ultimatum_protest.webp']);
     expect(getSketchCandidates('events', 'internal_conflict')).toEqual(['/assets/sketches/events/internal_conflict.webp']);
