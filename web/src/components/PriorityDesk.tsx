@@ -249,48 +249,60 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
             const reqKey = `pq-treat-${ir.id}`;
             return (
               <article key={ir.id} className="desk-slip illness-alert-card">
-                <div className="card-head">
-                  <h3>{ir.name} ({ir.age}t)</h3>
-                  <span className={`stamp ${ir.illness_state === 'CRITICAL' ? 'stamp-danger' : 'stamp-warn'}`}>
-                    {ir.illness_state === 'CRITICAL' ? 'NGUY KỊCH' : 'LÂM BỆNH'}
-                  </span>
-                </div>
-                <p className="meta-line">
-                  Sức khỏe: <strong>{ir.health ?? 50}/100</strong> · {ir.illness_state === 'CRITICAL' ? 'Có nguy cơ tử vong nếu bỏ mặc sang ngày kế tiếp!' : 'Cần điều trị sớm tránh chuyển nặng.'}
-                </p>
-                <div className="inline-actions" style={{ marginTop: 6 }}>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    disabled={medHave < 1 || busyKey === reqKey}
-                    onClick={() =>
-                      void onAction(
-                        reqKey,
-                        `/api/actions/residents/${ir.id}/treat`,
-                        { itemId: 'herbal_medkit' },
-                        `Đã điều trị khỏi bệnh cho ${ir.name}.`,
-                      )
-                    }
-                  >
-                    Điều trị (-Bộ sơ cứu · có {medHave})
-                  </button>
-                  {detoxHave > 0 && (
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      disabled={busyKey === reqKey}
-                      onClick={() =>
-                        void onAction(
-                          reqKey,
-                          `/api/actions/residents/${ir.id}/treat`,
-                          { itemId: 'rad_detox' },
-                          `Đã giải xạ & điều trị cho ${ir.name}.`,
-                        )
-                      }
-                    >
-                      Thuốc giải xạ ({detoxHave})
-                    </button>
-                  )}
+                <div className="conflict-media-layout">
+                  <SketchFrame
+                    category="scavengers"
+                    id={ir.portrait_key || 'mechanic'}
+                    fallbackId="mechanic"
+                    title={ir.name}
+                    subtitle={ir.illness_state === 'CRITICAL' ? 'Nguy kịch' : 'Lâm bệnh'}
+                    compact
+                  />
+                  <div className="conflict-media-body">
+                    <div className="card-head">
+                      <h3>{ir.name} ({ir.age}t)</h3>
+                      <span className={`stamp ${ir.illness_state === 'CRITICAL' ? 'stamp-danger' : 'stamp-warn'}`}>
+                        {ir.illness_state === 'CRITICAL' ? 'NGUY KỊCH' : 'LÂM BỆNH'}
+                      </span>
+                    </div>
+                    <p className="meta-line">
+                      Sức khỏe: <strong>{ir.health ?? 50}/100</strong> · {ir.illness_state === 'CRITICAL' ? 'Có nguy cơ tử vong nếu bỏ mặc sang ngày kế tiếp!' : 'Cần điều trị sớm tránh chuyển nặng.'}
+                    </p>
+                    <div className="inline-actions" style={{ marginTop: 6 }}>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={medHave < 1 || busyKey === reqKey}
+                        onClick={() =>
+                          void onAction(
+                            reqKey,
+                            `/api/actions/residents/${ir.id}/treat`,
+                            { itemId: 'herbal_medkit' },
+                            `Đã điều trị khỏi bệnh cho ${ir.name}.`,
+                          )
+                        }
+                      >
+                        Điều trị (-Bộ sơ cứu · có {medHave})
+                      </button>
+                      {detoxHave > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          disabled={busyKey === reqKey}
+                          onClick={() =>
+                            void onAction(
+                              reqKey,
+                              `/api/actions/residents/${ir.id}/treat`,
+                              { itemId: 'rad_detox' },
+                              `Đã giải xạ & điều trị cho ${ir.name}.`,
+                            )
+                          }
+                        >
+                          Thuốc giải xạ ({detoxHave})
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </article>
             );
@@ -314,7 +326,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
               ? `Còn ${formatCountdown(Number(cc.deadline_utc_ms), nowMs)}${realRemainingLabel(Number(cc.deadline_utc_ms))}`
               : '72 giờ';
             const isMurder = cc.crime_type === 'MURDER';
-            const crimeArtId = isMurder ? 'murder_scene' : 'sabotage_theft';
+            const crimeArtId = isMurder ? (cc.scene_art_id || 'murder_scene') : 'sabotage_theft';
             return (
               <article className={`desk-slip crime-case-card ${isMurder ? 'is-murder-alert' : ''}`} key={cc.id}>
                 <div className="conflict-media-layout">
@@ -323,7 +335,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                     id={crimeArtId}
                     fallbackId="sabotage_theft"
                     title={cc.title}
-                    subtitle={isMurder ? 'Hiện trường án mạng Tầng B2' : 'Hiện trường vụ án Trạm 09'}
+                    subtitle={cc.scene_label || (isMurder ? 'Hiện trường án mạng Trạm 09' : 'Hiện trường vụ án Trạm 09')}
                     compact
                   />
                   <div className="conflict-media-body">
@@ -924,14 +936,26 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
             const tierLabels: Record<string, string> = { SMALL: 'GÓI NHỎ', MEDIUM: 'GÓI VỪA', LARGE: 'GÓI LỚN' };
             return (
               <article className="desk-slip social-event-card" key={ev.id}>
-                <div className="card-head">
-                  <h3>{ev.title}</h3>
-                  <span className="status-tag is-steel">{ev.source === 'LLM' ? 'AI ĐỘC BẢN' : 'ĐỜI SỐNG'}</span>
+                <div className="conflict-media-layout">
+                  <SketchFrame
+                    category="events"
+                    id="social_gathering"
+                    fallbackId="internal_conflict"
+                    title={ev.title}
+                    subtitle="Đời sống Boong-ke Trạm 09"
+                    compact
+                  />
+                  <div className="conflict-media-body">
+                    <div className="card-head">
+                      <h3>{ev.title}</h3>
+                      <span className="status-tag is-steel">{ev.source === 'LLM' ? 'AI ĐỘC BẢN' : 'ĐỜI SỐNG'}</span>
+                    </div>
+                    <p className="desk-pitch">{ev.description}</p>
+                    {(ev.featured_names ?? []).length > 0 && (
+                      <p className="meta-line">Nhân vật liên quan: <strong>{ev.featured_names.join(', ')}</strong></p>
+                    )}
+                  </div>
                 </div>
-                <p className="desk-pitch">{ev.description}</p>
-                {(ev.featured_names ?? []).length > 0 && (
-                  <p className="meta-line">Nhân vật liên quan: <strong>{ev.featured_names.join(', ')}</strong></p>
-                )}
                 <div className="choice-stack">
                   {(ev.options ?? []).map((opt: any) => {
                     const bKey = `sdir-${ev.id}-${opt.id}`;

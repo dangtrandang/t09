@@ -30,6 +30,8 @@ export interface CaseEvidence {
 
 export interface CaseFacts {
   crime_type: CrimeType;
+  scene_art_id?: string;
+  scene_label?: string;
   victim_id: string | null;
   victim_name: string;
   culprit_id: string;
@@ -144,10 +146,91 @@ const CRIME_META: Record<
     method: 'Phục kích khi đổi ca đêm bằng dụng cụ kim loại mài sắc trong góc khuất camera.',
     motive: 'Thù hận tích tụ kéo dài hoặc bị nạn nhân phát hiện hành vi phản bội Trạm 09.',
     ev1Title: 'Dấu vết dụng cụ dính máu mờ tại góc ống thông gió',
-    ev2Title: 'Bảng thẻ ra vào tầng B2 bị quẹt sai giờ lúc 23:10',
-    ev3Title: 'Biên bản khám nghiệm sơ bộ từ Phòng Y tế lúc 23:30',
+    ev2Title: 'Bảng thẻ ra vào tầng B2 bị quẹt sai giờ',
+    ev3Title: 'Biên bản khám nghiệm sơ bộ từ Phòng Y tế',
   },
 };
+
+interface MurderVariant {
+  scene_art_id: string;
+  scene_label: string;
+  location: string;
+  cause_short: string;
+  summary_for: (victimName: string) => string;
+  method: string;
+  motive: string;
+  ev1Title: string;
+  ev2Title: string;
+  ev1Detail: (time: string, role: string) => string;
+  ev2Detail: (leave: string, ret: string, role: string) => string;
+}
+
+const MURDER_VARIANTS: MurderVariant[] = [
+  {
+    scene_art_id: 'murder_scene',
+    scene_label: 'Hiện trường Án mạng · Hành Lang Kỹ Thuật Tầng B2',
+    location: 'Hành Lang Kỹ Thuật Tầng B2',
+    cause_short: 'bị phục kích bằng vật sắc nhọn',
+    summary_for: (v) =>
+      `${v} được phát hiện đã tử vong trong ca trực đêm tại Hành Lang Kỹ Thuật Tầng B2 với vết thương do vật kim loại sắc nhọn. Toàn bộ boong-ke chấn động — cần đối chất và xét xử ngay.`,
+    method: 'Phục kích khi đổi ca đêm bằng dụng cụ kim loại mài sắc trong góc khuất đường ống.',
+    motive: 'Thù hận tích tụ kéo dài hoặc bị nạn nhân phát hiện hành vi phản bội Trạm 09.',
+    ev1Title: 'Dấu vết dụng cụ dính vết xước tại góc ống thông gió',
+    ev2Title: 'Cảm biến cửa tầng B2 bị mở trái giờ',
+    ev1Detail: (t, role) =>
+      `Vết mài trên thanh sắt gần ống thông gió lúc ${t} khớp chính xác với bộ dụng cụ chuyên dụng của nhóm ${role}.`,
+    ev2Detail: (l, r, role) =>
+      `Cảm biến hành lang tầng B2 ghi nhận 1 lượt ra vào trái giờ lúc ${l}–${r} trùng khung ca nhóm ${role}, không ký sổ trực.`,
+  },
+  {
+    scene_art_id: 'murder_poison',
+    scene_label: 'Hiện trường Án mạng · Bếp Chung & Trạm Lọc Nước',
+    location: 'Bếp Chung & Trạm Lọc Nước',
+    cause_short: 'bị đầu độc bằng hóa chất pha vào nước uống',
+    summary_for: (v) =>
+      `${v} gục chết bên bàn ăn ca đêm tại Bếp Chung; khám nghiệm y tế xác định nạn nhân bị pha hóa chất tẩy xạ liều cao vào cốc nước uống.`,
+    method: 'Pha dung dịch hóa chất công nghiệp không mùi vào bình nước cá nhân của nạn nhân trước giờ đổi ca.',
+    motive: 'Tranh chấp khẩu phần, mâu thuẫn ngầm hoặc sợ nạn nhân tố giác bí mật với Trạm trưởng.',
+    ev1Title: 'Lọ hóa chất tẩy rửa mất niêm phong dưới gầm bàn bếp',
+    ev2Title: 'Cốc nước thiếc đổ nghiêng còn cặn dung môi',
+    ev1Detail: (t, role) =>
+      `Lọ dung dịch bị mở nắp lúc ${t} có dấu găng tay dính dầu đặc trưng của nhóm ${role}.`,
+    ev2Detail: (l, r, role) =>
+      `Sổ cấp phát kho hóa chất ghi nhận 1 lượt mở tủ lúc ${l}–${r} trong ca nhóm ${role} nhưng không có chữ ký nhận.`,
+  },
+  {
+    scene_art_id: 'murder_electrocution',
+    scene_label: 'Hiện trường Án mạng · Phòng Máy Phát & Tủ Cầu Dao',
+    location: 'Phòng Máy Phát & Tủ Cầu Dao',
+    cause_short: 'chết do bẫy giật điện cao áp tại tủ cầu dao',
+    summary_for: (v) =>
+      `${v} tử vong do điện giật ngay trước tủ cầu dao Phòng Máy Phát; dây dẫn cao áp bị tuốt vỏ cố ý và nền xi măng bị đổ nước dẫn điện.`,
+    method: 'Tuốt trần dây pha tủ cầu dao, cố tình làm ướt sàn và dụ nạn nhân tới kiểm tra lúc rạng sáng.',
+    motive: 'Muốn ngụy tạo tai nạn lao động để loại bỏ đối thủ nội bộ mà không để lại dấu xô xát.',
+    ev1Title: 'Đoạn dây đồng bị tuốt vỏ bằng kìm chuyên dụng',
+    ev2Title: 'Nhật ký sụt áp cầu dao nhánh số 3',
+    ev1Detail: (t, role) =>
+      `Vết cắt sạch trên vỏ cáp cao áp lúc ${t} trùng khớp với loại kìm cách điện trang bị cho nhóm ${role}.`,
+    ev2Detail: (l, r, role) =>
+      `Đồng hồ tải điện ghi nhận ngắt/đóng cầu dao thủ công lúc ${l}–${r} khi chỉ có ca trực nhóm ${role} có chìa khóa phòng máy.`,
+  },
+  {
+    scene_art_id: 'murder_suffocation',
+    scene_label: 'Hiện trường Án mạng · Khoang Lọc Khí Tầng B3',
+    location: 'Khoang Lọc Khí Tầng B3',
+    cause_short: 'tử vong do bị khóa van ngạt khí trong khoang kín',
+    summary_for: (v) =>
+      `${v} được tìm thấy đã tắt thở trong Khoang Lọc Khí Tầng B3; cửa khoang bị chèn thanh sắt từ bên ngoài và van cấp oxy bị khóa chặt.`,
+    method: 'Lừa nạn nhân vào kiểm tra màng lọc rồi chèn chốt cửa ngoài, đóng kín van lưu thông khí suốt 20 phút.',
+    motive: 'Bịt đầu mối sau khi bị nạn nhân bắt gặp hành vi mờ ám trong tầng hầm sâu.',
+    ev1Title: 'Thanh sắt chèn cửa & vết trầy trên bánh van cấp khí',
+    ev2Title: 'Mặt nạ lọc khí bị vỡ kính dưới sàn khoang B3',
+    ev1Detail: (t, role) =>
+      `Dấu kẹp thép trên bánh van bị siết cứng lúc ${t} để lại vết mạt kim loại từ dụng cụ của nhóm ${role}.`,
+    ev2Detail: (l, r, role) =>
+      `Bộ ghi áp suất thông gió tụt về 0 lúc ${l}–${r}, đúng thời điểm ca trực nhóm ${role} báo cáo "đi kiểm tra hành lang".`,
+  },
+];
 
 function jsonParse<T>(raw: string | null | undefined, fallback: T): T {
   try {
@@ -261,6 +344,27 @@ export function generateCrimeCase(
 
     const culpritRoleLabel = ROLE_VI[culprit.job_role] || culprit.job_role;
     const caseId = `case-${rng.uint32('case_id', `${dayKey}:${crimeType}:${culprit.id}:${caseSeq}`, options.force ? nowUtcMs : 0).toString(16)}`;
+    const murderVariant =
+      crimeType === 'MURDER'
+        ? rng.pick(MURDER_VARIANTS, 'murder_variant', caseId, culpritEntropy)
+        : null;
+    const activeLocation = murderVariant?.location ?? meta.location;
+    const activeMethod = murderVariant?.method ?? meta.method;
+    const activeMotive = murderVariant?.motive ?? meta.motive;
+    const sceneArtId =
+      murderVariant?.scene_art_id ??
+      (crimeType === 'ESPIONAGE' ? 'radio_station' : 'sabotage_theft');
+    const sceneLabel =
+      murderVariant?.scene_label ??
+      (crimeType === 'ESPIONAGE'
+        ? 'Hiện trường · Phòng Máy Phát Sóng Ngắn'
+        : `Hiện trường · ${activeLocation}`);
+
+    if (crimeType === 'MURDER' && victim) {
+      db.db
+        .prepare('UPDATE residents SET updated_at_utc_ms=? WHERE id=?')
+        .run(nowUtcMs, victim.id);
+    }
 
     const timeWindows = [
       { check: '22:45', leave: '23:00', incident: '23:10', ret: '23:20', discover: '23:25', alibiStart: '22:30' },
@@ -277,15 +381,19 @@ export function generateCrimeCase(
     const evidence: CaseEvidence[] = [
       {
         id: ev1Id,
-        title: meta.ev1Title,
-        location: meta.location,
-        detail: `Dấu vết dụng cụ tại ${meta.location} lúc ${tw.incident} khớp với đồ nghề chuyên dụng của nhóm ${culpritRoleLabel}.`,
+        title: murderVariant?.ev1Title ?? meta.ev1Title,
+        location: activeLocation,
+        detail: murderVariant
+          ? murderVariant.ev1Detail(tw.incident, culpritRoleLabel)
+          : `Dấu vết dụng cụ tại ${activeLocation} lúc ${tw.incident} khớp với đồ nghề chuyên dụng của nhóm ${culpritRoleLabel}.`,
       },
       {
         id: ev2Id,
-        title: meta.ev2Title,
-        location: 'Bảng trực hành lang',
-        detail: `Cảm biến cửa khu ngủ ghi nhận 1 lượt mở trái giờ lúc ${tw.leave}–${tw.ret} trùng khung ca nhóm ${culpritRoleLabel}, không ký sổ bàn giao.`,
+        title: murderVariant?.ev2Title ?? meta.ev2Title,
+        location: murderVariant ? activeLocation : 'Bảng trực hành lang',
+        detail: murderVariant
+          ? murderVariant.ev2Detail(tw.leave, tw.ret, culpritRoleLabel)
+          : `Cảm biến cửa khu ngủ ghi nhận 1 lượt mở trái giờ lúc ${tw.leave}–${tw.ret} trùng khung ca nhóm ${culpritRoleLabel}, không ký sổ bàn giao.`,
       },
     ];
 
@@ -296,7 +404,7 @@ export function generateCrimeCase(
       resident_name: culprit.name,
       role: culpritRoleLabel,
       was_present: true,
-      knows_facts: [`Khoảng ${tw.leave} hành lang tắt đèn, tôi không thấy ai qua ${meta.location}.`],
+      knows_facts: [`Khoảng ${tw.leave} hành lang tắt đèn, tôi không thấy ai qua ${activeLocation}.`],
       alibi_claim: `Tôi ngủ liền mạch trong khoang từ ${tw.alibiStart} tới sáng, không bước chân ra hành lang.`,
       is_deceptive: true,
       motivation: 'Che giấu hành vi.',
@@ -309,7 +417,7 @@ export function generateCrimeCase(
       role: ROLE_VI[keyWitness.job_role] || keyWitness.job_role,
       was_present: true,
       knows_facts: [
-        `Lúc ${tw.incident} tôi thấy bóng người mang đồ nghề nhóm ${culpritRoleLabel} vội rời ${meta.location} về hướng khoang ngủ.`,
+        `Lúc ${tw.incident} tôi thấy bóng người mang đồ nghề nhóm ${culpritRoleLabel} vội rời ${activeLocation} về hướng khoang ngủ.`,
       ],
       alibi_claim: `Tôi đi kiểm tra đường ống cuối ca tối lúc ${tw.check}, có ký sổ trực đầy đủ.`,
       is_deceptive: false,
@@ -343,16 +451,18 @@ export function generateCrimeCase(
 
     const facts: CaseFacts = {
       crime_type: crimeType,
+      scene_art_id: sceneArtId,
+      scene_label: sceneLabel,
       victim_id: victim ? victim.id : null,
-      victim_name: victim ? victim.name : meta.location,
+      victim_name: victim ? victim.name : activeLocation,
       culprit_id: culprit.id,
       culprit_name: culprit.name,
-      motive: meta.motive,
-      opportunity: `Khoảng ${tw.leave}–${tw.ret} ca trực mỏng tại ${meta.location}.`,
-      method: meta.method,
+      motive: activeMotive,
+      opportunity: `Khoảng ${tw.leave}–${tw.ret} ca trực mỏng tại ${activeLocation}.`,
+      method: activeMethod,
       timeline: [
         { time: tw.check, event: 'Ca trực tối hoàn tất kiểm kê lần cuối, khu vực vẫn bình thường.' },
-        { time: tw.incident, event: `Sự việc xảy ra tại ${meta.location}; xuất hiện người di chuyển vội ra hành lang.` },
+        { time: tw.incident, event: `Sự việc xảy ra tại ${activeLocation}; xuất hiện người di chuyển vội ra hành lang.` },
         { time: tw.discover, event: 'Sự cố được phát hiện và báo khẩn lên bàn Chỉ huy Trạm 09.' },
       ],
       witnesses: witnessKnowledge.map((w) => w.resident_id),
@@ -362,15 +472,20 @@ export function generateCrimeCase(
         {
           claim_by: culprit.id,
           contradicted_by_evidence_id: ev2Id,
-          explanation: `${culprit.name} (${culpritRoleLabel}) khai ở yên trong khoang từ ${tw.alibiStart}, nhưng cảm biến cửa ghi nhận lượt ra ngoài trái giờ lúc ${tw.leave}–${tw.ret} và nhân chứng thấy đồ nghề nhóm ${culpritRoleLabel} rời hiện trường.`,
+          explanation: `${culprit.name} (${culpritRoleLabel}) khai ngủ liền mạch từ ${tw.alibiStart}, nhưng dấu vết hiện trường lúc ${tw.leave}–${tw.ret} và nhân chứng đều chỉ về ca trực nhóm ${culpritRoleLabel}.`,
         },
       ],
     };
 
-    const caseTitle = crimeType === 'MURDER' && victim ? `Án mạng: ${victim.name} bị sát hại tại ${meta.location}` : meta.title;
+    const caseTitle =
+      crimeType === 'MURDER' && victim
+        ? `Án mạng: ${victim.name} ${murderVariant ? murderVariant.cause_short : 'bị sát hại'} tại ${activeLocation}`
+        : meta.title;
     const caseSummary =
       crimeType === 'MURDER' && victim
-        ? `${victim.name} được phát hiện đã tử vong trong ca trực đêm tại ${meta.location}. Toàn bộ boong-ke chấn động — cần điều tra vật chứng và thẩm vấn nghi phạm ngay.`
+        ? murderVariant
+          ? murderVariant.summary_for(victim.name)
+          : `${victim.name} được phát hiện đã tử vong trong ca trực đêm tại ${activeLocation}. Toàn bộ boong-ke chấn động — cần điều tra vật chứng và thẩm vấn nghi phạm ngay.`
         : meta.summary;
 
     db.db
@@ -758,6 +873,8 @@ export function projectCrimeCaseForClient(row: any) {
     id: row.id,
     crime_type: row.crime_type,
     crime_label: CRIME_META[row.crime_type as CrimeType]?.label ?? row.crime_type,
+    scene_art_id: facts?.scene_art_id ?? (row.crime_type === 'MURDER' ? 'murder_scene' : 'sabotage_theft'),
+    scene_label: facts?.scene_label ?? null,
     title: row.title,
     summary: row.summary,
     status: row.status,

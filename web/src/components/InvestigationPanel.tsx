@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { formatCountdown, formatRealRemaining } from '../hooks/useLiveSimNow';
 import { SketchFrame } from './SketchFrame';
 import type { DialogueOpenRequest } from './DialogueModal';
@@ -16,15 +17,19 @@ interface InvestigationPanelProps {
 
 function resolveCrimeSceneArt(activeCase: any): { category: 'crimes' | 'buildings'; id: string; label: string } {
   if (activeCase?.crime_type === 'MURDER') {
-    return { category: 'crimes', id: 'murder_scene', label: 'Hiện trường Án mạng · Hành Lang Kỹ Thuật Tầng B2' };
+    return {
+      category: 'crimes',
+      id: activeCase.scene_art_id || 'murder_scene',
+      label: activeCase.scene_label || 'Hiện trường Án mạng · Trạm 09',
+    };
   }
   if (activeCase?.crime_type === 'THEFT' || activeCase?.crime_type === 'SABOTAGE') {
-    return { category: 'crimes', id: 'sabotage_theft', label: 'Hiện trường · Kho Vật Tư & Phòng Kỹ Thuật' };
+    return { category: 'crimes', id: 'sabotage_theft', label: activeCase.scene_label || 'Hiện trường · Kho Vật Tư & Phòng Kỹ Thuật' };
   }
   if (activeCase?.crime_type === 'ESPIONAGE') {
-    return { category: 'buildings', id: 'radio_station', label: 'Hiện trường · Phòng Máy Phát Sóng Ngắn' };
+    return { category: 'buildings', id: 'radio_station', label: activeCase.scene_label || 'Hiện trường · Phòng Máy Phát Sóng Ngắn' };
   }
-  return { category: 'crimes', id: 'sabotage_theft', label: 'Hiện trường Vụ việc · Trạm 09' };
+  return { category: 'crimes', id: 'sabotage_theft', label: activeCase?.scene_label || 'Hiện trường Vụ việc · Trạm 09' };
 }
 
 const STANDARD_SENTENCE_OPTIONS = [
@@ -398,15 +403,16 @@ export function InvestigationPanel({
         </section>
       )}
 
-      {selectedArchiveCase && (
-        <div
-          className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Hồ sơ Vụ án Lưu trữ"
-          onClick={() => setSelectedArchiveCase(null)}
-        >
-          <div className="modal-card closed-case-modal" onClick={(e) => e.stopPropagation()}>
+      {selectedArchiveCase && (() => {
+        const archiveModal = (
+          <div
+            className="modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Hồ sơ Vụ án Lưu trữ"
+            onClick={() => setSelectedArchiveCase(null)}
+          >
+            <div className="modal-card closed-case-modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
               <div>
                 <span className="stamp">HỒ SƠ LƯU TRỮ TƯ PHÁP</span>
@@ -488,9 +494,11 @@ export function InvestigationPanel({
                 </div>
               );
             })()}
+            </div>
           </div>
-        </div>
-      )}
+        );
+        return typeof document !== 'undefined' ? createPortal(archiveModal, document.body) : archiveModal;
+      })()}
     </div>
   );
 }

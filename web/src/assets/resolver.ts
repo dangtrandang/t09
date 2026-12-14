@@ -82,8 +82,8 @@ const KNOWN_SKETCHES: Record<SketchCategory, ReadonlySet<string>> = {
     'storage_depot',
     'bunker_fortification',
   ]),
-  crimes: new Set(['murder_scene', 'sabotage_theft']),
-  events: new Set(['sealed_vault', 'ultimatum_protest', 'internal_conflict', 'wanderer_gate']),
+  crimes: new Set(['murder_scene', 'murder_poison', 'murder_electrocution', 'murder_suffocation', 'sabotage_theft']),
+  events: new Set(['sealed_vault', 'ultimatum_protest', 'internal_conflict', 'wanderer_gate', 'social_gathering']),
 };
 
 const SKETCH_ASSET_VERSIONS: Record<string, string> = {
