@@ -16,6 +16,7 @@ import {
   localizeSignalChoice,
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
+import { resolvePortraitUrl } from '../assets/resolver';
 import { CraftOutputIcon } from './CraftOutputIcon';
 import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
 import { cleanJourneyLogs } from '../lib/journey';
@@ -863,7 +864,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                                 {person.portrait && (
                                   <img
                                     className="conflict-person-avatar"
-                                    src={`/assets/sketches/scavengers/${person.portrait}.webp`}
+                                    src={resolvePortraitUrl(person.portrait)}
                                     alt=""
                                     loading="lazy"
                                   />

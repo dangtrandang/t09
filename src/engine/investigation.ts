@@ -5,7 +5,7 @@ import { EventLedger } from './ledger.js';
 import { DeterministicRng } from './rng.js';
 import { transitionResidentStatus } from './residents.js';
 import { adjustUnrest } from './unrest.js';
-import { recordPerceptionDecision } from './perception.js';
+import { getSurvivalDay, recordPerceptionDecision } from './perception.js';
 import { addCharacterMemory } from './memory.js';
 import {
   buildWitnessStatement,
@@ -52,6 +52,8 @@ export interface CaseFacts {
 
 const DAY_MS = 86_400_000;
 const CASE_DEADLINE_MS = 72 * 3_600_000;
+export const DETENTION_DAYS_STANDARD = 5;
+export const DETENTION_DAYS_MURDER = 7;
 
 const SENTENCE_LABEL_VI: Record<string, string> = {
   WARNING: 'Cảnh cáo',
@@ -657,10 +659,14 @@ export function submitCaseVerdict(
             : ['PRAGMATIC'];
 
     // Apply sentence to accused resident
+    let detainedUntilDay: number | null = null;
     if (sentence === 'DETAIN') {
+      const { survivalDay } = getSurvivalDay(db, worldId, nowUtcMs);
+      const detainDays = facts.crime_type === 'MURDER' ? DETENTION_DAYS_MURDER : DETENTION_DAYS_STANDARD;
+      detainedUntilDay = survivalDay + detainDays;
       db.db
-        .prepare("UPDATE residents SET status='DETAINED', job_role='RESTING', updated_at_utc_ms=? WHERE id=?")
-        .run(nowUtcMs, accusedResidentId);
+        .prepare("UPDATE residents SET status='DETAINED', job_role='RESTING', detained_until_day=?, updated_at_utc_ms=? WHERE id=?")
+        .run(detainedUntilDay, nowUtcMs, accusedResidentId);
     } else if (sentence === 'EXILE') {
       transitionResidentStatus(db, worldId, accusedResidentId, 'EXILED', `Trục xuất theo phán quyết vụ án ${row.title}`, nowUtcMs);
     } else if (sentence === 'EXECUTE') {
@@ -763,6 +769,7 @@ export function submitCaseVerdict(
       accused_resident_id: accusedResidentId,
       accused_name: accused.name,
       sentence,
+      ...(detainedUntilDay !== null ? { detained_until_day: detainedUntilDay } : {}),
       was_correct: wasCorrect,
       culprit_at_large: !wasCorrect,
       real_culprit_name: wasCorrect ? facts.culprit_name : null,

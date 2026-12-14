@@ -1438,7 +1438,26 @@ export function ActivityDossier({
                 ADULT: 'Trưởng thành',
                 ELDER: 'Cao tuổi',
               };
-              const resNameById = new Map<string, string>(residentsList.map((r: any) => [r.id, r.name]));
+              const departedStatusLabels: Record<string, string> = {
+                DEAD: 'Đã mất',
+                MURDERED: 'Bị sát hại',
+                EXILED: 'Trục xuất',
+                LEFT: 'Đã rời',
+                MISSING: 'Mất tích',
+              };
+              const resNameById = new Map<string, string>();
+              for (const [id, label] of Object.entries(community.resident_name_map ?? {})) {
+                resNameById.set(id, String(label));
+              }
+              for (const r of residentsList) {
+                if (!resNameById.has(r.id)) resNameById.set(r.id, r.name);
+              }
+              for (const dr of community.departed_residents ?? []) {
+                if (!resNameById.has(dr.id)) {
+                  const stLbl = departedStatusLabels[dr.status] || 'Đã rời';
+                  resNameById.set(dr.id, `${dr.name} (${stLbl})`);
+                }
+              }
               const medkitHave = inventoryMap.get('herbal_medkit') ?? 0;
               const detoxHave = inventoryMap.get('rad_detox') ?? 0;
               const worldUnrest = Number(data.world?.unrest ?? 0);
@@ -1474,10 +1493,17 @@ export function ActivityDossier({
                         .filter((rel: any) => rel.resident_a_id === r.id || rel.resident_b_id === r.id)
                         .slice(0, 3)
                         .map((rel: any) => {
-                          const otherId = rel.resident_a_id === r.id ? rel.resident_b_id : rel.resident_a_id;
-                          return `${resNameById.get(otherId) || otherId} (${relLabels[rel.relation_label] || rel.relation_label})`;
+                          const isA = rel.resident_a_id === r.id;
+                          const otherId = isA ? rel.resident_b_id : rel.resident_a_id;
+                          const otherName =
+                            (isA ? rel.resident_b_name : rel.resident_a_name) ||
+                            resNameById.get(otherId) ||
+                            'Cư dân cũ';
+                          return `${otherName} (${relLabels[rel.relation_label] || rel.relation_label})`;
                         });
                       const busyId = `assign-res-${r.id}`;
+                      const isDetained = r.status === 'DETAINED';
+                      const isInfant = r.life_stage === 'INFANT' || Number(r.age ?? 30) < 5;
                       const isChild = r.life_stage === 'INFANT' || r.life_stage === 'CHILD';
                       const isSick = r.illness_state === 'SICK' || r.illness_state === 'CRITICAL';
                       const isBunkerBorn = Array.isArray(r.birth_traits) && r.birth_traits.includes('bunker_born');
@@ -1497,22 +1523,32 @@ export function ActivityDossier({
                                 <h4>
                                   {r.name} · {r.gender === 'female' ? 'Nữ' : 'Nam'} · {r.age}t ({lifeStageLabels[r.life_stage] || 'Trưởng thành'})
                                 </h4>
-                                <span className={`status-tag ${r.illness_state === 'CRITICAL' ? 'is-danger' : isSick || r.status === 'INJURED' ? 'is-warn' : 'is-ok'}`}>
-                                  {r.illness_state === 'CRITICAL'
-                                    ? 'NGUY KỊCH'
-                                    : r.illness_state === 'SICK'
-                                      ? 'LÂM BỆNH'
-                                      : isChild
-                                        ? 'THẾ HỆ F2'
-                                        : r.status === 'ACTIVE'
-                                          ? 'HOẠT ĐỘNG'
-                                          : 'BỊ THƯƠNG'}
+                                <span className={`status-tag ${isDetained || r.illness_state === 'CRITICAL' ? 'is-danger' : isSick || r.status === 'INJURED' ? 'is-warn' : 'is-ok'}`}>
+                                  {isDetained
+                                    ? 'ĐANG GIAM GIỮ'
+                                    : r.illness_state === 'CRITICAL'
+                                      ? 'NGUY KỊCH'
+                                      : r.illness_state === 'SICK'
+                                        ? 'LÂM BỆNH'
+                                        : isChild
+                                          ? 'THẾ HỆ F2'
+                                          : r.status === 'ACTIVE'
+                                            ? 'HOẠT ĐỘNG'
+                                            : 'BỊ THƯƠNG'}
                                 </span>
                               </div>
                               <p className="meta-line">
                                 Sức khỏe: <strong>{r.health ?? 100}/100</strong> · Tính cách: <strong>{personalityLabels[r.personality] || r.personality}</strong> · Tin cậy <strong>{r.trust}</strong> · Trung thành <strong>{r.loyalty}</strong>
                               </p>
                               <div className="resident-lifecycle-tags">
+                                {isDetained && (
+                                  <span className="stamp stamp-danger">
+                                    ĐANG GIAM GIỮ
+                                    {r.detained_until_day
+                                      ? ` · Mãn hạn Ngày #${r.detained_until_day} (còn ${r.detained_days_remaining ?? 0} ngày)`
+                                      : ' · Khoang biệt giam'}
+                                  </span>
+                                )}
                                 {isBunkerBorn && <span className="status-tag is-ok">Sinh trong Boong-ke (Kháng xạ)</span>}
                                 {r.is_pregnant && (
                                   <span className="status-tag is-warn">
@@ -1575,8 +1611,33 @@ export function ActivityDossier({
                           )}
 
                           <div className="resident-assign-inline">
-                            {isChild ? (
-                              <small className="meta-line">Trẻ nhỏ F2 chưa thể phân công lao động hay gác hầm.</small>
+                            {isDetained ? (
+                              <>
+                                <small className="action-lock-reason">
+                                  Đang bị giam giữ — khóa phân công lao động &amp; bảo vệ cho tới khi mãn hạn hoặc được ân xá.
+                                </small>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-primary resident-pardon-btn"
+                                  disabled={busyKey === `pardon-${r.id}`}
+                                  onClick={() =>
+                                    void onAction(
+                                      `pardon-${r.id}`,
+                                      `/api/actions/residents/${r.id}/pardon`,
+                                      {},
+                                      `Đã ân xá phóng thích sớm cho ${r.name}.`,
+                                    )
+                                  }
+                                >
+                                  {busyKey === `pardon-${r.id}` ? 'Đang thả...' : 'Ân xá / Phóng thích sớm'}
+                                </button>
+                              </>
+                            ) : isChild ? (
+                              <small className="meta-line">
+                                {isInfant
+                                  ? `Trẻ nhỏ chưa thể lao động hay đối thoại — lớn lên vào Ngày #${r.child_matures_at_day ?? '?'}.`
+                                  : `Trẻ F2 chưa thể phân công lao động — trưởng thành vào Ngày #${r.child_matures_at_day ?? '?'}.`}
+                              </small>
                             ) : r.status === 'INJURED' || r.illness_state === 'CRITICAL' ? (
                               <small className="action-lock-reason">Đang điều dưỡng — tạm dừng phân công công việc cho tới khi hồi phục.</small>
                             ) : (
@@ -1609,7 +1670,7 @@ export function ActivityDossier({
                                 <small className="meta-line">{rolesCat[r.job_role]?.summary || ''}</small>
                               </>
                             )}
-                            {onOpenDialogue && (
+                            {onOpenDialogue && !isInfant && (
                               <button
                                 type="button"
                                 className="btn btn-sm resident-chat-btn"

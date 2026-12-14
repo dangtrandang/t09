@@ -278,7 +278,8 @@ export type PerceptionDecisionKey =
   | 'ULTIMATUM_MEDIATE'
   | 'ULTIMATUM_CRACKDOWN_SUCCESS'
   | 'ULTIMATUM_CRACKDOWN_FAILED'
-  | 'STARVATION_DAY';
+  | 'STARVATION_DAY'
+  | 'RESIDENT_PARDONED';
 
 export function recordPerceptionDecision(
   db: GameDatabase,
@@ -686,6 +687,22 @@ export function recordPerceptionDecision(
           SCAVENGERS: {
             trust: -2,
             memory: `Kho Trạm 09 chạm đáy 0, thể lực toàn đội sụt giảm nghiêm trọng.`,
+          },
+        },
+        nowUtcMs,
+      );
+      return;
+
+    case 'RESIDENT_PARDONED':
+      applyPerceptionDeltas(
+        db,
+        worldId,
+        {
+          RESIDENTS: {
+            trust: 3,
+            fairness: 2,
+            fear: -3,
+            memory: `Ân xá phóng thích sớm ${name} khỏi khoang biệt giam, giảm bớt bầu không khí nặng nề.`,
           },
         },
         nowUtcMs,

@@ -349,6 +349,12 @@
     - **Trí nhớ 3 Tầng Có Giới Hạn Cứng (`memory.ts`):** Tầng 1 giới hạn `6–8 lượt/phiên`, tự nén thành 1 dòng Ký ức `<= 160 ký tự` khi đóng hoặc quá `24h` và tự dọn log chat thô quá `7 ngày` (giữ tối đa `2` phiên đóng gần nhất ngoài án đang mở); Tầng 2 kẹp cứng tối đa `10 mục/người` (`4` Khắc cốt `core: true` không bị đẩy trôi + `6` Gần đây FIFO); Tầng 3 kẹp ngân sách ngữ cảnh LLM `~600–800 tokens` + chống cày chỉ số tối đa **1 lần/ngày** (`-6..+6`).
     - **Phòng Đối Thoại & Thẩm Vấn Trực Tiếp (`dialogueEngine.ts`, `DialogueModal.tsx`):** hỗ trợ Thẩm vấn Vụ án, Thương lượng Tối hậu thư/Xung đột/Quạ Đỏ và Trò chuyện Cư dân/Scavenger (kèm gợi ý câu hỏi nhanh & fallback sạch khi tắt LLM).
     - **AI Social Director (`socialDirector.ts`):** Async Side-Channel sinh Sự kiện Đời sống Boong-ke Độc bản từ Nhật ký Trạm + Gia đình + Commander Perception, kẹp cứng tác động trong 3 gói ngân sách an toàn `SMALL / MEDIUM / LARGE`.
+- [x] **`M17.1` — Tù giam có thời hạn & Ân xá sớm, Khóa độ tuổi sinh sản & Trẻ sơ sinh, Ảnh chân dung đúng Giới tính/Độ tuổi & Xóa raw ID `res-...`**
+  - **Nội dung:**
+    - Migration `028_m17_1_detention_and_portraits.sql`: thêm `residents.detained_until_day` & backfill `portrait_key` đúng độ tuổi/giới tính.
+    - **Tù giam (`DETAINED`) có thời hạn (`5 ngày` thường / `7 ngày` án mạng):** hiển thị mộc đỏ `ĐANG GIAM GIỮ · Mãn hạn Ngày #X (còn Y ngày)`, khóa phân công lao động/nghi phạm/sinh sản, tự động phóng thích khi hết hạn và thêm nút **`Ân xá / Phóng thích sớm`** (`POST /api/actions/residents/:id/pardon`).
+    - **Khóa chặt Sinh sản & Trẻ sơ sinh:** chỉ ghép đôi & mang thai khi cả hai `ACTIVE` + `illness_state='NONE'`, 1 Nam (`18–58t`) + 1 Nữ (`18–50t`), chênh lệch `≤ 20t`, khác huyết thống (áp dụng cả tự nhiên & nút QA `/admin`); ẩn & khóa `Trò chuyện` cho trẻ `< 5 tuổi`.
+    - **Ảnh chân dung theo Độ tuổi/Giới tính & Sửa raw ID `res-...`:** thêm 4 ảnh `.webp` `540×720` (`residents/elder_male.webp`, `elder_female.webp`, `child_infant.webp`, `child_older.webp`, tổng `76` ảnh `.webp`), `pickAgeGenderPortrait` tự động đồng bộ khi sinh/lão hóa/trưởng thành; `getCommunityState` tra tên cả cư dân đã mất/rời (`Minh Khôi (Đã mất)`), tuyệt đối không lòi `res-...`.
 
 ---
 
@@ -369,4 +375,5 @@
 | **`M16`** | **Giai đoạn F3** | Vòng đời Sinh/Lão/Bệnh/Tử, Gia đình & Thế hệ F2 (`Sinh trong Boong-ke`), Modal Hồ sơ `Án đã khép`, Web Push sinh/bệnh/tử & QA vòng đời | Hoàn tất | `100%` |
 | **`M16.1`–`M16.2`** | **Tinh chỉnh UI tiền-M17** | Thanh đáy Mobile giấy mực `49px` (5 nút + khay nổi `Hồ sơ` có `Tư pháp`/`Nhật ký Trạm`), 7 tai bìa Desktop 1 hàng, chuẩn hóa tên `Trung Tâm Chỉ Huy` & trang `/admin` 4 Tab gọn gàng | Hoàn tất | `100%` |
 | **`M17`** | **Giai đoạn G (Live AI)** | Phá án không Spoiler + đảo ngẫu nhiên hung thủ, Trí nhớ 3 tầng có giới hạn cứng (`8 lượt`, `10 ký ức`, chống cày 1x/ngày), Phòng Đối thoại/Thẩm vấn trực tiếp & AI Social Director (`SMALL/MEDIUM/LARGE`) | Hoàn tất | `100%` |
+| **`M17.1`** | **Ổn định thực chiến** | Tù giam có thời hạn (`5/7 ngày`) + tự phóng thích & Ân xá sớm, khóa sinh sản theo tuổi/sức khỏe, khóa chat trẻ `< 5t`, 4 chân dung đúng độ tuổi/giới tính (`76` `.webp`) & tên sạch quan hệ không lòi `res-...` | Hoàn tất | `100%` |
 | **`M16`** | **Giai đoạn F3** | Vòng đời Sinh/Lão/Bệnh/Tử, Gia đình F2 `Sinh trong Boong-ke`, Modal `Án đã khép` & Dọn UX Cư dân | Hoàn tất | `100%` |

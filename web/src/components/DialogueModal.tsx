@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { apiRequest } from '../lib/api';
+import { resolvePortraitUrl } from '../assets/resolver';
 
 export type DialogueSessionType =
   | 'CASE_INTERROGATION'
@@ -149,7 +150,7 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
   };
 
   const portraitSrc = request.portraitKey
-    ? `/assets/sketches/scavengers/${request.portraitKey}.webp`
+    ? resolvePortraitUrl(request.portraitKey)
     : null;
 
   const modalContent = (

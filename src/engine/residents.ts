@@ -31,6 +31,78 @@ export function computeLifeStage(age: number): LifeStage {
   if (age >= 60) return 'ELDER';
   return 'ADULT';
 }
+
+const AGE_SPECIAL_PORTRAITS = new Set(['child_infant', 'child_older', 'elder_male', 'elder_female']);
+const FEMALE_ADULT_KEYS = new Set(PORTRAIT_POOL_FEMALE.map((p) => p.key));
+const MALE_ADULT_KEYS = new Set(PORTRAIT_POOL_MALE.map((p) => p.key));
+
+/**
+ * M17.1: Strictly matches resident portrait_key to BOTH age/life_stage and gender.
+ */
+export function pickAgeGenderPortrait(
+  gender: 'male' | 'female',
+  age: number,
+  lifeStage?: LifeStage | string | null,
+  currentKey?: string | null,
+  seedHint = 'res',
+): string {
+  const stage: LifeStage = (lifeStage as LifeStage) || computeLifeStage(age);
+  if (age <= 5 || stage === 'INFANT') return 'child_infant';
+  if (age <= 14 || stage === 'CHILD') return 'child_older';
+  if (age >= 60 || stage === 'ELDER') return gender === 'female' ? 'elder_female' : 'elder_male';
+
+  const key = String(currentKey || '').trim();
+  const validPool = gender === 'female' ? FEMALE_ADULT_KEYS : MALE_ADULT_KEYS;
+  if (key && !AGE_SPECIAL_PORTRAITS.has(key) && validPool.has(key)) {
+    return key;
+  }
+  const pool = gender === 'female' ? PORTRAIT_POOL_FEMALE : PORTRAIT_POOL_MALE;
+  let hash = 0;
+  for (let i = 0; i < seedHint.length; i++) hash = (hash * 31 + seedHint.charCodeAt(i)) >>> 0;
+  return pool[hash % pool.length]!.key;
+}
+
+/**
+ * M17.1: Strict eligibility for coupling & parenthood.
+ * - Both ACTIVE (not DETAINED, not INJURED, not departed)
+ * - Both healthy (illness_state === 'NONE')
+ * - 1 Male (18..58) + 1 Female (18..50), age gap <= 20, not blood relatives
+ */
+export function isEligibleForParenthood(r: any): boolean {
+  if (!r) return false;
+  if (String(r.status) !== 'ACTIVE') return false;
+  if (String(r.illness_state || 'NONE') !== 'NONE') return false;
+  const age = Number(r.age ?? 0);
+  const gender = r.gender === 'female' ? 'female' : 'male';
+  if (gender === 'female') return age >= 18 && age <= 50;
+  return age >= 18 && age <= 58;
+}
+
+export function isEligibleCouple(
+  a: any,
+  b: any,
+  bloodPairs: Set<string>,
+): boolean {
+  if (!a || !b || a.id === b.id) return false;
+  if (!isEligibleForParenthood(a) || !isEligibleForParenthood(b)) return false;
+  const gA = a.gender === 'female' ? 'female' : 'male';
+  const gB = b.gender === 'female' ? 'female' : 'male';
+  if (gA === gB) return false;
+  if (Math.abs(Number(a.age) - Number(b.age)) > 20) return false;
+  const [ra, rb] = pairOrder(String(a.id), String(b.id));
+  if (bloodPairs.has(`${ra}:${rb}`)) return false;
+  const parentA = jsonParse<string[]>(a.parent_ids_json, []);
+  const parentB = jsonParse<string[]>(b.parent_ids_json, []);
+  if (parentA.includes(b.id) || parentB.includes(a.id)) return false;
+  return true;
+}
+
+function getBloodRelativePairs(db: GameDatabase, worldId: string): Set<string> {
+  const rows = db.db
+    .prepare("SELECT resident_a_id, resident_b_id FROM resident_relationships WHERE world_id=? AND relation_label IN ('PARENT','CHILD')")
+    .all(worldId) as Array<{ resident_a_id: string; resident_b_id: string }>;
+  return new Set(rows.map((r) => `${r.resident_a_id}:${r.resident_b_id}`));
+}
 export const BROADCAST_CALL_POWER_COST = 6;
 const DEPARTED_SET = new Set<string>(['DEAD', 'MURDERED', 'EXILED', 'LEFT', 'MISSING']);
 
@@ -112,20 +184,24 @@ export function ensureStarterResidents(db: GameDatabase, worldId: string, nowUtc
     for (const r of residentsCfg.starter_residents as any[]) {
       const rid = worldId === 'station-09' ? r.id : `${worldId}:${r.id}`;
       idMap.set(r.id, rid);
+      const rGender: 'male' | 'female' = r.gender === 'female' ? 'female' : 'male';
+      const rAge = Number(r.age);
+      const rPortrait = pickAgeGenderPortrait(rGender, rAge, computeLifeStage(rAge), r.portrait_key, rid);
       db.db
         .prepare(
           `INSERT OR IGNORE INTO residents(
-            id, world_id, name, gender, age, origin, personality, job_role, status,
+            id, world_id, name, gender, age, life_stage, origin, personality, job_role, status,
             trust, loyalty, goals_json, needs_json, skills_json, memories_json, secrets_json,
             portrait_key, joined_at_utc_ms, updated_at_utc_ms
-          ) VALUES(?,?,?,?,?,?,?,?,'ACTIVE',?,?,?,?,?,?,?,?,?,?)`,
+          ) VALUES(?,?,?,?,?,?,?,?,?,'ACTIVE',?,?,?,?,?,?,?,?,?,?)`,
         )
         .run(
           rid,
           worldId,
           r.name,
-          r.gender === 'female' ? 'female' : 'male',
-          Number(r.age),
+          rGender,
+          rAge,
+          computeLifeStage(rAge),
           r.origin,
           r.personality,
           r.default_role,
@@ -136,7 +212,7 @@ export function ensureStarterResidents(db: GameDatabase, worldId: string, nowUtc
           JSON.stringify(r.skills ?? {}),
           JSON.stringify(['Có mặt từ những ngày đầu củng cố Trạm 09']),
           JSON.stringify(r.secrets ?? []),
-          String(r.portrait_key ?? ''),
+          rPortrait,
           nowUtcMs,
           nowUtcMs,
         );
@@ -269,6 +345,9 @@ export function assignResidentRole(
       .prepare('SELECT * FROM residents WHERE id=? AND world_id=?')
       .get(residentId, worldId) as any;
     if (!resident) throw new Error('Không tìm thấy cư dân này tại Trạm 09.');
+    if (resident.status === 'DETAINED') {
+      throw new Error('Cư dân đang bị giam giữ — không thể phân công lao động hay bảo vệ cho tới khi mãn hạn hoặc được ân xá.');
+    }
     if (!['ACTIVE', 'INJURED'].includes(resident.status)) {
       throw new Error('Cư dân hiện không thể nhận phân công công việc.');
     }
@@ -592,11 +671,19 @@ export function runDailyResidentTick(
         }
       }
 
+      const nextPortrait = pickAgeGenderPortrait(
+        r.gender === 'female' ? 'female' : 'male',
+        nextAge,
+        nextStage,
+        r.portrait_key,
+        r.id,
+      );
+
       db.db
         .prepare(
           `UPDATE residents
            SET status=?, job_role=?, trust=?, loyalty=?, needs_json=?, memories_json=?,
-               age=?, life_stage=?, health=?, illness_state=?, illness_days=?, last_aged_day=?, updated_at_utc_ms=?
+               age=?, life_stage=?, portrait_key=?, health=?, illness_state=?, illness_days=?, last_aged_day=?, updated_at_utc_ms=?
            WHERE id=?`,
         )
         .run(
@@ -608,6 +695,7 @@ export function runDailyResidentTick(
           JSON.stringify(mems.slice(-6)),
           nextAge,
           nextStage,
+          nextPortrait,
           nextHealth,
           nextIllness,
           nextIllnessDays,
@@ -616,6 +704,9 @@ export function runDailyResidentTick(
           r.id,
         );
     }
+
+    // M17.1: Release any detainees whose sentence has expired
+    releaseExpiredDetainees(db, worldId, survivalDay, nowUtcMs);
 
     // M16 Family: Deliver due F2 babies, form PARTNER pairs, and evaluate pregnancy
     runFamilyLifecycleTick(db, worldId, survivalDay, nowUtcMs, anyStasis);
@@ -709,20 +800,25 @@ export function resolveWandererArrival(
         .prepare("SELECT id, personality FROM residents WHERE world_id=? AND status NOT IN ('DEAD','MURDERED','EXILED','LEFT','MISSING')")
         .all(worldId) as Array<{ id: string; personality: string }>;
 
+      const wGender: 'male' | 'female' = arrival.gender === 'female' ? 'female' : 'male';
+      const wAge = Number(arrival.age);
+      const wStage = computeLifeStage(wAge);
+      const wPortrait = pickAgeGenderPortrait(wGender, wAge, wStage, arrival.portrait_key, newResidentId);
       db.db
         .prepare(
           `INSERT INTO residents(
-            id, world_id, name, gender, age, origin, personality, job_role, status,
+            id, world_id, name, gender, age, life_stage, origin, personality, job_role, status,
             trust, loyalty, goals_json, needs_json, skills_json, memories_json, secrets_json,
             portrait_key, joined_at_utc_ms, updated_at_utc_ms
-          ) VALUES(?,?,?,?,?,?,?,?,'ACTIVE',68,65,?,?,?,?,?,?,?,?)`,
+          ) VALUES(?,?,?,?,?,?,?,?,?,'ACTIVE',68,65,?,?,?,?,?,?,?,?)`,
         )
         .run(
           newResidentId,
           worldId,
           arrival.name,
-          arrival.gender === 'female' ? 'female' : 'male',
-          Number(arrival.age),
+          wGender,
+          wAge,
+          wStage,
           arrival.origin,
           arrival.personality,
           arrival.suggested_role,
@@ -731,7 +827,7 @@ export function resolveWandererArrival(
           arrival.skills_json,
           JSON.stringify([`Được Trạm trưởng tiếp nhận vào Trạm 09`]),
           arrival.secrets_json,
-          arrival.portrait_key,
+          wPortrait,
           nowUtcMs,
           nowUtcMs,
         );
@@ -968,8 +1064,7 @@ export function deliverBabyF2(
   const gender: 'female' | 'male' = rng.int(0, 1, 'f2_gender', `${mother.id}:${survivalDay}`, seq) === 0 ? 'female' : 'male';
   const namePool = gender === 'female' ? F2_BABY_FEMALE : F2_BABY_MALE;
   const babyName = `${rng.pick(namePool, 'f2_name', `${mother.id}:${survivalDay}`, seq)} #${seq}`;
-  const portraitPool = gender === 'female' ? PORTRAIT_POOL_FEMALE : PORTRAIT_POOL_MALE;
-  const portraitKey = rng.pick(portraitPool, 'f2_portrait', `${mother.id}:${survivalDay}`, seq).key;
+  const portraitKey = 'child_infant';
   const babyId = `res-f2-${rng.uint32('f2_id', `${mother.id}:${nowUtcMs}`, seq).toString(16)}`;
   const fatherId = mother.pregnancy_partner_id ? String(mother.pregnancy_partner_id) : null;
   const parentIds = [mother.id, ...(fatherId ? [fatherId] : [])];
@@ -1062,7 +1157,7 @@ function runFamilyLifecycleTick(
   const rng = new DeterministicRng(worldSeedOf(db, worldId));
   const dayKey = new Date(nowUtcMs + 3_600_000).toISOString().slice(0, 10);
 
-  // 1) Deliver due pregnancies
+  // 1) Deliver due pregnancies (only ACTIVE/INJURED, never DETAINED)
   const dueMothers = db.db
     .prepare("SELECT * FROM residents WHERE world_id=? AND status IN ('ACTIVE','INJURED') AND is_pregnant=1 AND pregnancy_due_day<=?")
     .all(worldId, survivalDay) as any[];
@@ -1070,7 +1165,9 @@ function runFamilyLifecycleTick(
     deliverBabyF2(db, worldId, m, survivalDay, nowUtcMs);
   }
 
-  // 2) Upgrade strong adult bonds (affinity >= 35) to PARTNER
+  const bloodPairs = getBloodRelativePairs(db, worldId);
+
+  // 2) Upgrade strong adult bonds (affinity >= 35) to PARTNER — strictly age/gender/health gated
   const rels = db.db
     .prepare("SELECT * FROM resident_relationships WHERE world_id=? AND affinity>=35 AND relation_label NOT IN ('PARTNER','PARENT','CHILD')")
     .all(worldId) as any[];
@@ -1084,9 +1181,9 @@ function runFamilyLifecycleTick(
   }
   for (const rel of rels) {
     if (existingPartners.has(rel.resident_a_id) || existingPartners.has(rel.resident_b_id)) continue;
-    const a = db.db.prepare("SELECT id, life_stage, status FROM residents WHERE id=? AND status IN ('ACTIVE','INJURED')").get(rel.resident_a_id) as any;
-    const b = db.db.prepare("SELECT id, life_stage, status FROM residents WHERE id=? AND status IN ('ACTIVE','INJURED')").get(rel.resident_b_id) as any;
-    if (!a || !b || a.life_stage !== 'ADULT' || b.life_stage !== 'ADULT') continue;
+    const a = db.db.prepare('SELECT * FROM residents WHERE id=?').get(rel.resident_a_id) as any;
+    const b = db.db.prepare('SELECT * FROM residents WHERE id=?').get(rel.resident_b_id) as any;
+    if (!isEligibleCouple(a, b, bloodPairs)) continue;
     db.db
       .prepare("UPDATE resident_relationships SET relation_label='PARTNER', updated_at_utc_ms=? WHERE world_id=? AND resident_a_id=? AND resident_b_id=?")
       .run(nowUtcMs, worldId, rel.resident_a_id, rel.resident_b_id);
@@ -1106,11 +1203,11 @@ function runFamilyLifecycleTick(
     .prepare("SELECT resident_a_id, resident_b_id FROM resident_relationships WHERE world_id=? AND relation_label='PARTNER'")
     .all(worldId) as Array<{ resident_a_id: string; resident_b_id: string }>;
   for (const pair of allPartners) {
-    const ra = db.db.prepare("SELECT * FROM residents WHERE id=? AND status IN ('ACTIVE','INJURED') AND life_stage='ADULT'").get(pair.resident_a_id) as any;
-    const rb = db.db.prepare("SELECT * FROM residents WHERE id=? AND status IN ('ACTIVE','INJURED') AND life_stage='ADULT'").get(pair.resident_b_id) as any;
-    if (!ra || !rb) continue;
+    const ra = db.db.prepare('SELECT * FROM residents WHERE id=?').get(pair.resident_a_id) as any;
+    const rb = db.db.prepare('SELECT * FROM residents WHERE id=?').get(pair.resident_b_id) as any;
+    if (!isEligibleCouple(ra, rb, bloodPairs)) continue;
     if (ra.is_pregnant || rb.is_pregnant) continue;
-    const mother = ra.gender === 'female' ? ra : rb.gender === 'female' ? rb : ra;
+    const mother = ra.gender === 'female' ? ra : rb;
     const partner = mother.id === ra.id ? rb : ra;
     if (rng.int(1, 100, 'f2_preg_roll', `${dayKey}:${mother.id}`, 0) <= 18) {
       db.db
@@ -1184,15 +1281,114 @@ export function treatResidentIllness(
   });
 }
 
+export function releaseExpiredDetainees(
+  db: GameDatabase,
+  worldId: string,
+  survivalDay: number,
+  nowUtcMs: number,
+): number {
+  const due = db.db
+    .prepare(
+      "SELECT id, name, detained_until_day FROM residents WHERE world_id=? AND status='DETAINED' AND detained_until_day IS NOT NULL AND detained_until_day <= ?",
+    )
+    .all(worldId, survivalDay) as Array<{ id: string; name: string; detained_until_day: number }>;
+  if (due.length === 0) return 0;
+
+  return db.transaction(() => {
+    for (const r of due) {
+      db.db
+        .prepare("UPDATE residents SET status='ACTIVE', detained_until_day=NULL, updated_at_utc_ms=? WHERE id=? AND world_id=?")
+        .run(nowUtcMs, r.id, worldId);
+      addCharacterMemory(db, worldId, 'RESIDENT', r.id, {
+        text: `Mãn hạn giam giữ vào Ngày thứ ${survivalDay} và trở lại sinh hoạt tại Trạm 09.`,
+        core: false,
+        tag: 'detention_ended',
+        nowUtcMs,
+      });
+      new EventLedger(db).append({
+        worldId,
+        eventType: 'RESIDENT_DETENTION_ENDED',
+        actorType: 'SYSTEM',
+        occurredAtUtcMs: nowUtcMs,
+        seed: r.id,
+        summaryShort: `${r.name} đã mãn hạn giam giữ (Ngày thứ ${survivalDay}) và được phóng thích.`.slice(0, 140),
+        facts: { residentId: r.id, name: r.name, survivalDay },
+        outcome: {
+          status: 'ACTIVE',
+          telegraph_esp32: `TƯ PHÁP TRẠM 09 · MÃN HẠN\n${r.name} đã chấp hành xong án giam\nĐược trả về trạng thái Hoạt động`,
+        },
+        consequences: {},
+      });
+    }
+    return due.length;
+  });
+}
+
+export function pardonDetainedResident(
+  db: GameDatabase,
+  worldId: string,
+  residentId: string,
+  nowUtcMs: number,
+) {
+  return db.transaction(() => {
+    const r = db.db.prepare('SELECT * FROM residents WHERE id=? AND world_id=?').get(residentId, worldId) as any;
+    if (!r) throw new Error('Không tìm thấy cư dân này tại Trạm 09.');
+    if (r.status !== 'DETAINED') throw new Error('Cư dân này hiện không ở trong diện giam giữ.');
+
+    const { survivalDay } = getSurvivalDay(db, worldId, nowUtcMs);
+    db.db
+      .prepare("UPDATE residents SET status='ACTIVE', detained_until_day=NULL, trust=MIN(100, trust+8), loyalty=MIN(100, loyalty+5), updated_at_utc_ms=? WHERE id=? AND world_id=?")
+      .run(nowUtcMs, residentId, worldId);
+
+    addCharacterMemory(db, worldId, 'RESIDENT', residentId, {
+      text: `Được Trạm trưởng ân xá phóng thích sớm vào Ngày thứ ${survivalDay}.`,
+      core: false,
+      tag: 'pardoned',
+      nowUtcMs,
+    });
+    recordPerceptionDecision(db, worldId, 'RESIDENT_PARDONED', { subjectName: r.name }, nowUtcMs);
+    new EventLedger(db).append({
+      worldId,
+      eventType: 'RESIDENT_PARDONED',
+      actorType: 'COMMANDER',
+      occurredAtUtcMs: nowUtcMs,
+      seed: residentId,
+      summaryShort: `Ân xá phóng thích sớm ${r.name} khỏi khoang biệt giam.`.slice(0, 140),
+      facts: { residentId, name: r.name, survivalDay },
+      outcome: { status: 'ACTIVE' },
+      consequences: { trustDelta: 8 },
+      leadershipTags: ['HUMANE'],
+    });
+    return { residentId, name: r.name, status: 'ACTIVE', survivalDay };
+  });
+}
+
 export function adminPairAndPregnant(db: GameDatabase, worldId: string, nowUtcMs: number) {
   return db.transaction(() => {
     const { survivalDay } = getSurvivalDay(db, worldId, nowUtcMs);
-    const adults = db.db
-      .prepare("SELECT * FROM residents WHERE world_id=? AND status IN ('ACTIVE','INJURED') AND life_stage='ADULT' ORDER BY joined_at_utc_ms ASC")
+    const activeAdults = db.db
+      .prepare("SELECT * FROM residents WHERE world_id=? AND status='ACTIVE' AND illness_state='NONE' ORDER BY joined_at_utc_ms ASC")
       .all(worldId) as any[];
-    if (adults.length < 2) throw new Error('Cần ít nhất 2 cư dân trưởng thành để kết đôi.');
-    const female = adults.find((r) => r.gender === 'female' && !r.is_pregnant) ?? adults[0]!;
-    const partner = adults.find((r) => r.id !== female.id && r.gender !== female.gender) ?? adults.find((r) => r.id !== female.id)!;
+    const bloodPairs = getBloodRelativePairs(db, worldId);
+
+    let female: any = null;
+    let partner: any = null;
+    for (const f of activeAdults) {
+      if (f.gender !== 'female' || f.is_pregnant) continue;
+      for (const m of activeAdults) {
+        if (isEligibleCouple(f, m, bloodPairs)) {
+          female = f;
+          partner = m;
+          break;
+        }
+      }
+      if (female && partner) break;
+    }
+
+    if (!female || !partner) {
+      throw new Error('Không có cặp đôi Nam/Nữ khỏe mạnh trong độ tuổi sinh sản (Nữ 18–50t, Nam 18–58t, chênh lệch ≤20t) để kết đôi.');
+    }
+
     const [ra, rb] = pairOrder(female.id, partner.id);
     db.db
       .prepare(
@@ -1224,9 +1420,16 @@ export function adminAdvanceBirthOrMature(db: GameDatabase, worldId: string, now
     if (child) {
       const mems = jsonParse<string[]>(child.memories_json, []);
       mems.push(`Trưởng thành tại Trạm 09 (Thế hệ F2 · Ngày thứ ${survivalDay})`);
+      const adultPortrait = pickAgeGenderPortrait(
+        child.gender === 'female' ? 'female' : 'male',
+        18,
+        'ADULT',
+        null,
+        child.id,
+      );
       db.db
-        .prepare("UPDATE residents SET age=18, life_stage='ADULT', job_role='FARM_WATER', memories_json=?, updated_at_utc_ms=? WHERE id=?")
-        .run(JSON.stringify(mems.slice(-6)), nowUtcMs, child.id);
+        .prepare("UPDATE residents SET age=18, life_stage='ADULT', portrait_key=?, job_role='FARM_WATER', memories_json=?, updated_at_utc_ms=? WHERE id=?")
+        .run(adultPortrait, JSON.stringify(mems.slice(-6)), nowUtcMs, child.id);
       return { action: 'MATURED', resident_id: child.id, name: child.name, life_stage: 'ADULT' };
     }
     // No pregnant mother or child -> pair + deliver immediately for 1-click QA
@@ -1251,10 +1454,17 @@ export function adminTriggerIllnessOrAge(
     if (mode === 'AGE') {
       const nextAge = Math.min(82, Number(target.age) + 25);
       const nextStage = computeLifeStage(nextAge);
+      const nextPortrait = pickAgeGenderPortrait(
+        target.gender === 'female' ? 'female' : 'male',
+        nextAge,
+        nextStage,
+        target.portrait_key,
+        target.id,
+      );
       db.db
-        .prepare('UPDATE residents SET age=?, life_stage=?, updated_at_utc_ms=? WHERE id=?')
-        .run(nextAge, nextStage, nowUtcMs, target.id);
-      return { resident_id: target.id, name: target.name, age: nextAge, life_stage: nextStage };
+        .prepare('UPDATE residents SET age=?, life_stage=?, portrait_key=?, updated_at_utc_ms=? WHERE id=?')
+        .run(nextAge, nextStage, nextPortrait, nowUtcMs, target.id);
+      return { resident_id: target.id, name: target.name, age: nextAge, life_stage: nextStage, portrait_key: nextPortrait };
     }
     const nextHealth = mode === 'CRITICAL' ? 30 : 55;
     db.db
@@ -1264,37 +1474,73 @@ export function adminTriggerIllnessOrAge(
   });
 }
 
+const DEPARTED_STATUS_VI: Record<string, string> = {
+  DEAD: 'Đã mất',
+  MURDERED: 'Bị sát hại',
+  EXILED: 'Trục xuất',
+  LEFT: 'Đã rời',
+  MISSING: 'Mất tích',
+};
+
 export function getCommunityState(db: GameDatabase, worldId: string, simNow: number) {
+  const { survivalDay } = getSurvivalDay(db, worldId, simNow);
   const allResidents = (
     db.db
       .prepare('SELECT * FROM residents WHERE world_id=? ORDER BY joined_at_utc_ms ASC, id ASC')
       .all(worldId) as any[]
-  ).map((r) => ({
-    ...r,
-    life_stage: r.life_stage || computeLifeStage(Number(r.age ?? 30)),
-    health: Number(r.health ?? 100),
-    illness_state: r.illness_state || 'NONE',
-    is_pregnant: Boolean(r.is_pregnant),
-    parent_ids: jsonParse<string[]>(r.parent_ids_json, []),
-    birth_traits: jsonParse<string[]>(r.birth_traits_json, []),
-    goals: jsonParse<string[]>(r.goals_json, []),
-    needs: jsonParse<{ rest: number; safety: number; supply: number }>(r.needs_json, {
-      rest: 80,
-      safety: 75,
-      supply: 80,
-    }),
-    skills: jsonParse<Record<string, number>>(r.skills_json, {}),
-    memories: normalizeMemoryList(r.memories_json).map((m) => m.text),
-    memory_entries: normalizeMemoryList(r.memories_json),
-    has_secrets: jsonParse<string[]>(r.secrets_json, []).length > 0,
-  }));
+  ).map((r) => {
+    const age = Number(r.age ?? 30);
+    const gender: 'male' | 'female' = r.gender === 'female' ? 'female' : 'male';
+    const lifeStage: LifeStage = (r.life_stage as LifeStage) || computeLifeStage(age);
+    const portraitKey = pickAgeGenderPortrait(gender, age, lifeStage, r.portrait_key, r.id);
+    const detainedUntilDay = r.detained_until_day !== null && r.detained_until_day !== undefined ? Number(r.detained_until_day) : null;
+    const detainedDaysRemaining =
+      r.status === 'DETAINED' && detainedUntilDay !== null ? Math.max(0, detainedUntilDay - survivalDay) : null;
+    return {
+      ...r,
+      age,
+      gender,
+      life_stage: lifeStage,
+      portrait_key: portraitKey,
+      detained_until_day: detainedUntilDay,
+      detained_days_remaining: detainedDaysRemaining,
+      health: Number(r.health ?? 100),
+      illness_state: r.illness_state || 'NONE',
+      is_pregnant: Boolean(r.is_pregnant),
+      parent_ids: jsonParse<string[]>(r.parent_ids_json, []),
+      birth_traits: jsonParse<string[]>(r.birth_traits_json, []),
+      goals: jsonParse<string[]>(r.goals_json, []),
+      needs: jsonParse<{ rest: number; safety: number; supply: number }>(r.needs_json, {
+        rest: 80,
+        safety: 75,
+        supply: 80,
+      }),
+      skills: jsonParse<Record<string, number>>(r.skills_json, {}),
+      memories: normalizeMemoryList(r.memories_json).map((m) => m.text),
+      memory_entries: normalizeMemoryList(r.memories_json),
+      has_secrets: jsonParse<string[]>(r.secrets_json, []).length > 0,
+    };
+  });
   const residents = allResidents.filter((r) => !DEPARTED_SET.has(String(r.status)));
   const departed_residents = allResidents.filter((r) => DEPARTED_SET.has(String(r.status)));
   const ill_residents = residents.filter((r) => r.illness_state === 'SICK' || r.illness_state === 'CRITICAL');
 
-  const relationships = db.db
-    .prepare('SELECT * FROM resident_relationships WHERE world_id=? ORDER BY ABS(affinity) DESC')
-    .all(worldId) as any[];
+  // Build clean display name map covering BOTH living and departed residents so raw IDs (res-...) NEVER leak to UI
+  const resident_name_map: Record<string, string> = {};
+  for (const r of allResidents) {
+    const depLabel = DEPARTED_STATUS_VI[String(r.status)];
+    resident_name_map[r.id] = depLabel ? `${r.name} (${depLabel})` : String(r.name);
+  }
+
+  const relationships = (
+    db.db
+      .prepare('SELECT * FROM resident_relationships WHERE world_id=? ORDER BY ABS(affinity) DESC')
+      .all(worldId) as any[]
+  ).map((rel) => ({
+    ...rel,
+    resident_a_name: resident_name_map[rel.resident_a_id] || rel.resident_a_id,
+    resident_b_name: resident_name_map[rel.resident_b_id] || rel.resident_b_id,
+  }));
 
   const pendingWanderers = (
     db.db
@@ -1302,6 +1548,13 @@ export function getCommunityState(db: GameDatabase, worldId: string, simNow: num
       .all(worldId, simNow) as any[]
   ).map((w) => ({
     ...w,
+    portrait_key: pickAgeGenderPortrait(
+      w.gender === 'female' ? 'female' : 'male',
+      Number(w.age ?? 30),
+      computeLifeStage(Number(w.age ?? 30)),
+      w.portrait_key,
+      w.id,
+    ),
     skills: jsonParse<Record<string, number>>(w.skills_json, {}),
     goals: jsonParse<string[]>(w.goals_json, []),
     gift_items: jsonParse<Record<string, number>>(w.gift_items_json, {}),
@@ -1316,6 +1569,7 @@ export function getCommunityState(db: GameDatabase, worldId: string, simNow: num
     departed_residents,
     ill_residents,
     relationships,
+    resident_name_map,
     capacity: cap.capacity,
     unlimited_capacity: cap.unlimited,
     base_capacity: cap.baseCapacity,

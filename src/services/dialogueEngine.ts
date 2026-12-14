@@ -110,9 +110,12 @@ function resolveTargetMeta(
 
   if (sessionType === 'RESIDENT_CHAT') {
     const res = db.db
-      .prepare("SELECT id, name, job_role FROM residents WHERE id=? AND world_id=? AND status IN ('ACTIVE','INJURED','DETAINED')")
+      .prepare("SELECT id, name, job_role, age, life_stage FROM residents WHERE id=? AND world_id=? AND status IN ('ACTIVE','INJURED','DETAINED')")
       .get(targetId, worldId) as any;
     if (!res) throw new Error('Không tìm thấy cư dân khả dụng để trò chuyện.');
+    if (Number(res.age ?? 30) < 5 || res.life_stage === 'INFANT') {
+      throw new Error('Trẻ nhỏ dưới 5 tuổi chưa thể đối thoại.');
+    }
     return {
       targetType: 'RESIDENT',
       targetName: String(res.name),

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { formatCountdown, formatRealRemaining } from '../hooks/useLiveSimNow';
 import { SketchFrame } from './SketchFrame';
+import { resolvePortraitUrl } from '../assets/resolver';
 import type { DialogueOpenRequest } from './DialogueModal';
 
 interface InvestigationPanelProps {
@@ -35,13 +36,13 @@ function resolveCrimeSceneArt(activeCase: any): { category: 'crimes' | 'building
 const STANDARD_SENTENCE_OPTIONS = [
   { id: 'WARNING', label: 'Cảnh cáo', hint: 'Nhắc nhở công khai, giữ nguyên nhân lực.' },
   { id: 'RESTITUTION', label: 'Bồi thường', hint: 'Khắc phục hậu quả và lao động công ích.' },
-  { id: 'DETAIN', label: 'Giam giữ', hint: 'Đình chỉ công việc tại khoang biệt giam.' },
+  { id: 'DETAIN', label: 'Giam giữ (5 ngày)', hint: 'Đình chỉ công việc tại khoang biệt giam 5 ngày sinh tồn (có thể ân xá sớm).' },
   { id: 'EXILE', label: 'Trục xuất', hint: 'Rời khỏi Trạm 09 vĩnh viễn.' },
   { id: 'DISMISS_CASE', label: 'Khép án', hint: 'Chưa đủ chứng cứ, không buộc tội ai.' },
 ] as const;
 
 const MURDER_SENTENCE_OPTIONS = [
-  { id: 'DETAIN', label: 'Giam giữ biệt lập', hint: 'Biệt giam vô thời hạn tại khoang cách ly Trạm 09.' },
+  { id: 'DETAIN', label: 'Biệt giam (7 ngày)', hint: 'Biệt giam 7 ngày sinh tồn tại khoang cách ly Trạm 09 (có thể ân xá sớm).' },
   { id: 'EXILE', label: 'Trục xuất khỏi Trạm', hint: 'Tước quyền trú ẩn và đuổi khỏi Trạm 09 vĩnh viễn.' },
   { id: 'EXECUTE', label: 'Xử tử / Đuổi vào tử địa', hint: 'Bản án khắc nghiệt nhất — răn đe tuyệt đối nhưng tăng sợ hãi.' },
   { id: 'DISMISS_CASE', label: 'Khép án (Chưa đủ chứng cứ)', hint: 'Chưa đủ chứng cứ buộc tội; cộng đồng tiếp tục bất an.' },
@@ -136,7 +137,7 @@ export function InvestigationPanel({
                   <div className="justice-victim-chip">
                     <img
                       className="conflict-person-avatar"
-                      src={`/assets/sketches/scavengers/${victimResident.portrait_key || 'diverse_01'}.webp`}
+                      src={resolvePortraitUrl(victimResident.portrait_key, 'diverse_01')}
                       alt={victimResident.name}
                     />
                     <span>
@@ -306,7 +307,7 @@ export function InvestigationPanel({
                     >
                       <img
                         className="conflict-person-avatar"
-                        src={`/assets/sketches/scavengers/${getPortrait(s)}.webp`}
+                        src={resolvePortraitUrl(getPortrait(s), 'diverse_01')}
                         alt=""
                         loading="lazy"
                       />

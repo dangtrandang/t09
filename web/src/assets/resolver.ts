@@ -3,6 +3,7 @@ export type SketchCategory =
   | 'backgrounds'
   | 'zones'
   | 'scavengers'
+  | 'residents'
   | 'npcs'
   | 'threats'
   | 'bestiary'
@@ -44,6 +45,7 @@ const KNOWN_SKETCHES: Record<SketchCategory, ReadonlySet<string>> = {
     'diverse_09',
     'diverse_10',
   ]),
+  residents: new Set(['elder_male', 'elder_female', 'child_infant', 'child_older']),
   npcs: new Set([
     'old_hung',
     'dr_mai',
@@ -107,6 +109,9 @@ export function getSketchCandidates(
   if (known.has(id)) {
     return [sketchUrl(category, id)];
   }
+  if (category === 'scavengers' && KNOWN_SKETCHES.residents.has(id)) {
+    return [sketchUrl('residents', id)];
+  }
   if (category === 'buildings' && id === 'command_core') {
     return [sketchUrl('station', 'command_desk')];
   }
@@ -126,8 +131,19 @@ export function getPrimarySketchPath(category: SketchCategory, id: string): stri
   return `${category}/${id}.webp`;
 }
 
+export function resolvePortraitUrl(portraitKey: string | null | undefined, fallbackId = 'diverse_01'): string {
+  const id = String(portraitKey || fallbackId).trim() || fallbackId;
+  if (KNOWN_SKETCHES.residents.has(id)) {
+    return sketchUrl('residents', id);
+  }
+  if (KNOWN_SKETCHES.scavengers.has(id)) {
+    return sketchUrl('scavengers', id);
+  }
+  return sketchUrl('scavengers', fallbackId);
+}
+
 export function getAspectClass(category: SketchCategory): 'banner' | 'portrait' | 'landscape' {
   if (category === 'station' || category === 'backgrounds') return 'banner';
-  if (category === 'scavengers' || category === 'npcs') return 'portrait';
+  if (category === 'scavengers' || category === 'residents' || category === 'npcs') return 'portrait';
   return 'landscape';
 }
