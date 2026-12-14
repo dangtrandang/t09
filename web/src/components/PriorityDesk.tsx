@@ -84,6 +84,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
   const toggleBag = (id: string) => setOpenBags(prev => ({ ...prev, [id]: !prev[id] }));
 
   const ultimatums: any[] = pending.ultimatums ?? [];
+  const illResidents: any[] = pending.ill_residents ?? [];
   const crises: any[] = pending.crises ?? [];
   const waitingOrders: any[] = pending.waiting_orders ?? [];
   const pendingDebriefs: any[] = pending.pending_debriefs ?? [];
@@ -118,6 +119,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
 
   const hasUrgent =
     ultimatums.length > 0 ||
+    illResidents.length > 0 ||
     crises.length > 0 ||
     waitingOrders.length > 0 ||
     pendingDebriefs.length > 0 ||
@@ -136,6 +138,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
         <h2>Khay Việc Cần Ký</h2>
         <span className="count-badge">
           {ultimatums.length +
+            illResidents.length +
             crises.length +
             waitingOrders.length +
             pendingDebriefs.length +
@@ -207,6 +210,64 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                       </div>
                     );
                   })}
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {illResidents.length > 0 && (
+        <section className="priority-group illness-alerts" aria-label="Cảnh báo y tế cư dân">
+          <div className="group-title is-danger">Y TẾ · CƯ DÂN LÂM BỆNH ({illResidents.length})</div>
+          {illResidents.map((ir: any) => {
+            const medHave = Number((data.inventory ?? []).find((i: any) => i.item_id === 'herbal_medkit')?.quantity ?? 0);
+            const detoxHave = Number((data.inventory ?? []).find((i: any) => i.item_id === 'rad_detox')?.quantity ?? 0);
+            const reqKey = `pq-treat-${ir.id}`;
+            return (
+              <article key={ir.id} className="desk-slip illness-alert-card">
+                <div className="card-head">
+                  <h3>{ir.name} ({ir.age}t)</h3>
+                  <span className={`stamp ${ir.illness_state === 'CRITICAL' ? 'stamp-danger' : 'stamp-warn'}`}>
+                    {ir.illness_state === 'CRITICAL' ? 'NGUY KỊCH' : 'LÂM BỆNH'}
+                  </span>
+                </div>
+                <p className="meta-line">
+                  Sức khỏe: <strong>{ir.health ?? 50}/100</strong> · {ir.illness_state === 'CRITICAL' ? 'Có nguy cơ tử vong nếu bỏ mặc sang ngày kế tiếp!' : 'Cần điều trị sớm tránh chuyển nặng.'}
+                </p>
+                <div className="inline-actions" style={{ marginTop: 6 }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={medHave < 1 || busyKey === reqKey}
+                    onClick={() =>
+                      void onAction(
+                        reqKey,
+                        `/api/actions/residents/${ir.id}/treat`,
+                        { itemId: 'herbal_medkit' },
+                        `Đã điều trị khỏi bệnh cho ${ir.name}.`,
+                      )
+                    }
+                  >
+                    Điều trị (-Bộ sơ cứu · có {medHave})
+                  </button>
+                  {detoxHave > 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={busyKey === reqKey}
+                      onClick={() =>
+                        void onAction(
+                          reqKey,
+                          `/api/actions/residents/${ir.id}/treat`,
+                          { itemId: 'rad_detox' },
+                          `Đã giải xạ & điều trị cho ${ir.name}.`,
+                        )
+                      }
+                    >
+                      Thuốc giải xạ ({detoxHave})
+                    </button>
+                  )}
                 </div>
               </article>
             );

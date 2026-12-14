@@ -195,6 +195,7 @@ function App() {
   const pq = data.priority_queue;
   const urgentCount =
     (pq.ultimatums?.length ?? 0) +
+    (pq.ill_residents?.length ?? 0) +
     (pq.crises?.length ?? 0) +
     (pq.waiting_orders?.length ?? 0) +
     (pq.pending_debriefs?.length ?? 0) +

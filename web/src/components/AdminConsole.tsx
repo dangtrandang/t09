@@ -552,6 +552,42 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
           >
             Trust/Loyalty dân → 75%
           </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              callAdmin('m16-pair', '/api/admin/lifecycle/pair-pregnant', {}, 'Đã kết đôi Bạn đời (PARTNER) & kích hoạt mang thai (dự sinh +3 ngày).')
+            }
+          >
+            Thúc đẩy Kết đôi &amp; Mang thai
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              callAdmin('m16-birth', '/api/admin/lifecycle/advance-birth', {}, 'Đã sinh bé F2 / hoặc cho trẻ F2 trưởng thành ngay!')
+            }
+          >
+            Đẻ con / Trẻ F2 trưởng thành ngay
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              callAdmin('m16-ill', '/api/admin/lifecycle/trigger-illness', { mode: 'CRITICAL' }, 'Đã gây bệnh nặng (CRITICAL) cho 1 cư dân để kiểm thử.')
+            }
+          >
+            Gây bệnh nặng (CRITICAL)
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              callAdmin('m16-age', '/api/admin/lifecycle/trigger-illness', { mode: 'AGE' }, 'Đã lão hóa thử nghiệm +25 tuổi cho 1 cư dân.')
+            }
+          >
+            Lão hóa cư dân (+25 tuổi)
+          </button>
         </div>
 
         <div className="spawn-row">

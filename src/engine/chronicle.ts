@@ -52,6 +52,10 @@ const ALLOWED_CHRONICLE_EVENTS = new Set<string>([
   'WANDERER_RESOLVED',
   'INTERNAL_CONFLICT_RESOLVED',
   'RESIDENT_LIFECYCLE_CHANGED',
+  'RESIDENT_F2_BORN',
+  'RESIDENT_F2_MATURED',
+  'RESIDENT_ILLNESS_CRITICAL',
+  'RESIDENT_TREATED',
   'CRISIS_RESOLVED',
   'SCAVENGER_DISCHARGED',
   'SCAVENGER_AWAKENED',
@@ -130,7 +134,7 @@ function classifyEvent(eventType: string): ChronicleCategory {
   if (['CRIME_VERDICT_CORRECT', 'CRIME_VERDICT_WRONGFUL', 'CRIME_CASE_DISMISSED', 'CRIME_CASE_COLD', 'CRIME_CASE_OPENED'].includes(eventType)) {
     return 'JUSTICE';
   }
-  if (['WANDERER_RESOLVED', 'INTERNAL_CONFLICT_RESOLVED', 'RESIDENT_LIFECYCLE_CHANGED'].includes(eventType)) {
+  if (['WANDERER_RESOLVED', 'INTERNAL_CONFLICT_RESOLVED', 'RESIDENT_LIFECYCLE_CHANGED', 'RESIDENT_F2_BORN', 'RESIDENT_F2_MATURED', 'RESIDENT_ILLNESS_CRITICAL', 'RESIDENT_TREATED'].includes(eventType)) {
     return 'SOCIETY';
   }
   if (['CRISIS_RESOLVED'].includes(eventType)) {
@@ -257,6 +261,22 @@ function formatChronicleEntry(row: any, startedAtUtcMs: number): ChronicleEntry 
     }
     if (facts.nextStatus === 'MURDERED') consequences.push('Bất mãn +14%');
     else if (facts.nextStatus === 'DEAD') consequences.push('Bất mãn +10%');
+  } else if (type === 'RESIDENT_F2_BORN') {
+    incident = `Thế hệ F2 chào đời tại Trạm 09: ${facts.babyName || 'Em bé mới'}`;
+    decision = `Đón nhận thành viên mới (con của ${facts.motherName || 'cư dân'})`;
+    consequences.push('Bất mãn -5%', `Trẻ sẽ trưởng thành vào Ngày thứ ${outcome.maturesAtDay ?? day + 5}`);
+  } else if (type === 'RESIDENT_F2_MATURED') {
+    incident = `Thế hệ F2 trưởng thành: ${facts.name || 'Cư dân trẻ'}`;
+    decision = 'Gia nhập lực lượng lao động Trạm 09 với nội tại Sinh trong Boong-ke';
+    consequences.push('Có thể phân công sản xuất & kháng xạ tự nhiên');
+  } else if (type === 'RESIDENT_ILLNESS_CRITICAL') {
+    incident = `Cảnh báo y tế: ${facts.name || 'Cư dân'} trở bệnh nguy kịch`;
+    decision = 'Đang chờ Trạm trưởng cấp thuốc điều trị';
+    consequences.push(`Sức khỏe còn ${facts.health ?? 30}/100 — nguy cơ tử vong nếu bỏ mặc`);
+  } else if (type === 'RESIDENT_TREATED') {
+    incident = `Điều trị y tế cho ${facts.name || 'Cư dân'}`;
+    decision = `Cấp ${supplyItemLabel(String(facts.itemId || 'herbal_medkit'))} cứu chữa kịp thời`;
+    consequences.push(`Hồi phục sức khỏe (${outcome.health ?? 85}/100), Niềm tin +6`);
   } else if (type === 'BUILDING_BUILT' || type === 'BUILDING_UPGRADE_COMPLETED') {
     const bName = buildingName(String(facts.buildingId || ''));
     incident = type === 'BUILDING_BUILT' ? `Khởi công công trình mới: ${bName}` : `Hoàn tất nâng cấp ${bName}`;

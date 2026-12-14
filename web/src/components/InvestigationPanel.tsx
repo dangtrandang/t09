@@ -57,6 +57,7 @@ export function InvestigationPanel({
   const sentenceOptions = isMurderCase ? MURDER_SENTENCE_OPTIONS : STANDARD_SENTENCE_OPTIONS;
   const [accusedId, setAccusedId] = useState<string>(suspects[0]?.resident_id ?? '');
   const [sentence, setSentence] = useState<string>(isMurderCase ? 'DETAIN' : 'RESTITUTION');
+  const [selectedArchiveCase, setSelectedArchiveCase] = useState<any | null>(null);
 
   const portraitByResidentId = new Map<string, string>();
   const portraitByResidentName = new Map<string, string>();
@@ -314,6 +315,7 @@ export function InvestigationPanel({
       {closedCases.length > 0 && (
         <section className="dossier-sheet justice-archive">
           <h3>Án đã khép ({closedCases.length})</h3>
+          <p className="meta-line">Bấm vào từng vụ án để mở Hồ sơ Lưu trữ (vật chứng, lời khai &amp; sự thật vụ án).</p>
           <div className="justice-archive-list">
             {closedCases.map((cc: any) => {
               const stampCls =
@@ -331,17 +333,127 @@ export function InvestigationPanel({
                       ? 'ÁN TREO (72H)'
                       : 'KHÉP ÁN';
               return (
-                <article className="inv-card" key={cc.id}>
+                <article
+                  className="inv-card is-clickable-archive"
+                  key={cc.id}
+                  onClick={() => setSelectedArchiveCase(cc)}
+                >
                   <div className="card-head">
                     <strong>{cc.title}</strong>
                     <span className={`stamp ${stampCls}`}>{stampText}</span>
                   </div>
                   <p className="meta-line">{cc.verdict?.summary || cc.summary}</p>
+                  <div className="inline-actions" style={{ marginTop: 6 }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedArchiveCase(cc);
+                      }}
+                    >
+                      Xem hồ sơ lưu trữ →
+                    </button>
+                  </div>
                 </article>
               );
             })}
           </div>
         </section>
+      )}
+
+      {selectedArchiveCase && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Hồ sơ Vụ án Lưu trữ"
+          onClick={() => setSelectedArchiveCase(null)}
+        >
+          <div className="modal-card closed-case-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <div>
+                <span className="stamp">HỒ SƠ LƯU TRỮ TƯ PHÁP</span>
+                <h3>{selectedArchiveCase.title}</h3>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setSelectedArchiveCase(null)}
+                aria-label="Đóng hồ sơ"
+              >
+                Đóng ×
+              </button>
+            </div>
+            {(() => {
+              const art = resolveCrimeSceneArt(selectedArchiveCase);
+              const truth = selectedArchiveCase.archive_truth;
+              const verdict = selectedArchiveCase.verdict;
+              return (
+                <div className="closed-case-body">
+                  <div className="justice-scene-banner">
+                    <SketchFrame
+                      category={art.category}
+                      id={art.id}
+                      fallbackId="sabotage_theft"
+                      title={selectedArchiveCase.title}
+                      subtitle={art.label}
+                      eager
+                    />
+                  </div>
+                  <p>{selectedArchiveCase.summary}</p>
+                  {selectedArchiveCase.victim_name && (
+                    <p className="meta-line"><strong>Nạn nhân / Mục tiêu:</strong> {selectedArchiveCase.victim_name}</p>
+                  )}
+
+                  <div className="archive-block">
+                    <h4>Phán quyết &amp; Sự thật Vụ án</h4>
+                    <p><strong>Kết quả:</strong> {verdict?.summary || 'Đã khép hồ sơ.'}</p>
+                    {verdict?.sentence_label && (
+                      <p><strong>Mức án đã tuyên:</strong> {verdict.sentence_label}</p>
+                    )}
+                    {truth && (
+                      <div className="archive-truth-box">
+                        <p><strong>Hung thủ thực sự:</strong> {truth.culprit_name}</p>
+                        <p><strong>Động cơ:</strong> {truth.motive}</p>
+                        <p><strong>Thủ đoạn:</strong> {truth.method}</p>
+                        {truth.contradictions?.[0]?.explanation && (
+                          <p><strong>Mấu chốt phá án:</strong> {truth.contradictions[0].explanation}</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {(selectedArchiveCase.evidence ?? []).length > 0 && (
+                    <div className="archive-block">
+                      <h4>Vật chứng thu thập</h4>
+                      <ul>
+                        {selectedArchiveCase.evidence.map((ev: any) => (
+                          <li key={ev.id}>
+                            <strong>{ev.title}</strong> ({ev.location}): {ev.detail || 'Chưa giám định trước khi khép án.'}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {(selectedArchiveCase.interviews ?? []).length > 0 && (
+                    <div className="archive-block">
+                      <h4>Lời khai nhân chứng đã ghi nhận</h4>
+                      <ul>
+                        {selectedArchiveCase.interviews.map((iv: any) => (
+                          <li key={iv.resident_id}>
+                            <strong>{iv.resident_name}</strong> ({iv.role}): {iv.statement_text}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+        </div>
       )}
     </div>
   );

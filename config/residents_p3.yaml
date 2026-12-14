@@ -18,7 +18,7 @@ roles:
     summary: "Tiết kiệm +1 Nước & +1 Lương thực/ngày (tối đa +2 mỗi loại)"
   FARM_WATER:
     name: "Vườn & Máy lọc"
-    summary: "+2 Nước & +2 Lương thực/ngày khi hệ thống không Tê liệt"
+    summary: "+2 Nước & +2 Lương thực/ngày khi hệ thống còn Điện & Nước"
   GUARD:
     name: "Trạm Gác Cửa Hầm"
     summary: "Tăng lực lượng thủ Trạm 2 lớp, giảm áp lực đe dọa & củng cố Phòng thủ"
@@ -63,7 +63,7 @@ starter_residents:
     trust: 56
     loyalty: 55
     portrait_key: "diverse_06"
-    goals: ["Giữ kho vật tư đủ dự phòng ít nhất 3 ngày không bị Tê liệt"]
+    goals: ["Giữ kho vật tư đủ dự phòng ít nhất 3 ngày không bị cạn kiệt"]
     skills: { LOGISTICS: 3, MAINTENANCE: 1 }
     secrets: ["Từng giữ một mã kho cũ có liên hệ với thương lái chợ đen vùng cảng"]
   - id: "res-sau-tuong"

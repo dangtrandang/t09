@@ -1408,8 +1408,20 @@ export function ActivityDossier({
                 NEUTRAL: 'Bình thường',
                 TENSE: 'Căng thẳng',
                 RIVAL: 'Đối đầu',
+                PARTNER: 'Bạn đời',
+                PARENT: 'Cha / Mẹ',
+                CHILD: 'Con cái',
+              };
+              const lifeStageLabels: Record<string, string> = {
+                INFANT: 'Trẻ nhỏ',
+                CHILD: 'Thiếu niên',
+                ADULT: 'Trưởng thành',
+                ELDER: 'Cao tuổi',
               };
               const resNameById = new Map<string, string>(residentsList.map((r: any) => [r.id, r.name]));
+              const medkitHave = inventoryMap.get('herbal_medkit') ?? 0;
+              const detoxHave = inventoryMap.get('rad_detox') ?? 0;
+              const worldUnrest = Number(data.world?.unrest ?? 0);
               return (
                 <section className="residents-section" aria-label="Cư dân boong-ke Trạm 09">
                   <div className="residents-summary dossier-sheet">
@@ -1417,10 +1429,12 @@ export function ActivityDossier({
                       <div>
                         <h3>Cộng đồng Boong-ke Trạm 09</h3>
                         <p className="meta-line">
-                          Sĩ số: <strong>{community.living_count}/{community.capacity}</strong> chỗ ở (Xây/nâng Khu Trú Ẩn Dân Cư Cấp 1–10, tối đa 72 cư dân · tỷ lệ 1:3) · Bảo vệ thủ Trạm: <strong>{community.assigned_guard_count}</strong>
+                          Sĩ số: <strong>{community.living_count}/{community.capacity}</strong> chỗ ở (Trưởng thành: <strong>{bonuses.adultCount ?? community.living_count}</strong> · Trẻ F2: <strong>{bonuses.childCount ?? 0}</strong>) · Bảo vệ thủ Trạm: <strong>{community.assigned_guard_count}</strong>
                         </p>
                       </div>
-                      <span className="status-tag is-ok">RealChill · An toàn offline</span>
+                      <span className={`status-tag ${worldUnrest >= 70 ? 'is-danger' : worldUnrest >= 35 ? 'is-warn' : 'is-ok'}`}>
+                        {worldUnrest >= 70 ? `Báo động · Bất mãn ${worldUnrest}%` : worldUnrest >= 35 ? `Bất ổn · Bất mãn ${worldUnrest}%` : `Ổn định · Bất mãn ${worldUnrest}%`}
+                      </span>
                     </div>
                     <div className="residents-bonus-chips">
                       <span className="bonus-chip">Điện +{bonuses.maintenancePowerBonus ?? 0}/ngày</span>
@@ -1438,70 +1452,140 @@ export function ActivityDossier({
                     {residentsList.map((r: any) => {
                       const myRels = rels
                         .filter((rel: any) => rel.resident_a_id === r.id || rel.resident_b_id === r.id)
-                        .slice(0, 2)
+                        .slice(0, 3)
                         .map((rel: any) => {
                           const otherId = rel.resident_a_id === r.id ? rel.resident_b_id : rel.resident_a_id;
                           return `${resNameById.get(otherId) || otherId} (${relLabels[rel.relation_label] || rel.relation_label})`;
                         });
                       const busyId = `assign-res-${r.id}`;
+                      const isChild = r.life_stage === 'INFANT' || r.life_stage === 'CHILD';
+                      const isSick = r.illness_state === 'SICK' || r.illness_state === 'CRITICAL';
+                      const isBunkerBorn = Array.isArray(r.birth_traits) && r.birth_traits.includes('bunker_born');
                       return (
-                        <article className="resident-card dossier-sheet" key={r.id}>
+                        <article className={`resident-card dossier-sheet ${r.illness_state === 'CRITICAL' ? 'is-critical-ill' : ''}`} key={r.id}>
                           <div className="resident-card-top">
                             <SketchFrame
                               category="scavengers"
                               id={r.portrait_key || 'mechanic'}
                               fallbackId="mechanic"
                               title={r.name}
-                              subtitle={rolesCat[r.job_role]?.name || r.job_role}
+                              subtitle={isChild ? 'Thế hệ F2' : (rolesCat[r.job_role]?.name || r.job_role)}
                               compact
                             />
                             <div className="resident-card-meta">
                               <div className="card-head">
-                                <h4>{r.name} · {r.gender === 'female' ? 'Nữ' : 'Nam'} · {r.age}t</h4>
-                                <span className={`status-tag ${r.status === 'ACTIVE' ? 'is-ok' : 'is-warn'}`}>
-                                  {r.status === 'ACTIVE' ? 'ĐANG LÀM VIỆC' : r.status === 'INJURED' ? 'BỊ THƯƠNG' : r.status}
+                                <h4>
+                                  {r.name} · {r.gender === 'female' ? 'Nữ' : 'Nam'} · {r.age}t ({lifeStageLabels[r.life_stage] || 'Trưởng thành'})
+                                </h4>
+                                <span className={`status-tag ${r.illness_state === 'CRITICAL' ? 'is-danger' : isSick || r.status === 'INJURED' ? 'is-warn' : 'is-ok'}`}>
+                                  {r.illness_state === 'CRITICAL'
+                                    ? 'NGUY KỊCH'
+                                    : r.illness_state === 'SICK'
+                                      ? 'LÂM BỆNH'
+                                      : isChild
+                                        ? 'THẾ HỆ F2'
+                                        : r.status === 'ACTIVE'
+                                          ? 'HOẠT ĐỘNG'
+                                          : 'BỊ THƯƠNG'}
                                 </span>
                               </div>
                               <p className="meta-line">
-                                Tính cách: <strong>{personalityLabels[r.personality] || r.personality}</strong> · Niềm tin <strong>{r.trust}</strong> · Trung thành <strong>{r.loyalty}</strong>
+                                Sức khỏe: <strong>{r.health ?? 100}/100</strong> · Tính cách: <strong>{personalityLabels[r.personality] || r.personality}</strong> · Tin cậy <strong>{r.trust}</strong> · Trung thành <strong>{r.loyalty}</strong>
                               </p>
+                              <div className="resident-lifecycle-tags">
+                                {isBunkerBorn && <span className="status-tag is-ok">Sinh trong Boong-ke (Kháng xạ)</span>}
+                                {r.is_pregnant && (
+                                  <span className="status-tag is-warn">
+                                    Đang mang thai · Dự sinh Ngày thứ {r.pregnancy_due_day ?? '?'}
+                                  </span>
+                                )}
+                                {isChild && r.child_matures_at_day && (
+                                  <span className="meta-note">Trưởng thành vào Ngày thứ {r.child_matures_at_day}</span>
+                                )}
+                              </div>
                               <p className="resident-origin">{r.origin}</p>
                               {myRels.length > 0 && (
-                                <p className="meta-line">Quan hệ: {myRels.join(' · ')}</p>
+                                <p className="meta-line">Gia đình &amp; Quan hệ: {myRels.join(' · ')}</p>
                               )}
                             </div>
                           </div>
-                          <div className="resident-assign-row">
-                            <span className="resident-area-label">Khu vực làm việc tại Trạm 09:</span>
-                            {r.status === 'INJURED' ? (
-                              <small className="action-lock-reason">Đang điều dưỡng do bị thương khi thủ Trạm — sẽ tự trở lại làm việc sau khi hồi phục.</small>
+
+                          {isSick && (
+                            <div className="resident-treat-row">
+                              <span className="action-lock-reason">
+                                {r.illness_state === 'CRITICAL'
+                                  ? 'Bệnh nguy kịch — cần điều trị ngay kẻo tử vong!'
+                                  : 'Đang mắc bệnh — nên cấp thuốc sớm tránh chuyển nặng.'}
+                              </span>
+                              <div className="inline-actions">
+                                <button
+                                  type="button"
+                                  className="btn btn-primary btn-sm"
+                                  disabled={medkitHave < 1 || busyKey === `treat-${r.id}`}
+                                  onClick={() =>
+                                    onAction(
+                                      `treat-${r.id}`,
+                                      `/api/actions/residents/${r.id}/treat`,
+                                      { itemId: 'herbal_medkit' },
+                                      `Đã điều trị khỏi bệnh cho ${r.name}.`,
+                                    )
+                                  }
+                                >
+                                  Điều trị (-Bộ sơ cứu · có {medkitHave})
+                                </button>
+                                {detoxHave > 0 && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm"
+                                    disabled={busyKey === `treat-${r.id}`}
+                                    onClick={() =>
+                                      onAction(
+                                        `treat-${r.id}`,
+                                        `/api/actions/residents/${r.id}/treat`,
+                                        { itemId: 'rad_detox' },
+                                        `Đã giải xạ & điều trị cho ${r.name}.`,
+                                      )
+                                    }
+                                  >
+                                    Dùng Thuốc giải xạ ({detoxHave})
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="resident-assign-inline">
+                            {isChild ? (
+                              <small className="meta-line">Trẻ nhỏ F2 chưa thể phân công lao động hay gác hầm.</small>
+                            ) : r.status === 'INJURED' || r.illness_state === 'CRITICAL' ? (
+                              <small className="action-lock-reason">Đang điều dưỡng — tạm dừng phân công công việc cho tới khi hồi phục.</small>
                             ) : (
                               <>
-                                <div className="resident-area-pills">
-                                  {(['MAINTENANCE', 'MEDICAL', 'LOGISTICS', 'FARM_WATER', 'GUARD'] as const).map((roleKey) => {
-                                    const roleDef = rolesCat[roleKey];
-                                    const activeArea = r.job_role === roleKey;
-                                    return (
-                                      <button
-                                        key={roleKey}
-                                        type="button"
-                                        className={`btn btn-sm resident-area-btn ${activeArea ? 'is-active' : ''}`}
-                                        disabled={busyKey === busyId || r.status !== 'ACTIVE' || activeArea}
-                                        title={roleDef?.summary || ''}
-                                        onClick={() =>
-                                          onAction(
-                                            busyId,
-                                            `/api/actions/residents/${r.id}/assign`,
-                                            { jobRole: roleKey },
-                                            `Đã điều chuyển ${r.name} sang ${roleDef?.name || roleKey}.`,
-                                          )
-                                        }
-                                      >
-                                        {roleDef?.name || roleKey}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
+                                <label className="resident-assign-label" htmlFor={`role-select-${r.id}`}>
+                                  <span>Phân công:</span>
+                                  <select
+                                    id={`role-select-${r.id}`}
+                                    className="field-select compact-select"
+                                    value={r.job_role}
+                                    disabled={busyKey === busyId || r.status !== 'ACTIVE'}
+                                    onChange={(e) => {
+                                      const nextRole = e.target.value;
+                                      const roleDef = rolesCat[nextRole];
+                                      void onAction(
+                                        busyId,
+                                        `/api/actions/residents/${r.id}/assign`,
+                                        { jobRole: nextRole },
+                                        `Đã điều chuyển ${r.name} sang ${roleDef?.name || nextRole}.`,
+                                      );
+                                    }}
+                                  >
+                                    {(['MAINTENANCE', 'MEDICAL', 'LOGISTICS', 'FARM_WATER', 'GUARD'] as const).map((roleKey) => (
+                                      <option key={roleKey} value={roleKey}>
+                                        {rolesCat[roleKey]?.name || roleKey}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
                                 <small className="meta-line">{rolesCat[r.job_role]?.summary || ''}</small>
                               </>
                             )}

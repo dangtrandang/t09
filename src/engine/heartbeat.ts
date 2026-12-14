@@ -86,8 +86,8 @@ export function getDailyEconomyForecast(database:GameDatabase,worldId:string,wea
  const hasPopulation=livingScavengers>0||resBonuses.livingCount>0;
  const baseWaterDrain=hasPopulation?4:10;
  const baseFoodDrain=hasPopulation?4:10;
- const peopleWaterDrain=hasPopulation?Math.round(livingScavengers*1.5+resBonuses.livingCount*0.8):0;
- const peopleFoodDrain=hasPopulation?Math.round(livingScavengers*1.5+resBonuses.livingCount*0.8):0;
+ const peopleWaterDrain=hasPopulation?Math.round(livingScavengers*1.5+resBonuses.adultCount*0.8+resBonuses.childCount*0.4):0;
+ const peopleFoodDrain=hasPopulation?Math.round(livingScavengers*1.5+resBonuses.adultCount*0.8+resBonuses.childCount*0.4):0;
  const waterDrain=baseWaterDrain+peopleWaterDrain;
  const foodDrain=baseFoodDrain+peopleFoodDrain;
  const basePowerDrain=hasPopulation?4:8;

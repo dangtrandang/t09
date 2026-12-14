@@ -1,4 +1,4 @@
-# T09 — TRẠM 09: BẢNG ĐIỀU PHỐI TASK & LỘ TRÌNH NÂNG CẤP (`M11` → `M15.3`)
+# T09 — TRẠM 09: BẢNG ĐIỀU PHỐI TASK & LỘ TRÌNH NÂNG CẤP (`M11` → `M16`)
 
 > **Tài liệu tối cao (Source of Truth):** Mọi thiết kế, schema, logic mô phỏng và văn bản đều phải tuân thủ bất biến tại [00-T09-MASTER-CORE.md](00-T09-MASTER-CORE.md), đối chiếu cùng [01-world-design.md](01-world-design.md), [Gamecore.md](Gamecore.md), [GAME_BUILD_SPEC.md](GAME_BUILD_SPEC.md) và [12file.md](12file.md).
 
@@ -15,8 +15,8 @@
   - `M10–M10.1`: Android installable PWA, VAPID Web Push + Background timeline ticker, Tiếp tế Trạm 09 từ kho (kèm thanh gợi ý 1-click) & sửa độ bền trang bị bằng `repair_kit`.
   - `M11–M14.11`: WebP optimization (`@fastify/compress`, 7d cache), Passive Base Recovery, Scavenger `R/SR/SSR` + Awakening risk/pity, Weather 5 modifiers + RSS/LLM Web Config + Sổ Kiểm Kê Vật Tư + FX 2 lớp, Cư dân Boong-ke, Combat 2 lớp, Xung đột nội bộ, Tư pháp `Case Facts`, Bản sắc Trạm 09 & 3 hồi kết Tháp Phát Sóng.
   - `M15–M15.3`: Nhà Chính `command_core` World Tier 1–10, 11 Công trình Cấp 1–10, Thức Tỉnh 10 bậc, Tỷ lệ 1:3 (`2→24` : `6→72`), Sổ Tay Sinh Vật 12 loài × 4 bậc Fog-of-War, Kỳ ngộ 3 chặng theo xác suất (`35% / zone_chance+25% / 30%`), Đại tu thị giác Hồ sơ mở (`83→21` border 4 cạnh, 3 tầng dấu mộc, bỏ nền màu nguyên liệu), cặp font chuẩn tiếng Việt (`Lora` + `JetBrains Mono`), đồng bộ hình ảnh/chân dung & Danh sách kiểm kê trang bị 5 dòng.
-- **Database Migration cuối cùng hiện có:** `src/db/migrations/025_m15b_narrative_and_murder.sql`
-  - **Bắt buộc:** Mọi migration mới tiếp theo bắt đầu `026_` trở đi. Không sửa các migration `001_`–`025_` đã áp dụng.
+- **Database Migration cuối cùng hiện có:** `src/db/migrations/026_m16_lifecycle_family.sql`
+  - **Bắt buộc:** Mọi migration mới tiếp theo bắt đầu `027_` trở đi. Không sửa các migration `001_`–`026_` đã áp dụng.
 - **Trạng thái Ảnh minh họa (`web/public/assets/sketches/`):**
   - Đã hoàn tất **`68` ảnh `.webp` (`< 4.5 MB`)** — gồm thêm **`5` ảnh hiện trường/sự cố `M15B.1`** (`crimes/murder_scene.webp`, `crimes/sabotage_theft.webp`, `events/ultimatum_protest.webp`, `events/internal_conflict.webp`, `events/wanderer_gate.webp`, `< 70 KB/ảnh`), `11/11` công trình, `12/12` Bestiary, `8/8` NPC lang thang, `8/8` khu vực, `3/3` đe dọa, `19` chân dung (`0` lỗi 404).
 
@@ -27,10 +27,13 @@
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
 - **Ngày cập nhật:** 2026-12-14
-- **Trạng thái hiện tại:** **HOÀN TẤT `M15B` + Dọn sạch Tab `Nhật ký Trạm`** (Đổi tên Tab `Nhật ký Trạm` / `Sổ Nhật Ký Trạm Trưởng`, bỏ rác thám hiểm & tiếng Anh thô, gập mặc định các ngày cũ chỉ mở 2 ngày gần nhất; `config/world_lore_base.yaml` 3 lớp ngữ cảnh LLM; Án mạng thật `MURDER` chuyển nạn nhân sang `MURDERED` ngay khi mở án; `Narrative Engine` + `narration_cache` cho lời khai/xung đột/tối hậu thư/Autonomy/Blind Vault + thời tiết thực bất đồng bộ mỗi sáng; nâng cấp `/admin` QA xã hội với `MURDER`, 5 nhóm xung đột, Bất mãn `+25%`/`75%`, Tài nguyên `0` & chỉnh `Trust/Loyalty`).
-- **Trạng thái `ASSETS-M15`:** **HOÀN TẤT `13/13` ảnh mới** (`12/12` Bestiary + `command_core.webp`) — tổng `62` file `.webp` (`3.77 MB`), `0` lỗi 404.
-- **Mốc / Task ID đang mở:** Sẵn sàng triển khai **`M16`** (Vòng đời Sinh/Lão/Bệnh/Tử & Quan hệ Gia đình/Sinh con của Cư dân).
-- **Test / Build gần nhất (đo thực tế sau `M15B`):** `validate:config` PASS (19 YAML) · `typecheck` PASS · `npm test` PASS (**37/37 files, 133/133 tests**) · `npm run build` PASS · `npm run simulate:balance` PASS · Chrome CDP (`1440px` & `375px`, Tab `Nhật ký Trạm` gập ngày cũ, hết tiếng Anh thô, `/admin` `MURDER` + 5 nhóm xung đột) PASS `0` 404/runtime, `overflowX: false`.
+- **Trạng thái hiện tại:** **HOÀN TẤT TOÀN BỘ ROADMAP (`M16` — Vòng đời Sinh/Lão/Bệnh/Tử, Gia đình F2 `Sinh trong Boong-ke`, Modal Hồ sơ Vụ án Lưu trữ & Dọn UX Cư dân):**
+  - Migration `026_m16_lifecycle_family.sql`: mở rộng `age BETWEEN 0 AND 95`, thêm `life_stage` (`INFANT`/`CHILD`/`ADULT`/`ELDER`), `health`, `illness_state` (`NONE`/`SICK`/`CRITICAL`), `illness_days`, `is_pregnant`, `pregnancy_partner_id`, `pregnancy_due_day`, `child_matures_at_day`, `parent_ids_json`, `birth_traits_json`, `last_aged_day`; mở rộng `resident_relationships` thêm `PARTNER`/`PARENT`/`CHILD`.
+  - Vòng đời cư dân: lão hóa (+1 tuổi/3 ngày sinh tồn), bệnh tật (`SICK → CRITICAL`) kèm thẻ cảnh báo ở `Khay Việc Cần Ký` & nút `Điều trị` 1 chạm (hoặc tử vong tự nhiên `DEAD` khi bỏ mặc/tuổi cao `>= 80t`), kết đôi `PARTNER` (`affinity >= 35`) → mang thai `3 ngày` → sinh bé F2 `INFANT` (khóa phân công lao động, tiêu hao nước/lương nhẹ `0.4`) → `5 ngày` trưởng thành `ADULT` mang nội tại **`Sinh trong Boong-ke`** (`bunker_born`).
+  - UX & Tư pháp: thay 5 nút phân công lặp lại trên thẻ Cư dân thành 1 `<select>` dropdown gọn 1 dòng; bỏ chữ cũ `RealChill` / `Tê liệt` / `(RESTITUTION)`; bấm vào thẻ `Án đã khép` mở **Modal Hồ sơ Vụ án Lưu trữ** xem đầy đủ ảnh hiện trường, nạn nhân, vật chứng, lời khai, phán quyết & hung thủ thực sự; bổ sung Web Push cho bé F2 chào đời / bệnh nguy kịch / qua đời tự nhiên & 4 nút QA `/admin`.
+- **Trạng thái `ASSETS-M15` + `M15B.1`:** **HOÀN TẤT `68` file `.webp` (`< 4.5 MB`)**, `0` lỗi 404.
+- **Mốc / Task ID đang mở:** **HOÀN TẤT 100% ROADMAP (`M1` → `M16`)**.
+- **Test / Build gần nhất (đo thực tế sau `M16`):** `validate:config` PASS (19 YAML) · `typecheck` PASS · `npm test` PASS (**38/38 files, 136/136 tests**) · `npm run build` PASS · `npm run simulate:balance` PASS · Chrome CDP (`1440px` & `375px`, dropdown phân công 1 dòng, Modal `Án đã khép`, bé F2 `Sinh trong Boong-ke`, cảnh báo bệnh `Nguy kịch`, hết `RealChill`/`Tê liệt`/`RESTITUTION`) PASS `0` 404/runtime, `overflowX: false`.
 
 ---
 
@@ -334,8 +337,8 @@
 - [x] **`M15B` — World Lore Base cho LLM, Án mạng thật (`MURDER`), Mở rộng LLM (`narration_cache`) theo `Commander Perception`, Dọn sạch Tab `Nhật ký Trạm` & Công cụ QA Xã hội `/admin`**
 - [x] **`M15B.1` — Fix `Hạn chót: NaN:NaN` & văn phong Tối hậu thư, đưa thẻ Vụ án / Án mạng lên đầu `Khay Việc Cần Ký`, thêm mức án `Xử tử` & Chân dung nạn nhân cho `MURDER`, sinh 5 ảnh hiện trường `.webp` (`< 70 KB/ảnh`, tổng `68` ảnh `.webp`)**
   - **Nội dung:** Xây `config/world_lore_base.yaml` làm ngữ cảnh chung cho LLM, kích hoạt bảng `narration_cache`, nối LLM (Facts-First + Zod Guardrails + 100% fallback) cho lời khai Tư pháp, tường trình Autonomy, xung đột nội bộ, Blind Vault, thời tiết ngày và đối thoại phản ánh đúng `Commander Perception` 3 góc nhìn.
-- [ ] **`M16` — Án Mạng Nội Bộ (`MURDER`), Vòng Đời Sinh/Lão/Bệnh/Tử & Quan Hệ Gia Đình/Sinh Con của Cư Dân**
-  - **Nội dung:** Mở rộng `CrimeType` thêm `MURDER` (chuyển nạn nhân sang `MURDERED` kèm tang lễ/tác động Unrest & Perception), nâng tuổi cư dân theo thời gian, cơ chế bệnh tật/lão hóa, mở rộng `resident_relationships` thêm cặp đôi/gia đình (`PARTNER`/`PARENT`/`CHILD`) và sinh con trong boong-ke.
+- [x] **`M16` — Vòng Đời Sinh/Lão/Bệnh/Tử, Gia Đình & Thế Hệ F2 (`Sinh trong Boong-ke`), Modal Hồ Sơ `Án Đã Khép` & Dọn UX Cư Dân**
+  - **Nội dung:** Migration `026_m16_lifecycle_family.sql` mở rộng tuổi `0–95`, `life_stage` (`INFANT`/`CHILD`/`ADULT`/`ELDER`), `health`/`illness_state` (`NONE`/`SICK`/`CRITICAL`), mang thai & `PARTNER`/`PARENT`/`CHILD`; vòng đời tăng tuổi (+1t/3 ngày), bệnh tật (chữa bằng `herbal_medkit`/`rad_detox` hoặc tử vong tự nhiên `DEAD`), kết đôi `PARTNER` → mang thai `3 ngày` → sinh bé F2 `INFANT` (khóa lao động) → `5 ngày` trưởng thành `ADULT` mang nội tại `bunker_born`; dropdown phân công 1 dòng, Modal Hồ sơ Vụ án Lưu trữ khi bấm `Án đã khép`, Web Push sinh/bệnh/tử & cụm nút QA `/admin`.
 
 ---
 
@@ -353,4 +356,4 @@
 | **`M15.1` → `M15.3` + `M13.12–14`** | **Hoàn thiện UX/UI & Thực địa** | Hồ sơ mở, Font Việt `Lora/JetBrains Mono`, Responsive, Kiểm kê 5 dòng, Khung VS SVG cắt chéo khít 100%, Balo thực địa cược 3 mức trực tiếp, Modal lập lệnh gọn sạch, `63` ảnh `.webp` & icon PWA Đài Radio | Hoàn tất | `100%` |
 | **`M15A`** | **Giai đoạn F1** | Bỏ Floor 10 (Thiếu thốn thật + Anti-Softlock), Bất mãn/Tối hậu thư 24h/Đảo chính `FALLEN`, `Commander Identity & Perception` 3 góc nhìn, Badge Ngày sinh tồn & Tab `Nhật ký Hải trình` | Hoàn tất | `100%` |
 | **`M15B`** | **Giai đoạn F2** | World Lore Base (`world_lore_base.yaml`), Án mạng thật `MURDER`, `Narrative Engine` + `narration_cache`, Tab `Nhật ký Trạm` gập ngày & QA xã hội `/admin` | Hoàn tất | `100%` |
-| **`M16`** | **Giai đoạn F3** | Án mạng nội bộ `MURDER`, vòng đời Sinh/Lão/Bệnh/Tử & quan hệ Gia đình/Sinh con | Chưa bắt đầu | `0%` |
+| **`M16`** | **Giai đoạn F3** | Vòng đời Sinh/Lão/Bệnh/Tử, Gia đình F2 `Sinh trong Boong-ke`, Modal `Án đã khép` & Dọn UX Cư dân | Hoàn tất | `100%` |

@@ -50,6 +50,24 @@ export interface CaseFacts {
 const DAY_MS = 86_400_000;
 const CASE_DEADLINE_MS = 72 * 3_600_000;
 
+const SENTENCE_LABEL_VI: Record<string, string> = {
+  WARNING: 'Cảnh cáo',
+  RESTITUTION: 'Bồi thường',
+  DETAIN: 'Giam giữ',
+  EXILE: 'Trục xuất',
+  EXECUTE: 'Xử tử / Đuổi vào tử địa',
+  DISMISS_CASE: 'Khép hồ sơ',
+  EXPIRED_COLD_CASE: 'Án treo (quá hạn 72h)',
+};
+
+function localizeVerdictText(text: string | null | undefined): string {
+  let out = String(text ?? '');
+  for (const [k, v] of Object.entries(SENTENCE_LABEL_VI)) {
+    out = out.replaceAll(`(${k})`, `(${v})`);
+  }
+  return out;
+}
+
 const ROLE_VI: Record<string, string> = {
   MAINTENANCE: 'Kỹ thuật bảo trì',
   MEDICAL: 'Y tế boong-ke',
@@ -550,7 +568,7 @@ export function submitCaseVerdict(
         consequences.raiderPressureDelta = -12;
       }
       consequences.communityTrustGain = communityTrustGain;
-      summary = `Xét xử chính xác ${accused.name} (${sentence}). Sự thật được làm sáng tỏ, niềm tin cộng đồng Trạm 09 tăng lên.`;
+      summary = `Xét xử chính xác ${accused.name} (${SENTENCE_LABEL_VI[sentence] || sentence}). Sự thật được làm sáng tỏ, niềm tin cộng đồng Trạm 09 tăng lên.`;
       adjustUnrest(db, worldId, -8, `Phá án công minh vụ ${row.title}.`, nowUtcMs);
       recordPerceptionDecision(db, worldId, 'CASE_VERDICT_CORRECT', { subjectName: accused.name, sentence }, nowUtcMs);
     } else {
@@ -626,7 +644,7 @@ export function submitCaseVerdict(
       actorType: 'COMMANDER',
       occurredAtUtcMs: nowUtcMs,
       seed: caseId,
-      summaryShort: `${wasCorrect ? 'Phá án đúng' : 'Kết án oan'}: ${accused.name} (${sentence})`.slice(0, 140),
+      summaryShort: `${wasCorrect ? 'Phá án đúng' : 'Kết án oan'}: ${accused.name} (${SENTENCE_LABEL_VI[sentence] || sentence})`.slice(0, 140),
       facts: { caseId, accusedResidentId, sentence, wasCorrect },
       outcome: verdict,
       consequences,
@@ -706,6 +724,15 @@ export function projectCrimeCaseForClient(row: any) {
   const interviews = jsonParse<WitnessStatement[]>(row.interviewed_witnesses_json, []);
   const verdict = jsonParse<any>(row.verdict_json, null);
 
+  const isClosed = row.status !== 'OPEN';
+  const normalizedVerdict = verdict
+    ? {
+        ...verdict,
+        sentence_label: SENTENCE_LABEL_VI[String(verdict.sentence || '')] || verdict.sentence,
+        summary: localizeVerdictText(verdict.summary),
+      }
+    : null;
+
   return {
     id: row.id,
     crime_type: row.crime_type,
@@ -719,7 +746,7 @@ export function projectCrimeCaseForClient(row: any) {
     victim_id: facts?.victim_id ?? null,
     victim_name: facts?.victim_name ?? '',
     timeline: facts?.timeline ?? [],
-    // Suspects/witnesses list WITHOUT revealing culprit_id or is_deceptive!
+    // Suspects/witnesses list WITHOUT revealing culprit_id or is_deceptive while OPEN!
     suspects: (facts?.witness_knowledge ?? []).map((w) => ({
       resident_id: w.resident_id,
       resident_name: w.resident_name,
@@ -730,11 +757,21 @@ export function projectCrimeCaseForClient(row: any) {
       id: e.id,
       title: e.title,
       location: e.location,
-      inspected: revealedIds.has(e.id),
-      detail: revealedIds.has(e.id) ? e.detail : null,
+      inspected: isClosed || revealedIds.has(e.id),
+      detail: isClosed || revealedIds.has(e.id) ? e.detail : null,
     })),
     interviews,
-    verdict,
+    verdict: normalizedVerdict,
+    archive_truth: isClosed && facts
+      ? {
+          culprit_id: facts.culprit_id,
+          culprit_name: facts.culprit_name,
+          motive: facts.motive,
+          method: facts.method,
+          opportunity: facts.opportunity,
+          contradictions: facts.contradictions ?? [],
+        }
+      : null,
   };
 }
 

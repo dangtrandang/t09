@@ -6562,3 +6562,126 @@ pre {
 .is-danger-text {
   color: #8b1e1a;
 }
+
+/* ===========================
+   M16: Compact Resident Role Dropdown, Lifecycle/Family Badges, Illness Alert & Closed-Case Archive Modal
+   =========================== */
+.resident-assign-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--rule);
+}
+
+.resident-assign-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.resident-assign-label select {
+  padding: 5px 10px;
+  border: 1px solid var(--rule-strong);
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  border-radius: 2px;
+}
+
+.resident-lifecycle-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.resident-treat-row {
+  margin-top: 7px;
+  padding: 6px 8px;
+  background: rgba(154, 49, 43, 0.08);
+  border-left: 3px solid var(--red);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.resident-card.is-critical-ill {
+  border-left: 4px solid var(--red);
+  background: rgba(154, 49, 43, 0.04);
+}
+
+.illness-alert-card {
+  border-left: 4px solid #8b1e1a !important;
+  background: rgba(154, 49, 43, 0.06);
+}
+
+.ultimatum-opt-row {
+  padding: 6px 10px !important;
+  gap: 3px !important;
+}
+
+.ultimatum-opt-row strong {
+  font-size: 13px;
+}
+
+.ultimatum-opt-row small {
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.is-clickable-archive {
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.is-clickable-archive:hover {
+  transform: translateY(-1px);
+  border-color: var(--ink-border);
+  background: #f5efe1;
+}
+
+.closed-case-modal {
+  max-width: 720px;
+  width: min(94vw, 720px);
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.archive-block {
+  padding: 10px 12px;
+  background: rgba(234, 226, 208, 0.42);
+  border-left: 3px solid var(--steel);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.archive-block h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+.archive-block ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.archive-truth-box {
+  border-left-color: #8b1e1a;
+  background: rgba(154, 49, 43, 0.07);
+}

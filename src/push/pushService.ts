@@ -52,6 +52,9 @@ export interface PushSnapshot {
   pendingConflictIds: Set<string>;
   openCrimeCaseIds: Set<string>;
   pendingUltimatumIds: Set<string>;
+  criticalIllResidentIds: Set<string>;
+  f2BabyIds: Set<string>;
+  deadResidentIds: Set<string>;
   stasis: { water: boolean; food: boolean; power: boolean };
 }
 
@@ -131,6 +134,15 @@ export function capturePushSnapshot(db: GameDatabase, worldId: string): PushSnap
   const ultimatumRows = db.db
     .prepare("SELECT id FROM unrest_ultimatums WHERE world_id=? AND status='PENDING'")
     .all(worldId) as any[];
+  const critIllRows = db.db
+    .prepare("SELECT id FROM residents WHERE world_id=? AND status IN ('ACTIVE','INJURED') AND illness_state='CRITICAL'")
+    .all(worldId) as any[];
+  const f2BabyRows = db.db
+    .prepare("SELECT id FROM residents WHERE world_id=? AND life_stage='INFANT'")
+    .all(worldId) as any[];
+  const deadResRows = db.db
+    .prepare("SELECT id FROM residents WHERE world_id=? AND status='DEAD'")
+    .all(worldId) as any[];
   const res = db.db
     .prepare('SELECT water, food, power, water_stasis, food_stasis, power_stasis FROM base_resources WHERE world_id=?')
     .get(worldId) as any;
@@ -147,6 +159,9 @@ export function capturePushSnapshot(db: GameDatabase, worldId: string): PushSnap
     pendingConflictIds: new Set(conflictRows.map(r => String(r.id))),
     openCrimeCaseIds: new Set(crimeRows.map(r => String(r.id))),
     pendingUltimatumIds: new Set(ultimatumRows.map(r => String(r.id))),
+    criticalIllResidentIds: new Set(critIllRows.map(r => String(r.id))),
+    f2BabyIds: new Set(f2BabyRows.map(r => String(r.id))),
+    deadResidentIds: new Set(deadResRows.map(r => String(r.id))),
     stasis: {
       water: Boolean(res?.water_stasis) || Number(res?.water ?? 100) <= 0,
       food: Boolean(res?.food_stasis) || Number(res?.food ?? 100) <= 0,
@@ -366,6 +381,53 @@ export function collectNewPushNotifications(
         title: 'KHẨN CẤP · TỐI HẬU THƯ 24H TRẠM 09',
         body: `Bất mãn chạm ${u.unrest_at_trigger}%! Phản hồi trong 24 giờ trước khi nổ Đảo chính lật đổ.`,
         tag: `t09-ultimatum-${u.id}`,
+        url: '/',
+      },
+    });
+  }
+
+  // 4c. M16 Lifecycle Push Alerts: F2 Birth, Critical Illness, Natural Death
+  const newBabies = db.db
+    .prepare("SELECT id, name FROM residents WHERE world_id=? AND life_stage='INFANT'")
+    .all(worldId) as any[];
+  for (const b of newBabies) {
+    if (before.f2BabyIds.has(String(b.id))) continue;
+    candidates.push({
+      eventKey: `f2_born:${b.id}`,
+      payload: {
+        title: 'Trạm 09 — Tin vui Thế hệ F2 chào đời!',
+        body: `${b.name} vừa chào đời ngay trong boong-ke Trạm 09.`,
+        tag: `t09-f2-born-${b.id}`,
+        url: '/',
+      },
+    });
+  }
+  const newCritIll = db.db
+    .prepare("SELECT id, name FROM residents WHERE world_id=? AND status IN ('ACTIVE','INJURED') AND illness_state='CRITICAL'")
+    .all(worldId) as any[];
+  for (const r of newCritIll) {
+    if (before.criticalIllResidentIds.has(String(r.id))) continue;
+    candidates.push({
+      eventKey: `ill_crit:${r.id}`,
+      payload: {
+        title: 'KHẨN · Cư dân lâm bệnh nguy kịch',
+        body: `${r.name} đang trong tình trạng nguy kịch — cần điều trị ngay!`,
+        tag: `t09-ill-${r.id}`,
+        url: '/',
+      },
+    });
+  }
+  const newDeadRes = db.db
+    .prepare("SELECT id, name FROM residents WHERE world_id=? AND status='DEAD'")
+    .all(worldId) as any[];
+  for (const d of newDeadRes) {
+    if (before.deadResidentIds.has(String(d.id))) continue;
+    candidates.push({
+      eventKey: `res_dead:${d.id}`,
+      payload: {
+        title: 'Trạm 09 — Tin buồn cộng đồng',
+        body: `${d.name} đã qua đời tại boong-ke Trạm 09.`,
+        tag: `t09-dead-${d.id}`,
         url: '/',
       },
     });
