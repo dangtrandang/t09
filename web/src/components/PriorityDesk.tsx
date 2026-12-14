@@ -1050,9 +1050,9 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
               );
             }
 
-            const carriedCm = Math.max(0, Number(enc?.carriedCountermeasure ?? e.carried_countermeasure ?? 0));
             const scavPower = enc?.scavengerPower ?? scav?.effective_stats?.combat_power ?? scav?.base_combat_power ?? 20;
             const bagOpen = Boolean(openBags[e.id]);
+            const canUseBaloCountermeasure = totalBackpackQty >= 1;
             return (
               <article className="desk-slip order-card order-card-compact" key={e.id}>
                 <div className="card-head">
@@ -1067,29 +1067,44 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                 </div>
                 <div className="vs-clash-wrap" aria-label={`Đối đầu ${scav?.name || 'Nhân sự'} với ${speciesName || threatName || 'Sinh vật thực địa'}`}>
                   <div className="vs-clash-banner">
-                    <div className="vs-clash-half is-left">
-                      <SketchFrame
-                        category="scavengers"
-                        id={scav?.portrait_key || scav?.id || 'scav-pragmatic'}
-                        fallbackId={scav?.background_id}
-                        title={scav?.name || 'Nhân sự'}
-                        subtitle={`Hạng ${scavRarity}`}
-                        className="vs-clash-art"
-                        compact
-                      />
+                    <div className="vs-side-left">
+                      <div className="vs-side-media">
+                        <SketchFrame
+                          category="scavengers"
+                          id={scav?.portrait_key || scav?.id || 'scav-pragmatic'}
+                          fallbackId={scav?.background_id}
+                          title={scav?.name || 'Nhân sự'}
+                          subtitle={`Hạng ${scavRarity}`}
+                          className="vs-clash-art"
+                          compact
+                        />
+                      </div>
                     </div>
-                    <div className="vs-clash-half is-right">
-                      <SketchFrame
-                        category="bestiary"
-                        id={enc?.speciesId || threatId || 'mutant_beast'}
-                        fallbackId={threatId || 'mutant_beast'}
-                        title={speciesName || threatName || 'Sinh vật thực địa'}
-                        subtitle={enc?.enemyRankLabel}
-                        className="vs-clash-art"
-                        compact
-                      />
+                    <div className="vs-side-right">
+                      <div className="vs-side-media">
+                        <SketchFrame
+                          category="bestiary"
+                          id={enc?.speciesId || threatId || 'mutant_beast'}
+                          fallbackId={threatId || 'mutant_beast'}
+                          title={speciesName || threatName || 'Sinh vật thực địa'}
+                          subtitle={enc?.enemyRankLabel}
+                          className="vs-clash-art"
+                          compact
+                        />
+                      </div>
                     </div>
-                    <div className="vs-clash-slash" aria-hidden="true" />
+                    <svg className="vs-clash-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                      <defs>
+                        <linearGradient id={`vs-grad-${e.id}`} x1="54%" y1="0%" x2="46%" y2="100%">
+                          <stop offset="0%" stopColor="#ffe49e" />
+                          <stop offset="45%" stopColor="#f3882c" />
+                          <stop offset="75%" stopColor="#d63526" />
+                          <stop offset="100%" stopColor="#ffe49e" />
+                        </linearGradient>
+                      </defs>
+                      <line x1="54" y1="0" x2="46" y2="100" stroke="rgba(243,136,44,0.55)" strokeWidth="7" vectorEffect="non-scaling-stroke" />
+                      <line x1="54" y1="0" x2="46" y2="100" stroke={`url(#vs-grad-${e.id})`} strokeWidth="2.6" vectorEffect="non-scaling-stroke" />
+                    </svg>
                     <span className="vs-clash-badge" aria-hidden="true">VS</span>
                   </div>
                   <div className="vs-clash-strip">
@@ -1139,9 +1154,6 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                       <span>Balo đã loot: <strong>{totalBackpackQty} món</strong></span>
                       <span className="balo-caret" aria-hidden="true">{bagOpen ? '▴' : '▾'}</span>
                     </button>
-                    <span className={`cm-pack-pill ${carriedCm > 0 ? 'is-ready' : 'is-empty'}`}>
-                      Đối sách: {carriedCm > 0 ? `Có trong balo (×${carriedCm})` : 'Không mang'}
-                    </span>
                   </div>
                   {bagOpen && (
                     <div className="balo-dropdown-list">
@@ -1176,12 +1188,12 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                       act === 'FIGHT'
                         ? 'Giữ 100% balo + Thưởng độc quyền · Rủi ro HP & hao trang bị cao.'
                         : act === 'COUNTERMEASURE'
-                          ? carriedCm > 0
-                            ? 'Mất 1 phần balo (~35%) + 1 Bộ đối sách, vượt qua an toàn (-10 Đe dọa).'
-                            : 'Không mang Bộ đối sách trong balo khi xuất phát.'
+                          ? canUseBaloCountermeasure
+                            ? 'Bỏ lại ~35% balo làm mồi nhử · Qua an toàn, giữ ~65% balo, -10 Đe dọa.'
+                            : 'Balo đang trống, cần ít nhất 1 món trong balo làm mồi nhử.'
                           : act === 'RETREAT'
                             ? 'Bỏ lại toàn bộ 100% balo để bảo toàn tính mạng & trang bị (-10 Thể lực).'
-                            : actPreview?.rewardSummary || 'Nộp vật tư đổi đường đi an toàn, giữ trọn 100% balo.';
+                            : actPreview?.disabledReason || actPreview?.rewardSummary || 'Nộp vật tư đổi đường đi an toàn, giữ trọn 100% balo.';
                     return (
                       <button
                         key={act}
@@ -1199,9 +1211,8 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                       >
                         <span className="tactic-title-row">
                           <strong>{busyKey === reqKey ? 'Đang gửi lệnh...' : TACTIC_LABELS[act]}</strong>
-                          {actPreview?.disabledReason && <span className="tactic-disabled-tag">{actPreview.disabledReason}</span>}
                         </span>
-                        <small className={act === 'COUNTERMEASURE' && carriedCm > 0 ? 'tactic-cost' : 'tactic-desc'}>{summaryLine}</small>
+                        <small className={act === 'COUNTERMEASURE' && canUseBaloCountermeasure ? 'tactic-cost' : 'tactic-desc'}>{summaryLine}</small>
                       </button>
                     );
                   })}

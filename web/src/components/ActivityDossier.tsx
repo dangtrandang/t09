@@ -94,7 +94,6 @@ export function ActivityDossier({
   const [confirmCoreUpgrade, setConfirmCoreUpgrade] = useState(false);
   const [scrollToSupply, setScrollToSupply] = useState(false);
   const [manualResupplyOpen, setManualResupplyOpen] = useState(false);
-  const [bringCountermeasure, setBringCountermeasure] = useState(true);
 
   useEffect(() => {
     if (!scrollToSupply || activeTab !== 'world') return;
@@ -195,10 +194,7 @@ export function ActivityDossier({
     setRiskError('');
     apiRequest(`/api/risk?scavengerId=${encodeURIComponent(dispatchScavId)}&zoneId=${encodeURIComponent(selectedZoneId)}`)
       .then(r => {
-        if (alive) {
-          setRiskPreview(r);
-          setBringCountermeasure(Boolean(r?.countermeasurePack?.affordable));
-        }
+        if (alive) setRiskPreview(r);
       })
       .catch(err => {
         if (alive) {
@@ -1784,23 +1780,70 @@ export function ActivityDossier({
                   <p className="muted">Hiện không có nhân sự rảnh tại trạm.</p>
                 ) : (
                   <>
-                    <label className="field-label" htmlFor="dispatch-scav-select">
-                      Chọn nhân sự xuất phát
-                    </label>
-                    <select
-                      id="dispatch-scav-select"
-                      className="field-select"
-                      value={dispatchScavId}
-                      onChange={e => setDispatchScavId(e.target.value)}
-                    >
-                      {idleScavengers.map(s => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} — {bgCat[s.background_id]?.name || 'Nhân sự'}
-                        </option>
-                      ))}
-                    </select>
+                    <p className="field-label">Chọn nhân sự sẵn sàng tại Trạm ({idleScavengers.length})</p>
+                    <div className="dispatch-roster-cards">
+                      {[...idleScavengers]
+                        .sort((a, b) => Number(b.effective_stats?.combat_power ?? b.base_combat_power ?? 20) - Number(a.effective_stats?.combat_power ?? a.base_combat_power ?? 20))
+                        .map(s => {
+                          const rar = String(s.rarity || 'R');
+                          const pow = Number(s.effective_stats?.combat_power ?? s.base_combat_power ?? 20);
+                          return (
+                            <button
+                              type="button"
+                              key={s.id}
+                              className={`dispatch-person ${dispatchScavId === s.id ? 'is-picked' : ''}`}
+                              onClick={() => setDispatchScavId(s.id)}
+                            >
+                              <SketchFrame category="scavengers" id={s.portrait_key || s.id} fallbackId={s.background_id} title={s.name} compact />
+                              <span>
+                                <span className="name-with-rarity">
+                                  <span className={`rarity-badge rarity-${rar.toLowerCase()}`}>{rar}</span>
+                                  <strong>{s.name}</strong>
+                                </span>
+                                <small>{bgCat[s.background_id]?.name || 'Nhân sự'} · Sẵn sàng</small>
+                                <small>Máu {s.hp}/{s.max_hp ?? 100} · Thể lực {s.stamina}/{s.max_stamina ?? 100} · Lực {pow}</small>
+                                <small>
+                                  {(s.traits ?? []).map((t: string) => TRAIT_LABELS[t] || t).join(', ')} · {s.gear?.map((g: any) => g.name).join(', ') || 'Chưa có trang bị'}
+                                </small>
+                              </span>
+                            </button>
+                          );
+                        })}
+                    </div>
 
-                    <div className="dispatch-roster-cards">{scavengers.filter(s=>s.status!=='DISCHARGED'&&s.status!=='DEAD'&&Number(s.hp)>0).map(s=>{const away=s.status!=='IDLE';const expedition=activeExpByScav.get(s.id);const remaining=expedition?Math.max(0,Math.ceil((Number(expedition.started_at_utc_ms)+Number(expedition.total_duration_ms)-nowMs)/60000)):0;const stateLabel=away?`Đang ngoài thực địa · còn ${remaining} phút`:'Sẵn sàng';const rar=String(s.rarity||'R');return <button type="button" key={s.id} disabled={away} className={`dispatch-person ${dispatchScavId===s.id?'is-picked':''} ${away?'is-away':''}`} onClick={()=>setDispatchScavId(s.id)}><SketchFrame category="scavengers" id={s.portrait_key || s.id} fallbackId={s.background_id} title={s.name} compact/><span><span className="name-with-rarity"><span className={`rarity-badge rarity-${rar.toLowerCase()}`}>{rar}</span><strong>{s.name}</strong></span><small>{bgCat[s.background_id]?.name||'Nhân sự'} · {stateLabel}</small><small>Máu {s.hp}/{s.max_hp??100} · Thể lực {s.stamina}/{s.max_stamina??100} · Lực {s.base_combat_power??20}</small><small>{(s.traits??[]).map((t:string)=>TRAIT_LABELS[t]||t).join(', ')} · {s.gear?.map((g:any)=>g.name).join(', ')||'Chưa có trang bị'}</small></span></button>})}</div>
+                    {(() => {
+                      const awayScavs = livingScavengers.filter(s => s.status !== 'IDLE');
+                      if (awayScavs.length === 0) return null;
+                      return (
+                        <div className="dispatch-away-list" aria-label="Nhân sự đang ngoài thực địa">
+                          <span className="dispatch-away-label">Đang ngoài thực địa ({awayScavs.length}):</span>
+                          <div className="dispatch-away-chips">
+                            {awayScavs.map(s => {
+                              const exp = activeExpByScav.get(s.id);
+                              const etaMs = Number(exp?.eta_utc_ms ?? exp?.eta_return_utc_ms ?? (Number(exp?.started_at_utc_ms || 0) + Number(exp?.total_duration_ms || 0)));
+                              const remMin = Math.max(1, Math.ceil((etaMs - nowMs) / 60000));
+                              const statusText =
+                                exp?.phase === 'WAITING_ORDER'
+                                  ? 'Đang chờ chỉ thị'
+                                  : exp?.phase === 'RETURNING'
+                                    ? `Đang quay về · còn ${remMin} phút`
+                                    : exp?.phase === 'TRAVELING_OUT' || exp?.phase === 'EXPLORING'
+                                      ? `Đang thám hiểm · còn ${remMin} phút`
+                                      : 'Đang ngoài thực địa';
+                              const rar = String(s.rarity || 'R');
+                              return (
+                                <span key={s.id} className="dispatch-away-item">
+                                  <span className={`rarity-badge rarity-${rar.toLowerCase()}`}>{rar}</span>
+                                  <strong>{s.name}</strong>
+                                  <span>· {statusText}</span>
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
                     {dispatchScav && (
                       <div className="dispatch-summary">
                         <p>
@@ -1835,26 +1878,6 @@ export function ActivityDossier({
                       </div>
                     )}
 
-                    {riskPreview?.countermeasurePack && (
-                      <label className={`dispatch-cm-opt ${!riskPreview.countermeasurePack.affordable ? 'is-disabled' : ''}`}>
-                        <input
-                          type="checkbox"
-                          checked={Boolean(bringCountermeasure && riskPreview.countermeasurePack.affordable)}
-                          disabled={!riskPreview.countermeasurePack.affordable}
-                          onChange={ev => setBringCountermeasure(ev.target.checked)}
-                        />
-                        <span>
-                          <strong>Mang theo Bộ đối sách dã chiến</strong>{' '}
-                          <small>
-                            ({riskPreview.countermeasurePack.costLabel} · Hoàn trả lại kho nếu không dùng khi về Trạm)
-                          </small>
-                          {!riskPreview.countermeasurePack.affordable && riskPreview.countermeasurePack.missingReasons?.length > 0 && (
-                            <small className="cost-shortage"> — {riskPreview.countermeasurePack.missingReasons.join(', ')}</small>
-                          )}
-                        </span>
-                      </label>
-                    )}
-
                     {selectedZoneReasons.length > 0 && (
                       <div className="dispatch-block-reasons">
                         <strong>{busyKey === 'dispatch' ? 'Đang gửi lệnh:' : 'Không thể cử đi:'}</strong>
@@ -1872,7 +1895,6 @@ export function ActivityDossier({
                           {
                             scavengerId: dispatchScavId,
                             zoneId: selectedZone.id,
-                            bringCountermeasure: Boolean(bringCountermeasure && riskPreview?.countermeasurePack?.affordable),
                           },
                           `Đã cử ${dispatchScav?.name || 'nhân sự'} xuất phát tới ${selectedZone.name}.`
                         )

@@ -316,6 +316,7 @@
 - [x] **`M15.3` — Thay Sơ đồ Trang bị 5 ô chữ thập + người que bằng Danh sách Kiểm kê Quân nhu 5 dòng, gắn ảnh bối cảnh Tín hiệu Đài 09 / Tư pháp / Xưởng chế tạo (`workbench.webp`), thu gọn nút mở Tư pháp & giải thích bản chất 4 phương án chỉ thị thực địa**
 - [x] **`M13.12` — Bộ đối sách dã chiến mang theo balo (`022_m13_12_field_countermeasure_pack.sql`, checkbox lúc lập lệnh, hoàn trả kho khi về an toàn nếu chưa dùng, khóa `COUNTERMEASURE` cả thủ công & Autonomy khi không mang) + Thu gọn thẻ `CHỜ CHỈ THỊ` không lặp thông tin, ảnh Kho niêm phong (`sealed_vault.webp`), icon PWA Đài phát Radio, fix deadlock nâng cấp Nhà Chính Cấp 2–4 & fix `SketchFrame` load ảnh tức thì**
 - [x] **`M13.13` — Khung đối đầu `VS` cắt chéo áp sát (`Split-Diagonal Clash Banner` + vệt tia lửa hổ phách/đỏ + dải chỉ số 2 bên), gom chiến lợi phẩm thật vào `field_loot_bag` TRƯỚC khi đụng độ, nút xổ `Balo đã loot: X món ▾` & đánh cược balo 3 mức (`FIGHT` giữ 100% + thưởng độc quyền · `COUNTERMEASURE` mất ~35% balo + Bộ đối sách · `RETREAT` mất 100% balo)**
+- [x] **`M13.14` — Căn khít 100% đường cắt chéo `VS` (`54% → 46%`) trùng tuyệt đối với vệt tia sáng SVG, bỏ cơ chế ứng trước/hoàn trả Bộ đối sách để dùng trực tiếp ~35% balo làm mồi nhử, bỏ tag đỏ trùng lặp trên nút lệnh & dọn sạch Modal Lập Lệnh Thám Hiểm (xóa dropdown lặp, tách lưới 2 cột `Sẵn sàng` và dải `Đang chờ chỉ thị / Đang quay về` chuẩn xác)**
 
 ---
 
@@ -330,4 +331,4 @@
 | **`M14` + `M14.7–11`** | **Giai đoạn D** | Dân cư, Thủ Trạm 2 lớp, Xung đột, Tư pháp, Station Identity & Bậc đột biến | Hoàn tất | `100%` |
 | **`ASSETS-FINAL`** | Bổ sung | `mechanic` & `night_guard` (`30/30` gốc) + 10 ảnh đa dạng (`40` `.webp`) | Hoàn tất | `1 / 1` |
 | **`M15` + `ASSETS-M15`** | **Giai đoạn E** | World Tier 1–10, Bestiary 12 loài Fog-of-War, 3 chặng, `62` ảnh `.webp` | Hoàn tất | `100%` |
-| **`M15.1` → `M15.3` + `M13.12–13`** | **Hoàn thiện UX/UI & Thực địa** | Hồ sơ mở, Font Việt `Lora/JetBrains Mono`, Responsive, Kiểm kê 5 dòng, Bộ đối sách mang theo balo (`022`), Khung VS cắt chéo áp sát + Balo thực địa xổ gọn & cược 3 mức, `63` ảnh `.webp` & icon PWA Đài Radio | Hoàn tất | `100%` |
+| **`M15.1` → `M15.3` + `M13.12–14`** | **Hoàn thiện UX/UI & Thực địa** | Hồ sơ mở, Font Việt `Lora/JetBrains Mono`, Responsive, Kiểm kê 5 dòng, Khung VS SVG cắt chéo khít 100%, Balo thực địa cược 3 mức trực tiếp, Modal lập lệnh gọn sạch, `63` ảnh `.webp` & icon PWA Đài Radio | Hoàn tất | `100%` |

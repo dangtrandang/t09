@@ -55,8 +55,7 @@ function sample(seed: string, index: number, action: AutonomyAction, zoneTier: n
   } else if (action === 'COUNTERMEASURE') {
     hpLost = Math.max(2, Math.round(3 * Number(combat.tactics.COUNTERMEASURE.risk_mult ?? 0.6) + 1));
     gearDamage = 0;
-    const cost = combat.tactics.COUNTERMEASURE.costs[threatId];
-    supplies = Object.values(cost.items ?? {}).reduce((a: number, v: any) => a + Number(v), 0) + (Number(cost.power ?? 0) > 0 ? 1 : 0);
+    supplies = 0;
     zoneLoot = Math.round(baseZoneLoot * 0.65);
     exclusiveReward = 1 + (threatId !== 'roaming_raiders' && rng.next('sim-cm-crystal', String(index), 0) < 0.5 ? 1 : 0);
     if (rng.next('sim-cm-drop', String(index), 1) < Number(combat.rewards_on_victory[threatId].gear_drop_chance ?? 0) * 0.5) exclusiveReward += 2;

@@ -132,7 +132,7 @@ describe('M12 Scavenger R/SR/SSR diversity, background perks, Awakening & balanc
     const fExp = forceEncounter('station-09', 'scav-reckless', 'old_tenement', 'mutant_beast', START);
     const preview = getEncounterPreview(db, 'station-09', db.db.prepare('SELECT * FROM expeditions WHERE id=?').get(fExp.expeditionId));
     expect(preview.threatId).toBe('mutant_beast');
-    expect(preview.actions.FIGHT.rewardSummary).toContain('chiến lợi phẩm');
+    expect(preview.actions.FIGHT.rewardSummary).toContain('balo');
     expect(preview.actions.RETREAT.costRiskSummary).toContain('Mất');
 
     const beastPressureBeforeFight = Number((db.db.prepare("SELECT pressure FROM threat_states WHERE world_id='station-09' AND threat_system='mutant_beast'").get() as any)?.pressure ?? 0);
@@ -143,9 +143,10 @@ describe('M12 Scavenger R/SR/SSR diversity, background perks, Awakening & balanc
     const beastPressureAfterFight = Number((db.db.prepare("SELECT pressure FROM threat_states WHERE world_id='station-09' AND threat_system='mutant_beast'").get() as any)?.pressure ?? 0);
     expect(beastPressureAfterFight).toBe(beastPressureBeforeFight + 5);
 
-    // 2) COUNTERMEASURE vs mutant_beast -> actually reduces threat pressure in DB
+    // 2) COUNTERMEASURE vs mutant_beast -> actually reduces threat pressure in DB (using balo bait)
     db.db.prepare("UPDATE threat_states SET pressure=25 WHERE world_id='station-09' AND threat_system='mutant_beast'").run();
     const cmExp = forceEncounter('station-09', 'scav-pragmatic', 'old_tenement', 'mutant_beast', START + 5000);
+    db.db.prepare("UPDATE expeditions SET staged_loot_json=? WHERE id=?").run(JSON.stringify([{ item_id: 'scrap_metal', qty: 2, source: 'zone_loot' }]), cmExp.expeditionId);
     resolveEncounter(db, cmExp.expeditionId, 'COUNTERMEASURE', cmExp.encounterAt + 1000);
     const beastPressureAfterCm = Number((db.db.prepare("SELECT pressure FROM threat_states WHERE world_id='station-09' AND threat_system='mutant_beast'").get() as any).pressure);
     expect(beastPressureAfterCm).toBe(15); // 25 - 10
