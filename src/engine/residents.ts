@@ -6,6 +6,8 @@ import { EventLedger } from './ledger.js';
 import { DeterministicRng } from './rng.js';
 import { computeStationIdentity } from './identity.js';
 import { PORTRAIT_POOL_FEMALE, PORTRAIT_POOL_MALE } from './station.js';
+import { adjustUnrest } from './unrest.js';
+import { recordPerceptionDecision } from './perception.js';
 import {
   getInventoryQty,
   getResourceSnapshot,
@@ -445,18 +447,18 @@ export function runDailyResidentTick(
         safety: 75,
         supply: 80,
       });
-      // Realchill: needs clamp at safe floors (never lethal offline)
-      const restDelta = r.job_role === 'RESTING' ? 12 : anyStasis ? -4 : 2;
-      const supplyDelta = severeStasis ? -8 : anyStasis ? -4 : 4;
-      const safetyDelta = stasis.power_stasis ? -4 : 2;
+      // M15A True Scarcity: starvation/dehydration really drains resident needs, trust & loyalty
+      const restDelta = r.job_role === 'RESTING' ? 12 : anyStasis ? -8 : 2;
+      const supplyDelta = severeStasis ? -18 : anyStasis ? -10 : 4;
+      const safetyDelta = stasis.power_stasis ? -10 : 2;
       const nextNeeds = {
-        rest: clamp(needs.rest + restDelta, 25, 100),
-        safety: clamp(needs.safety + safetyDelta, 25, 100),
-        supply: clamp(needs.supply + supplyDelta, 20, 100),
+        rest: clamp(needs.rest + restDelta, 5, 100),
+        safety: clamp(needs.safety + safetyDelta, 5, 100),
+        supply: clamp(needs.supply + supplyDelta, 0, 100),
       };
-      const trustDelta = (severeStasis ? -2 : anyStasis ? -1 : r.job_role === 'RESTING' ? 1 : 0) + identityTrustDrift + quartersTrustBonus;
-      const nextTrust = clamp(Number(r.trust) + trustDelta, 15, 100);
-      const nextLoyalty = clamp(Number(r.loyalty) + (severeStasis ? -1 : 0), 15, 100);
+      const trustDelta = (severeStasis ? -8 : anyStasis ? -4 : r.job_role === 'RESTING' ? 1 : 0) + identityTrustDrift + quartersTrustBonus;
+      const nextTrust = clamp(Number(r.trust) + trustDelta, 0, 100);
+      const nextLoyalty = clamp(Number(r.loyalty) + (severeStasis ? -5 : anyStasis ? -2 : 0), 0, 100);
       let nextStatus: ResidentStatus = r.status;
       if (r.status === 'INJURED' && (r.job_role === 'RESTING' || hasMedical)) {
         nextStatus = 'ACTIVE';
@@ -601,6 +603,8 @@ export function resolveWandererArrival(
 
       finalStatus = 'ACCEPTED';
       tags = ['HUMANE'];
+      recordPerceptionDecision(db, worldId, 'WANDERER_ACCEPT', { subjectName: arrival.name }, nowUtcMs);
+      adjustUnrest(db, worldId, -3, `Tiếp nhận ${arrival.name} vào Trạm 09.`, nowUtcMs);
     } else if (decision === 'AID_AND_DECLINE') {
       const aidCost = jsonParse<Record<string, number>>(arrival.aid_cost_json, {});
       chargeResourceCost(db, worldId, aidCost, spent);
@@ -611,6 +615,7 @@ export function resolveWandererArrival(
         .run(nowUtcMs, worldId);
       finalStatus = 'AIDED_DECLINED';
       tags = ['CAUTIOUS'];
+      recordPerceptionDecision(db, worldId, 'WANDERER_AID_DECLINE', { subjectName: arrival.name }, nowUtcMs);
     } else {
       // REJECT: compassionate/idealist slightly less trusting, stern/pragmatic slightly reassured
       db.db
@@ -623,6 +628,7 @@ export function resolveWandererArrival(
         .run(nowUtcMs, worldId);
       finalStatus = 'REJECTED';
       tags = ['PRAGMATIC'];
+      recordPerceptionDecision(db, worldId, 'WANDERER_REJECT', { subjectName: arrival.name }, nowUtcMs);
     }
 
     db.db
@@ -766,6 +772,10 @@ export function transitionResidentStatus(
         .prepare('UPDATE residents SET trust=MAX(0, trust-6), loyalty=MAX(0, loyalty-4), memories_json=?, updated_at_utc_ms=? WHERE id=? AND world_id=?')
         .run(JSON.stringify(otherMem.slice(-6)), nowUtcMs, otherId, worldId);
       affectedBonds.push(otherId);
+    }
+
+    if (nextStatus === 'DEAD' || nextStatus === 'MURDERED') {
+      adjustUnrest(db, worldId, nextStatus === 'MURDERED' ? 14 : 10, `${resident.name} ${statusLabel[nextStatus].toLowerCase()}.`, nowUtcMs);
     }
 
     new EventLedger(db).append({

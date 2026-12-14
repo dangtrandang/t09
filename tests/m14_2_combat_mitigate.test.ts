@@ -40,8 +40,8 @@ describe('M14.2 2-layer Base CombatResolver & MITIGATE_THREAT', () => {
     expect(lowDefenseNoGuards.layer1.breachThreat).toBeGreaterThan(0);
     expect(lowDefenseNoGuards.outcomeTier).toBe('BREACHED_CONTAINED');
     expect(lowDefenseNoGuards.defenderImpacts[0]!.hpAfter).toBeGreaterThanOrEqual(15);
-    // Resource loss clamped so power never drops below Floor 10
-    expect((lowDefenseNoGuards.resourceLosses.power ?? 0)).toBeLessThanOrEqual(2);
+    // M15A: Resource loss can drain all the way down to 0 (no artificial Floor 10)
+    expect((lowDefenseNoGuards.resourceLosses.power ?? 0)).toBeLessThanOrEqual(6);
 
     // Same breach but with 3 assignedGuardCount residents -> stronger Layer 2 active defense force
     const withGuards = resolveBaseDefenseCombat({

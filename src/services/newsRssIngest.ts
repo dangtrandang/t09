@@ -641,7 +641,7 @@ export function resolveWorldNewsSignal(db: GameDatabase, worldId: string, signal
 
     if (powerSpent > 0) {
       const beforeRes = getResourceSnapshot(db, worldId);
-      const p = db.db.prepare('UPDATE base_resources SET power=power-? WHERE world_id=? AND power-?>=10').run(powerSpent, worldId, powerSpent);
+      const p = db.db.prepare('UPDATE base_resources SET power=power-? WHERE world_id=? AND power>=?').run(powerSpent, worldId, powerSpent);
       if (!p.changes) throw new Error('Insufficient power');
       spentDeltas.push(makeResourceDelta('power', -powerSpent, beforeRes.power, beforeRes.power - powerSpent));
     }

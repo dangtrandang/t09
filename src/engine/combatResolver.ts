@@ -206,7 +206,7 @@ export function resolveBaseDefenseCombat(input: BaseCombatInput): BaseCombatOutc
     input.assignedGuardCount > 0 &&
     rng.int(1, 100, 'guard_inj', input.crisisId, 0) <= Math.round(55 * (1 - medicReduction));
 
-  // Resource losses clamped strictly so resources never go below Realchill Floor 10
+  // M15A: Resources can drop all the way to 0 (no artificial Floor 10)
   const resourceLosses: Partial<Record<'water' | 'food' | 'power', number>> = {};
   if (outcomeTier === 'CONTESTED_HOLD' || outcomeTier === 'BREACHED_CONTAINED') {
     const lossAmt = outcomeTier === 'BREACHED_CONTAINED' ? 6 : 3;
@@ -216,7 +216,7 @@ export function resolveBaseDefenseCombat(input: BaseCombatInput): BaseCombatOutc
         : input.threatSystem === 'roaming_raiders'
           ? 'food'
           : 'power';
-    const maxSafeLoss = Math.max(0, input.resources[targetKey] - 10);
+    const maxSafeLoss = Math.max(0, input.resources[targetKey]);
     const actualLoss = Math.min(maxSafeLoss, lossAmt);
     if (actualLoss > 0) resourceLosses[targetKey] = actualLoss;
   }

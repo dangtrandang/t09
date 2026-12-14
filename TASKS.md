@@ -15,8 +15,8 @@
   - `M10–M10.1`: Android installable PWA, VAPID Web Push + Background timeline ticker, Tiếp tế Trạm 09 từ kho (kèm thanh gợi ý 1-click) & sửa độ bền trang bị bằng `repair_kit`.
   - `M11–M14.11`: WebP optimization (`@fastify/compress`, 7d cache), Passive Base Recovery, Scavenger `R/SR/SSR` + Awakening risk/pity, Weather 5 modifiers + RSS/LLM Web Config + Sổ Kiểm Kê Vật Tư + FX 2 lớp, Cư dân Boong-ke, Combat 2 lớp, Xung đột nội bộ, Tư pháp `Case Facts`, Bản sắc Trạm 09 & 3 hồi kết Tháp Phát Sóng.
   - `M15–M15.3`: Nhà Chính `command_core` World Tier 1–10, 11 Công trình Cấp 1–10, Thức Tỉnh 10 bậc, Tỷ lệ 1:3 (`2→24` : `6→72`), Sổ Tay Sinh Vật 12 loài × 4 bậc Fog-of-War, Kỳ ngộ 3 chặng theo xác suất (`35% / zone_chance+25% / 30%`), Đại tu thị giác Hồ sơ mở (`83→21` border 4 cạnh, 3 tầng dấu mộc, bỏ nền màu nguyên liệu), cặp font chuẩn tiếng Việt (`Lora` + `JetBrains Mono`), đồng bộ hình ảnh/chân dung & Danh sách kiểm kê trang bị 5 dòng.
-- **Database Migration cuối cùng hiện có:** `src/db/migrations/021_m15_world_tier_bestiary.sql`
-  - **Bắt buộc:** Mọi migration mới tiếp theo bắt đầu `022_` trở đi. Không sửa các migration `001_`–`021_` đã áp dụng.
+- **Database Migration cuối cùng hiện có:** `src/db/migrations/024_m15a_survival_unrest_perception.sql`
+  - **Bắt buộc:** Mọi migration mới tiếp theo bắt đầu `025_` trở đi. Không sửa các migration `001_`–`024_` đã áp dụng.
 - **Trạng thái Ảnh minh họa (`web/public/assets/sketches/`):**
   - Đã hoàn tất **`62` ảnh `.webp` (`3.77 MB`)** — đủ **`11/11` công trình** (gồm Nhà Chính `command_core.webp`), **`12/12` chủng loài Bestiary**, **`8/8` NPC lang thang**, `8/8` khu vực, `3/3` đe dọa, `1/1` Station, `19` chân dung Scavenger (`0` lỗi 404).
 
@@ -26,11 +26,11 @@
 
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
-- **Ngày cập nhật:** 2026-12-13
-- **Trạng thái hiện tại:** **HOÀN TẤT `M15` → `M15.3` + `ASSETS-M15`** (Nhà Chính `command_core` World Tier 1–10, 11 Công trình Cấp 1–10, Thức Tỉnh 10 Bậc, Tỷ lệ 1:3, Sổ Tay Sinh Vật 12 loài × 4 bậc Fog-of-War, Kỳ ngộ 3 chặng theo xác suất tự nhiên `35% / zone_chance+25% / 30%`, Đại tu thị giác Hồ sơ mở không lạm dụng hộp/dấu mộc, cặp font tiếng Việt `Lora` + `JetBrains Mono`, sửa responsive tablet/mobile, gắn đủ ảnh hiện trường/chân dung & Danh sách kiểm kê trang bị 5 dòng).
+- **Ngày cập nhật:** 2026-12-14
+- **Trạng thái hiện tại:** **HOÀN TẤT `M15A`** (Bỏ `Floor 10 / Tê liệt` → Thiếu thốn thật về `0` kèm Anti-Softlock Tier 1 & tiếp tế khẩn; Hệ thống `Unrest 0–100%`, Tối hậu thư `24h` + Push Android khẩn, Đảo chính lật đổ `FALLEN` + Bàn giao Chỉ huy kế nhiệm bảo toàn Lore; `Commander Identity` & `Commander Perception` 3 góc nhìn độc lập `RESIDENTS`/`SCAVENGERS`/`EXTERNAL`; Badge `SINH TỒN: NGÀY THỨ X` + Tab riêng `Nhật ký Hải trình`).
 - **Trạng thái `ASSETS-M15`:** **HOÀN TẤT `13/13` ảnh mới** (`12/12` Bestiary + `command_core.webp`) — tổng `62` file `.webp` (`3.77 MB`), `0` lỗi 404.
-- **Mốc / Task ID đang mở:** Toàn bộ lộ trình `M1` → `M15.3` đã hoàn tất `100%` (sẵn sàng mở `M16` khi có yêu cầu mới).
-- **Test / Build gần nhất (đo thực tế sau `M15.3`):** `validate:config` PASS (18 YAML) · `typecheck` PASS · `npm test` PASS (**33/33 files, 119/119 tests**) · `npm run build` PASS · `npm run simulate:balance` PASS.
+- **Mốc / Task ID đang mở:** Sẵn sàng triển khai **`M15B`** (World Lore Base cho LLM & mở rộng LLM theo `Commander Perception`) và **`M16`** (Án mạng nội bộ `MURDER` & vòng đời Sinh/Lão/Bệnh/Tử/Gia đình).
+- **Test / Build gần nhất (đo thực tế sau `M15A`):** `validate:config` PASS (18 YAML) · `typecheck` PASS · `npm test` PASS (**36/36 files, 129/129 tests**) · `npm run build` PASS · `npm run simulate:balance` PASS · Chrome CDP (`1440px` & `375px`, gồm Tab Nhật ký Hải trình, Tối hậu thư 24h & màn hình `FALLEN`) PASS `0` 404/runtime, `overflowX: false`.
 
 ---
 
@@ -322,6 +322,22 @@
 
 ---
 
+### M15A–M16 (Giai đoạn F) — Độ Khắc Nghiệt Mạt Thế, Xã Hội Sâu, Nhận Thức Chỉ Huy & World Lore LLM
+
+- [x] **`M15A` — Thiếu Thốn Thật (Bỏ Floor 10), Bất Mãn & Đảo Chính (`Unrest / Ultimatum 24h / FALLEN`), `Commander Identity & Perception` (3 góc nhìn) & Tab `Nhật ký Hải trình`**
+  - **Nội dung:**
+    - Migration `024_m15a_survival_unrest_perception.sql`: thêm `started_at_utc_ms`, `unrest`, `station_status`, `fallen_at_utc_ms`, `fallen_summary_json`, `commander_name`, `commander_portrait_key`, `dynasty_number` trên `worlds`; tạo bảng `unrest_ultimatums` và `commander_perceptions` (`RESIDENTS` / `SCAVENGERS` / `EXTERNAL`).
+    - Tháo `Floor 10 / Tê liệt` (`resources.yaml`, `schemas.ts`, `heartbeat.ts`, `crisis.ts`, `combatResolver.ts`, `investigation.ts`, `newsRssIngest.ts`, `station.ts`, `expedition.ts`, `residents.ts`): tài nguyên tụt về `0` thật gây đói khát/suy kiệt/tăng `Unrest`; bảo vệ Anti-Softlock (Zone Tier 1 & tiếp tế khẩn không bao giờ bị khóa).
+    - Cơ chế `Unrest 0–100%`, Tối hậu thư `24h` (3 phương án: Nhượng bộ / Hòa giải / Đàn áp có rủi ro phản thùng), Đảo chính lật đổ `FALLEN` + màn hình Phán quyết & Bàn giao Chỉ huy kế nhiệm (giữ nguyên Lore & Băng ghi âm đã giải mã).
+    - Hệ thống `Commander Identity` (Tên + Chân dung) & `Commander Perception` (3 góc nhìn độc lập đa chiều `trust`/`fear`/`fairness`/`pragmatism` + ký ức/tin đồn sai lệch theo quyết định).
+    - Badge `SINH TỒN: NGÀY THỨ X` + `Bất mãn %` trên `TopCommandBar` và Tab riêng `Nhật ký Hải trình` (`getCaptainChronicle` lọc sạch log kỹ thuật nhiễu, nhóm theo ngày: Biến cố → Quyết định → Hậu quả).
+- [ ] **`M15B` — World Lore Base cho LLM, Mở rộng LLM tới Tư pháp/Autonomy/Xung đột/Blind Vault/Thời tiết & Diễn giải theo `Commander Perception`**
+  - **Nội dung:** Xây `config/world_lore_base.yaml` làm ngữ cảnh chung cho LLM, kích hoạt bảng `narration_cache`, nối LLM (Facts-First + Zod Guardrails + 100% fallback) cho lời khai Tư pháp, tường trình Autonomy, xung đột nội bộ, Blind Vault, thời tiết ngày và đối thoại phản ánh đúng `Commander Perception` 3 góc nhìn.
+- [ ] **`M16` — Án Mạng Nội Bộ (`MURDER`), Vòng Đời Sinh/Lão/Bệnh/Tử & Quan Hệ Gia Đình/Sinh Con của Cư Dân**
+  - **Nội dung:** Mở rộng `CrimeType` thêm `MURDER` (chuyển nạn nhân sang `MURDERED` kèm tang lễ/tác động Unrest & Perception), nâng tuổi cư dân theo thời gian, cơ chế bệnh tật/lão hóa, mở rộng `resident_relationships` thêm cặp đôi/gia đình (`PARTNER`/`PARENT`/`CHILD`) và sinh con trong boong-ke.
+
+---
+
 ## 5. Bảng Theo dõi Tổng quan (Milestone Tracker)
 
 | Mốc | Giai đoạn | Trọng tâm | Trạng thái | Tiến độ Subtasks |
@@ -334,3 +350,6 @@
 | **`ASSETS-FINAL`** | Bổ sung | `mechanic` & `night_guard` (`30/30` gốc) + 10 ảnh đa dạng (`40` `.webp`) | Hoàn tất | `1 / 1` |
 | **`M15` + `ASSETS-M15`** | **Giai đoạn E** | World Tier 1–10, Bestiary 12 loài Fog-of-War, 3 chặng, `62` ảnh `.webp` | Hoàn tất | `100%` |
 | **`M15.1` → `M15.3` + `M13.12–14`** | **Hoàn thiện UX/UI & Thực địa** | Hồ sơ mở, Font Việt `Lora/JetBrains Mono`, Responsive, Kiểm kê 5 dòng, Khung VS SVG cắt chéo khít 100%, Balo thực địa cược 3 mức trực tiếp, Modal lập lệnh gọn sạch, `63` ảnh `.webp` & icon PWA Đài Radio | Hoàn tất | `100%` |
+| **`M15A`** | **Giai đoạn F1** | Bỏ Floor 10 (Thiếu thốn thật + Anti-Softlock), Bất mãn/Tối hậu thư 24h/Đảo chính `FALLEN`, `Commander Identity & Perception` 3 góc nhìn, Badge Ngày sinh tồn & Tab `Nhật ký Hải trình` | Hoàn tất | `100%` |
+| **`M15B`** | **Giai đoạn F2** | World Lore Base cho LLM, mở rộng LLM sang Tư pháp/Autonomy/Xung đột/Blind Vault/Thời tiết & diễn giải theo `Commander Perception` | Chưa bắt đầu | `0%` |
+| **`M16`** | **Giai đoạn F3** | Án mạng nội bộ `MURDER`, vòng đời Sinh/Lão/Bệnh/Tử & quan hệ Gia đình/Sinh con | Chưa bắt đầu | `0%` |

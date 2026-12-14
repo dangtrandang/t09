@@ -61,6 +61,9 @@ export function TopCommandBar({
   const weatherModifiers = weather?.modifiers ?? weatherCatalog?.modifiers ?? {};
   const weatherEffects = formatWeatherEffects(weatherModifiers);
   const weatherSourceLabel = WEATHER_SOURCE_LABELS[weather?.source || 'DETERMINISTIC_FALLBACK'] || 'Cảm biến nội bộ';
+  const survivalDay = Number(data.world?.survival_day ?? data.commander_identity?.survival_day ?? 1);
+  const unrest = Number(data.world?.unrest ?? data.unrest_state?.unrest ?? 0);
+  const unrestCls = unrest >= 70 ? 'is-danger' : unrest >= 35 ? 'is-warn' : 'is-ok';
   const anyStasis = Boolean(res.water_stasis || res.power_stasis || res.food_stasis);
   const dayPeriod = resolveDayPeriod(data.world?.simulatedClockUtcMs, data.world?.day_period);
   const dayPeriodLabel = DAY_PERIOD_LABELS[dayPeriod];
@@ -159,8 +162,14 @@ export function TopCommandBar({
         <div className="brand-block">
           <div className="brand-row">
             <span className="brand-code">HỒ SƠ ĐIỀU HÀNH THỰC ĐỊA</span>
+            <span className="survival-day-badge" title="Số ngày sinh tồn liên tục của triều đại hiện tại">
+              SINH TỒN: NGÀY THỨ {survivalDay}
+            </span>
+            <span className={`status-pill ${unrestCls}`} title="Bất mãn ≥35%: bất ổn · ≥70%: Tối hậu thư 24h · 100%: Đảo chính">
+              Bất mãn: {unrest}%
+            </span>
             <span className={`status-pill ${anyStasis ? 'is-danger' : 'is-ok'}`}>
-              {anyStasis ? 'Cảnh báo Tê liệt' : 'Đang hoạt động'}
+              {anyStasis ? 'Cạn kiệt (0)' : 'Đang hoạt động'}
             </span>
           </div>
           <h1>TRẠM 09 — BÀN CHỈ HUY</h1>
@@ -271,22 +280,22 @@ export function TopCommandBar({
           </span>
         </div>
         <div className="resource-bar-tools" ref={legendRef}>
-          {anyStasis && <span className="legend-warning">⚠ Đang Tê liệt — nạp lên ≥ 20 để mở khóa</span>}
+          {anyStasis && <span className="legend-warning">⚠ Cạn kiệt (0) — Đói khát &amp; tăng Bất mãn, cần tiếp tế ngay!</span>}
           <button
             type="button"
             className={`legend-help-btn ${legendOpen ? 'is-open' : ''}`}
-            aria-label="Chú giải ngưỡng bảo toàn 10/20"
+            aria-label="Chú giải ngưỡng sinh tồn thực"
             aria-expanded={legendOpen}
-            title="Tê liệt ≤ 10 · Hồi phục ≥ 20"
+            title="Cạn kiệt = 0 · Nguy cấp ≤ 10"
             onClick={() => setLegendOpen(v => !v)}
           >
             ?
           </button>
           {legendOpen && (
             <div className="legend-popover" role="tooltip">
-              <strong>Ngưỡng bảo toàn Realchill</strong>
-              <p><strong>≤ 10 (Tê liệt):</strong> Khóa tạm tác vụ phụ thuộc tài nguyên đó, không giảm thêm.</p>
-              <p><strong>≥ 20 (Hồi phục):</strong> Tự động gỡ Tê liệt và bật lại công trình.</p>
+              <strong>Luật Thiếu Thốn Thực (M15A)</strong>
+              <p><strong>0 (Cạn kiệt):</strong> Rút HP/Thể lực/Tinh thần ở Trạm, tăng mạnh Bất mãn; Điện = 0 tạm dừng công trình &amp; xưởng.</p>
+              <p><strong>Anti-Softlock:</strong> Khu vực Cấp 1 &amp; nút Tiếp tế luôn mở để cứu Trạm.</p>
             </div>
           )}
         </div>
@@ -296,13 +305,12 @@ export function TopCommandBar({
         {RESOURCE_DEFS.map(def => {
           const value = Number(res[def.key] ?? 0);
           const max = Number(res[def.maxKey] ?? def.defaultMax);
-          const isStasis = def.hasStasis && Boolean(res[def.stasisKey]);
-          const isWarning = def.hasStasis && !isStasis && value <= 19;
+          const isStasis = def.hasStasis && (Boolean(res[def.stasisKey]) || value <= 0);
+          const isWarning = def.hasStasis && !isStasis && value <= 10;
           const pct = Math.max(0, Math.min(100, Math.round((value / Math.max(1, max)) * 100)));
           const stasisPos = Math.round((10 / Math.max(1, max)) * 100);
-          const wakePos = Math.round((20 / Math.max(1, max)) * 100);
 
-          const statusText = isStasis ? 'Tê liệt' : isWarning ? 'Cảnh báo' : 'Ổn định';
+          const statusText = isStasis ? 'Cạn kiệt' : isWarning ? 'Nguy cấp' : 'Ổn định';
           const statusClass = isStasis ? 'is-danger' : isWarning ? 'is-warn' : 'is-ok';
 
           let dailyBadge: { text: string; cls: string; sub: string } | null = null;
@@ -356,10 +364,7 @@ export function TopCommandBar({
               <div className="res-track" aria-hidden="true">
                 <span className={`res-fill ${statusClass}`} style={{ width: `${pct}%` }} />
                 {def.hasStasis && (
-                  <>
-                    <span className="res-mark res-mark-stasis" style={{ left: `${stasisPos}%` }} title="Ngưỡng tê liệt: 10" />
-                    <span className="res-mark res-mark-wake" style={{ left: `${wakePos}%` }} title="Ngưỡng hồi phục: 20" />
-                  </>
+                  <span className="res-mark res-mark-stasis" style={{ left: `${stasisPos}%` }} title="Ngưỡng nguy cấp: 10" />
                 )}
               </div>
               {dailyBadge && <div className="res-eco-sub">{dailyBadge.sub}</div>}
@@ -511,7 +516,7 @@ export function TopCommandBar({
                       </div>
                       <div className="resupply-meter">
                         <span>{entry.resLabel}: <strong>{currentVal}/{maxVal}</strong></span>
-                        {inStasis && <span className="resupply-tag-danger">TÊ LIỆT</span>}
+                        {inStasis && <span className="resupply-tag-danger">CẠN KIỆT</span>}
                       </div>
                       <div className="resupply-actions">
                         <button

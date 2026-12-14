@@ -262,15 +262,15 @@ describe('M10 PWA, VAPID Web Push & background timeline ticker', () => {
     expect(sent.filter(p => p.body.includes('tự xử lý & nộp báo cáo chờ duyệt'))).toHaveLength(1);
     expect(sent.filter(p => p.body.includes('trở về Trạm 09'))).toHaveLength(1);
 
-    // 3. Resource stasis transition (<= 10)
+    // 3. Resource zero shortage transition (<= 0)
     const dropWater = await app.inject({
       method: 'POST',
       url: '/api/admin/resources',
-      payload: { water: 10 },
+      payload: { water: 0 },
     });
     expect(dropWater.statusCode).toBe(200);
     await (app as any).flushPushQueue();
-    expect(sent.filter(p => p.body.includes('Nước đã chạm ngưỡng Tê liệt'))).toHaveLength(1);
+    expect(sent.filter(p => p.body.includes('Nước đã cạn kiệt'))).toHaveLength(1);
 
     // 4. Verify closing server cleanly stops background ticker without hanging
     await app.close();

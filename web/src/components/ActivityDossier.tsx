@@ -30,11 +30,12 @@ import {
 import { SketchFrame } from './SketchFrame';
 import { CraftOutputIcon, GearSlotIcon } from './CraftOutputIcon';
 import { InvestigationPanel } from './InvestigationPanel';
+import { ChroniclePanel } from './ChroniclePanel';
 import { computeSuggestedResupply } from '../lib/resupply';
 import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
 import { cleanJourneyLogs } from '../lib/journey';
 
-export type DossierTab = 'station' | 'roster' | 'zones' | 'craft' | 'justice' | 'world';
+export type DossierTab = 'station' | 'roster' | 'zones' | 'craft' | 'justice' | 'chronicle' | 'world';
 
 interface ActivityDossierProps {
   data: any;
@@ -128,7 +129,7 @@ export function ActivityDossier({
   const itemName = (id: string) => itemCat[id]?.name || ITEM_FALLBACK_LABELS[id] || id;
   const radioLevel=Number((data.station.buildings??[]).find((b:any)=>b.building_id==='radio_station')?.level??0);
   const zoneUnlockReasons=(zone:any)=>{const req=zone.unlock_requires??{};const reasons:string[]=[];const required=Number(req.radio_station_level??0);if(radioLevel<required)reasons.push(`Nâng Trạm Radio lên cấp ${required} (hiện cấp ${radioLevel}).`);const gate=req.require_item??req.consume_or_have_item;if(gate){const available=inventoryMap.get(gate.item_id)??0;if(available<Number(gate.qty))reasons.push(`Cần có ${gate.qty} ${itemName(gate.item_id)} trong kho (hiện có ${available}); không bị tiêu hao.`);}return reasons;};
-  const zoneDispatchReasons=(zone:any,scav:any)=>{const reasons=zoneUnlockReasons(zone);if(res.food_stasis&&Number(zone.tier)>=3)reasons.push('Tê liệt Lương thực khóa khu vực cấp 3–4; cần hồi phục lên từ 20.');if(!scav)reasons.push('Cần có ít nhất một nhân sự còn sống và đang rảnh tại Trạm.');else{if(scav.status!=='IDLE')reasons.push('Nhân sự được chọn chưa sẵn sàng tại Trạm.');if(Number(scav.stamina)<Number(zone.stamina_cost))reasons.push(`Thể lực chưa đủ: cần ${zone.stamina_cost}, hiện có ${scav.stamina}.`);}return reasons;};
+  const zoneDispatchReasons=(zone:any,scav:any)=>{const reasons=zoneUnlockReasons(zone);if(!scav)reasons.push('Cần có ít nhất một nhân sự còn sống và đang rảnh tại Trạm.');else{if(scav.status!=='IDLE')reasons.push('Nhân sự được chọn chưa sẵn sàng tại Trạm.');if(Number(scav.stamina)<Number(zone.stamina_cost))reasons.push(`Thể lực chưa đủ: cần ${zone.stamina_cost}, hiện có ${scav.stamina}.`);}return reasons;};
   const workbenchLevel = Number(
     (data.station.buildings ?? []).find((b: any) => b.building_id === 'workbench')?.level ?? 1
   );
@@ -812,6 +813,7 @@ export function ActivityDossier({
             ['zones', 'Khu vực'],
             ['craft', 'Chế tạo'],
             ['justice', `Tư pháp${(data.priority_queue?.crime_cases?.length ?? 0) > 0 ? ` (${data.priority_queue.crime_cases.length})` : ''}`],
+            ['chronicle', 'Nhật ký Hải trình'],
             ['world', 'Thế giới & Sổ cái'],
           ] as [DossierTab, string][]
         ).map(([id, label]) => (
@@ -1944,6 +1946,10 @@ export function ActivityDossier({
             busyKey={busyKey}
             onAction={onAction}
           />
+        )}
+
+        {activeTab === 'chronicle' && (
+          <ChroniclePanel data={data} busyKey={busyKey} onAction={onAction} />
         )}
 
         {activeTab === 'world' && (

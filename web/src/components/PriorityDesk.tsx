@@ -64,6 +64,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
   const pending = data.priority_queue;
   const timeScale = Number(data.world?.time_scale || 1);
   const deadlines = [
+    ...(pending.ultimatums ?? []).map((x: any) => Number(x.deadline_utc_ms)),
     ...(pending.crises ?? []).map((x: any) => Number(x.soft_deadline_utc_ms)),
     ...(pending.waiting_orders ?? []).map((x: any) => Number(x.waiting_deadline_utc_ms)),
     ...(pending.external_npc_offers ?? []).map((x: any) => Number(x.expires_at_utc_ms)),
@@ -82,6 +83,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
   const [openBags, setOpenBags] = useState<Record<string, boolean>>({});
   const toggleBag = (id: string) => setOpenBags(prev => ({ ...prev, [id]: !prev[id] }));
 
+  const ultimatums: any[] = pending.ultimatums ?? [];
   const crises: any[] = pending.crises ?? [];
   const waitingOrders: any[] = pending.waiting_orders ?? [];
   const pendingDebriefs: any[] = pending.pending_debriefs ?? [];
@@ -115,6 +117,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
   };
 
   const hasUrgent =
+    ultimatums.length > 0 ||
     crises.length > 0 ||
     waitingOrders.length > 0 ||
     pendingDebriefs.length > 0 ||
@@ -132,7 +135,8 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
       <div className="section-heading">
         <h2>Khay Việc Cần Ký</h2>
         <span className="count-badge">
-          {crises.length +
+          {ultimatums.length +
+            crises.length +
             waitingOrders.length +
             pendingDebriefs.length +
             npcOffers.length +
@@ -153,6 +157,52 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
           {telegraph || 'TRẠM 09 · SÓNG ỔN ĐỊNH — Chưa có điện tín khẩn.'}
         </pre>
       </section>
+
+      {ultimatums.length > 0 && (
+        <section className="priority-group ultimatum-group" aria-label="Tối hậu thư 24 giờ">
+          <div className="group-title is-danger">KHẨN CẤP · TỐI HẬU THƯ 24 GIỜ ({ultimatums.length})</div>
+          {ultimatums.map((u: any) => {
+            const remMs = Number(u.deadline_utc_ms) - nowMs;
+            return (
+              <article key={u.id} className="desk-slip ultimatum-card">
+                <div className="slip-head">
+                  <span className="stamp stamp-danger">BẤT MÃN {u.unrest_at_trigger}%</span>
+                  <span className="meta-note">
+                    Hạn chót: <strong>{formatCountdown(remMs)}</strong>{realRemainingLabel(Number(u.deadline_utc_ms))}
+                  </span>
+                </div>
+                <h4>{u.title}</h4>
+                <p className="slip-desc">{u.summary}</p>
+                <div className="ultimatum-options">
+                  {(u.options ?? []).map((opt: any) => {
+                    const reqKey = `ult-${u.id}-${opt.id}`;
+                    return (
+                      <div key={opt.id} className={`ultimatum-opt-row ${opt.high_coup_risk ? 'is-coup-risk' : ''}`}>
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${opt.id === 'CONCEDE' ? 'btn-primary' : opt.id === 'CRACKDOWN' ? 'btn-danger' : ''}`}
+                          disabled={busyKey === reqKey}
+                          onClick={() =>
+                            void onAction(
+                              reqKey,
+                              `/api/actions/ultimatums/${u.id}/resolve`,
+                              { optionId: opt.id },
+                              `Đã phản hồi Tối hậu thư: ${opt.label}.`,
+                            )
+                          }
+                        >
+                          {busyKey === reqKey ? 'Đang thi hành...' : opt.label}
+                        </button>
+                        <p className="meta-line">{opt.summary}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
 
       {returnReports.length > 0 && (
         <section className="priority-group return-reports">

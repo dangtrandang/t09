@@ -6,6 +6,8 @@ import type { LeadershipTag } from '../config/schemas.js';
 import { addThreatPressure, reduceThreatPressure } from './crisis.js';
 import { EventLedger } from './ledger.js';
 import { DeterministicRng } from './rng.js';
+import { adjustUnrest } from './unrest.js';
+import { recordPerceptionDecision } from './perception.js';
 import {
   getInventoryQty,
   getResourceSnapshot,
@@ -87,8 +89,10 @@ export function evaluateAndTriggerInternalConflict(
     const rng = new DeterministicRng(seed);
     const dayKey = new Date(nowUtcMs + 3_600_000).toISOString().slice(0, 10);
 
+    const worldUnrest = Number((db.db.prepare('SELECT unrest FROM worlds WHERE id=?').get(worldId) as any)?.unrest ?? 0);
     if (!options.force) {
-      const chance = Number(conflictCfg.rules?.daily_trigger_chance_pct ?? 32);
+      const baseChance = Number(conflictCfg.rules?.daily_trigger_chance_pct ?? 32);
+      const chance = Math.min(85, baseChance + (worldUnrest >= 35 ? 20 : 0));
       if (rng.int(1, 100, 'conflict_trigger', dayKey, 0) > chance) return null;
     }
 
@@ -304,6 +308,10 @@ export function resolveInternalConflict(
     db.db
       .prepare("UPDATE internal_conflicts SET status='RESOLVED', resolved_at_utc_ms=?, chosen_option_id=?, outcome_json=? WHERE id=?")
       .run(nowUtcMs, optionId, JSON.stringify(outcomePayload), conflictId);
+
+    const unrestShift = tags.includes('RUTHLESS') ? 8 : tags.includes('HUMANE') ? -7 : -4;
+    adjustUnrest(db, worldId, unrestShift, `Giải quyết xung đột "${row.title}".`, nowUtcMs);
+    recordPerceptionDecision(db, worldId, 'CONFLICT_RESOLVED', { subjectName: row.title, leadershipTags: tags }, nowUtcMs);
 
     new EventLedger(db).append({
       worldId,

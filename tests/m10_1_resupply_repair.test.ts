@@ -12,23 +12,23 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
     app = undefined;
   });
 
-  it('allows Tier-1 dispatch at triple stasis (10/10/10) and escapes stasis cleanly via resupply', async () => {
+  it('allows Tier-1 dispatch at triple zero shortage (0/0/0) and recovers cleanly via resupply', async () => {
     const db = new GameDatabase(':memory:');
     app = buildServer({ db, clock: () => START, logger: false });
 
-    // Force triple stasis at floor 10
+    // Force triple zero shortage
     const drop = await app.inject({
       method: 'POST',
       url: '/api/admin/resources',
-      payload: { water: 10, food: 10, power: 10 },
+      payload: { water: 0, food: 0, power: 0 },
     });
     expect(drop.statusCode).toBe(200);
 
     const stasisState = (await app.inject({ method: 'GET', url: '/api/state' })).json();
     expect(stasisState.station.resources).toMatchObject({
-      water: 10,
-      food: 10,
-      power: 10,
+      water: 0,
+      food: 0,
+      power: 0,
       water_stasis: 1,
       food_stasis: 1,
       power_stasis: 1,
@@ -39,7 +39,7 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
     expect(purifierPaused.status).toBe('PAUSED_HIBERNATION');
     expect(gardenPaused.status).toBe('PAUSED_HIBERNATION');
 
-    // Anti-soft-lock: Tier 1 zones remain dispatchable even under triple stasis
+    // Anti-soft-lock: Tier 1 zones remain dispatchable even under triple zero shortage
     const dispatchT1 = await app.inject({
       method: 'POST',
       url: '/api/actions/dispatch',
@@ -62,7 +62,7 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
         .run('station-09', id, qty);
     }
 
-    // 1. Resupply water: 10 + 12 = 22 -> clears water_stasis
+    // 1. Resupply water: 0 + 12 = 12 -> clears water shortage
     const resWater = await app.inject({
       method: 'POST',
       url: '/api/actions/station/resupply',
@@ -75,10 +75,10 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
       gained: { water: 12, food: 0, power: 0 },
       clearedStasis: ['Nước'],
     });
-    expect(resWater.json().resources.water).toBe(22);
+    expect(resWater.json().resources.water).toBe(12);
     expect(resWater.json().resources.water_stasis).toBe(false);
 
-    // 2. Resupply food: 10 + 12 = 22 -> clears food_stasis
+    // 2. Resupply food: 0 + 12 = 12 -> clears food shortage
     const resFood = await app.inject({
       method: 'POST',
       url: '/api/actions/station/resupply',
@@ -89,10 +89,10 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
       gained: { water: 0, food: 12, power: 0 },
       clearedStasis: ['Lương thực'],
     });
-    expect(resFood.json().resources.food).toBe(22);
+    expect(resFood.json().resources.food).toBe(12);
     expect(resFood.json().resources.food_stasis).toBe(false);
 
-    // 3. Resupply power via battery_cell: 10 + 15 = 25 -> clears power_stasis & wakes buildings
+    // 3. Resupply power via battery_cell: 0 + 15 = 15 -> clears power blackout & wakes buildings
     const resPower = await app.inject({
       method: 'POST',
       url: '/api/actions/station/resupply',
@@ -103,14 +103,14 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
       gained: { water: 0, food: 0, power: 15 },
       clearedStasis: ['Điện'],
     });
-    expect(resPower.json().resources.power).toBe(25);
+    expect(resPower.json().resources.power).toBe(15);
     expect(resPower.json().resources.power_stasis).toBe(false);
 
     const recovered = (await app.inject({ method: 'GET', url: '/api/state' })).json();
     expect(recovered.station.resources.is_hibernating).toBe(0);
     expect(recovered.station.buildings.filter((b: any) => b.level > 0).every((b: any) => b.status === 'ACTIVE')).toBe(true);
 
-    // 4. Resupply power via energy_core: 25 + 40 = 65
+    // 4. Resupply power via energy_core: 15 + 40 = 55
     const resCore = await app.inject({
       method: 'POST',
       url: '/api/actions/station/resupply',
@@ -118,7 +118,7 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
     });
     expect(resCore.statusCode).toBe(200);
     expect(resCore.json().gained.power).toBe(40);
-    expect(resCore.json().resources.power).toBe(65);
+    expect(resCore.json().resources.power).toBe(55);
     expect(
       Number(
         (
@@ -225,7 +225,7 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
     await app.inject({
       method: 'POST',
       url: '/api/admin/resources',
-      payload: { water: 10, food: 10, power: 10 },
+      payload: { water: 0, food: 0, power: 0 },
     });
     for (const [id, qty] of Object.entries({ clean_water: 2, canned_food: 2, battery_cell: 2 })) {
       db.db
@@ -249,9 +249,9 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
     expect(batch.statusCode).toBe(200);
     expect(batch.json().clearedStasis).toEqual(['Nước', 'Lương thực', 'Điện']);
     expect(batch.json().resources).toMatchObject({
-      water: 22,
-      food: 22,
-      power: 25,
+      water: 12,
+      food: 12,
+      power: 15,
       water_stasis: false,
       food_stasis: false,
       power_stasis: false,

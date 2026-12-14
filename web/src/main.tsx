@@ -5,6 +5,7 @@ import { TopCommandBar } from './components/TopCommandBar';
 import { PriorityDesk } from './components/PriorityDesk';
 import { ActivityDossier, type DossierTab } from './components/ActivityDossier';
 import { AdminConsole } from './components/AdminConsole';
+import { FallenVerdictScreen } from './components/FallenVerdictScreen';
 import { computeSuggestedResupply } from './lib/resupply';
 import './style.css';
 
@@ -193,6 +194,7 @@ function App() {
 
   const pq = data.priority_queue;
   const urgentCount =
+    (pq.ultimatums?.length ?? 0) +
     (pq.crises?.length ?? 0) +
     (pq.waiting_orders?.length ?? 0) +
     (pq.pending_debriefs?.length ?? 0) +
@@ -253,6 +255,8 @@ function App() {
           onRefresh={refresh}
           onFeedback={showFeedback}
         />
+      ) : data.world?.station_status === 'FALLEN' ? (
+        <FallenVerdictScreen data={data} busyKey={busyKey} onAction={handleAction} />
       ) : (
         <div className={`workspace ${mobileView === 'desk' ? 'm-desk' : 'm-content'}`}>
           <PriorityDesk

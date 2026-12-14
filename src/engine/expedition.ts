@@ -5,6 +5,7 @@ import type { GameDatabase } from '../db/connection.js';
 import { EventLedger } from './ledger.js';
 import { DeterministicRng } from './rng.js';
 import { getActionLocks } from './heartbeat.js';
+import { recordPerceptionDecision } from './perception.js';
 import { addThreatPressure, reduceThreatPressure } from './crisis.js';
 import { discoverBlindVault } from './world.js';
 import { getPerkEffectSum, getWorldTier, getWorldTierEffects, parsePerks } from './station.js';
@@ -444,7 +445,7 @@ export function previewExpedition(db: GameDatabase, worldId: string, scavengerId
   const profile = calcScavengerProfile(db, worldId, scav, { id: zoneId, ...zone });
   const threat = Object.entries(zone.threat_exposure).reduce((a, [key, v]) => a + Number(v) + Number(weather.modifiers.threat_bias[key] ?? 0), 0);
   const maxStamina = Math.max(1, Number(scav.max_stamina ?? 100));
-  const baseStaminaCap = res.food_stasis ? Math.min(60, maxStamina) : maxStamina;
+  const baseStaminaCap = res.food_stasis ? Math.min(70, maxStamina) : maxStamina;
   const staminaCapDelta = Number(weather.modifiers.stamina_cap_delta ?? 0);
   const staminaCap = Math.max(40, Math.min(maxStamina, baseStaminaCap + staminaCapDelta));
   const staminaCost = Math.max(5, Number(zone.stamina_cost) - profile.staminaCostReduction);
@@ -464,7 +465,6 @@ export function previewExpedition(db: GameDatabase, worldId: string, scavengerId
   const blockReasons: string[] = [];
   if (radioLevel < requiredRadioLevel) blockReasons.push(`Cần nâng Trạm Radio lên cấp ${requiredRadioLevel} (hiện cấp ${radioLevel}).`);
   if (itemGate && itemAvailable < Number(itemGate.qty)) blockReasons.push(`Cần có ${itemGate.qty} ${itemGate.item_id} trong kho (hiện có ${itemAvailable}); vật phẩm không bị tiêu hao.`);
-  if (res.food_stasis && zone.tier >= 3) blockReasons.push('Tê liệt Lương thực đang khóa khu vực cấp 3–4; cần hồi phục Lương thực lên từ 20.');
   if (Math.min(Number(scav.stamina), staminaCap) < staminaCost) blockReasons.push(`Thể lực chưa đủ: cần ${staminaCost}, hiện có ${scav.stamina}.`);
   if (scav.status !== 'IDLE') blockReasons.push('Nhân sự được chọn chưa sẵn sàng tại Trạm.');
 
@@ -1163,6 +1163,9 @@ export function resolveEncounter(
     const commanderTags = !isAutonomy
       ? ((leadershipMapping[`commander_${action.toLowerCase()}`] ?? []) as any)
       : [];
+    if (!isAutonomy) {
+      recordPerceptionDecision(db, e.world_id, 'EXPEDITION_ORDER', { subjectName: scav.name, action }, nowUtcMs);
+    }
     ledger.append({
       worldId: e.world_id,
       eventType: 'ENCOUNTER_RESOLVED',

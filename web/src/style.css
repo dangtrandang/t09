@@ -6096,3 +6096,382 @@ pre {
     grid-template-columns: 96px minmax(0, 1fr);
   }
 }
+
+
+/* ===========================
+   M15A: Survival Day Badge, Unrest, Ultimatum 24h, Commander Identity/Perception, Chronicle & Fallen Screen
+   =========================== */
+.survival-day-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: var(--ink);
+  color: #FAF6EC;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.ultimatum-group .group-title.is-danger {
+  color: #8b1e1a;
+  border-bottom-color: #8b1e1a;
+}
+
+.ultimatum-card {
+  border-left: 4px solid #8b1e1a !important;
+  background: rgba(154, 49, 43, 0.06);
+}
+
+.ultimatum-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.ultimatum-opt-row {
+  padding: 8px 10px;
+  border-left: 2px solid var(--rule-strong);
+  background: rgba(250, 246, 236, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ultimatum-opt-row.is-coup-risk {
+  border-left-color: #8b1e1a;
+  background: rgba(154, 49, 43, 0.08);
+}
+
+.chronicle-view {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.chronicle-hero {
+  padding-bottom: 18px;
+  border-bottom: 1px dashed var(--rule-strong);
+}
+
+.chronicle-hero-top {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.chronicle-portrait-frame {
+  width: 120px;
+  aspect-ratio: 1 / 1;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.chronicle-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.chronicle-commander-info h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+
+.chronicle-stats-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 10px 0 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.chronicle-stats-strip strong {
+  color: var(--ink);
+}
+
+.commander-edit-form {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--ink);
+  background: rgba(234, 226, 208, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.commander-edit-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.section-head-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.section-head-line h3 {
+  margin: 0;
+}
+
+.perception-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.perception-card {
+  padding: 12px 14px;
+  border-top: 2px solid var(--ink);
+  background: rgba(250, 246, 236, 0.58);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.perception-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.perception-stance {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.perception-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pbar-row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.pbar-track {
+  height: 6px;
+  background: rgba(30, 27, 24, 0.12);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.pbar-fill {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.pbar-fill.is-trust { background: #2d5f3e; }
+.pbar-fill.is-fear { background: #8b1e1a; }
+.pbar-fill.is-fair { background: #2c5270; }
+.pbar-fill.is-prag { background: #8a561a; }
+
+.perception-notes,
+.perception-rumors {
+  font-size: 12px;
+  line-height: 1.45;
+  padding-top: 6px;
+  border-top: 1px dotted var(--rule-strong);
+}
+
+.perception-notes ul,
+.perception-rumors ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+}
+
+.perception-rumors {
+  color: #6b2b20;
+  font-style: italic;
+}
+
+.pnote-label {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  font-style: normal;
+}
+
+.chip-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chronicle-days {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.chronicle-day-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 5px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--rule-strong);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.05em;
+}
+
+.chronicle-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chronicle-entry {
+  padding: 8px 12px;
+  border-left: 3px solid var(--rule-strong);
+  background: rgba(250, 246, 236, 0.55);
+}
+
+.chronicle-entry.cat-dynasty { border-left-color: #8b1e1a; }
+.chronicle-entry.cat-justice { border-left-color: #2c5270; }
+.chronicle-entry.cat-society { border-left-color: #2d5f3e; }
+.chronicle-entry.cat-crisis { border-left-color: #9a5518; }
+
+.chronicle-entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 6px;
+}
+
+.chronicle-3layer p {
+  margin: 2px 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.fallen-screen {
+  max-width: 920px;
+  margin: 20px auto 40px;
+  padding: 0 12px;
+}
+
+.fallen-card {
+  padding: 24px 26px;
+  border: 2px solid #8b1e1a;
+  background: #FAF6EC;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.fallen-header h1 {
+  margin: 8px 0 6px;
+  font-size: 24px;
+  color: #8b1e1a;
+}
+
+.fallen-cause {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.fallen-commander-box {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding: 14px;
+  border-top: 1px dashed var(--rule-strong);
+  border-bottom: 1px dashed var(--rule-strong);
+}
+
+.fallen-portrait {
+  width: 112px;
+  aspect-ratio: 1 / 1;
+}
+
+.fallen-verdict-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fallen-verdict-item {
+  padding: 10px 12px;
+  border-left: 3px solid #8b1e1a;
+  background: rgba(154, 49, 43, 0.05);
+}
+
+.fallen-verdict-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.fallen-verdict-item p {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-style: italic;
+}
+
+.fallen-mistakes ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.fallen-succession-form {
+  padding-top: 14px;
+  border-top: 2px solid var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (max-width: 960px) {
+  .perception-grid,
+  .fallen-verdict-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .chronicle-hero-top,
+  .fallen-commander-box {
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .chronicle-portrait-frame,
+  .fallen-portrait {
+    width: 84px;
+  }
+  .commander-edit-row {
+    grid-template-columns: 1fr;
+  }
+}

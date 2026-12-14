@@ -23,14 +23,14 @@ daily_base_drain:
   defense: 0 # defense không tự tụt/hồi thụ động
 
 hibernation:
-  floor: 10
-  wake_threshold: 20
+  floor: 0
+  wake_threshold: 1
   flags: [water_stasis, power_stasis, food_stasis]
-  aggregate_flag: is_hibernating # derived any(stasis flags)
+  aggregate_flag: is_hibernating # M15A: thiếu hụt thực tế (0) thay cho đóng băng vô hại
   hysteresis:
-    water_stasis: { on_at_or_below: 10, off_at_or_above: 20, lock: [water_consuming_production, water_consuming_recovery] }
-    power_stasis: { on_at_or_below: 10, off_at_or_above: 20, lock: [power_consuming_buildings, building_upgrade, building_expansion] }
-    food_stasis: { on_at_or_below: 10, off_at_or_above: 20, stamina_cap: 60, lock: [dispatch_tier_3, dispatch_tier_4] }
+    water_stasis: { on_at_or_below: 0, off_at_or_above: 1, lock: [water_consuming_production] }
+    power_stasis: { on_at_or_below: 0, off_at_or_above: 1, lock: [power_consuming_buildings, building_upgrade, building_expansion, crafting, radio_scan] }
+    food_stasis: { on_at_or_below: 0, off_at_or_above: 1, stamina_cap: 70, lock: [] }
 
 fortify_base:
   cost:

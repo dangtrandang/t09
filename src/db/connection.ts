@@ -38,7 +38,7 @@ export class GameDatabase {
   }
   createWorld(id: string, seed: string, nowUtcMs = 0): void {
     this.transaction(() => {
-      this.db.prepare('INSERT INTO worlds(id,world_seed,last_advanced_at_utc_ms) VALUES(?,?,?)').run(id, seed, nowUtcMs);
+      this.db.prepare('INSERT INTO worlds(id,world_seed,last_advanced_at_utc_ms,started_at_utc_ms) VALUES(?,?,?,?)').run(id, seed, nowUtcMs, nowUtcMs);
       this.db.prepare('INSERT INTO base_resources(world_id,defense_max) VALUES(?,55)').run(id);
       for (const buildingId of ['command_core','radio_station','water_purifier','hydroponic_garden','workbench','solar_grid']) this.db.prepare('INSERT INTO buildings(world_id,building_id,level) VALUES(?,?,1)').run(id,buildingId);
       for (const [item,qty] of Object.entries({clean_water:2,canned_food:2,herbal_medkit:1,scrap_metal:6,cloth:4,repair_kit:1})) this.db.prepare('INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,?,?)').run(id,item,qty);

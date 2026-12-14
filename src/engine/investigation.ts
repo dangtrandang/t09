@@ -4,6 +4,8 @@ import { addThreatPressure, reduceThreatPressure } from './crisis.js';
 import { EventLedger } from './ledger.js';
 import { DeterministicRng } from './rng.js';
 import { transitionResidentStatus } from './residents.js';
+import { adjustUnrest } from './unrest.js';
+import { recordPerceptionDecision } from './perception.js';
 import {
   buildWitnessStatement,
   type WitnessKnowledgeRecord,
@@ -165,10 +167,12 @@ export function generateCrimeCase(
         (db.db.prepare("SELECT COUNT(*) AS n FROM resident_relationships WHERE world_id=? AND affinity <= -15").get(worldId) as any)
           ?.n ?? 0,
       );
-      // Only permit crime naturally when social stress exceeds threshold (Group B #4)
-      const stressed = avgTrust <= 52 || raiderPressure >= 40 || tenseCount > 0;
+      const worldUnrest = Number((db.db.prepare('SELECT unrest FROM worlds WHERE id=?').get(worldId) as any)?.unrest ?? 0);
+      // Only permit crime naturally when social stress exceeds threshold
+      const stressed = avgTrust <= 52 || raiderPressure >= 40 || tenseCount > 0 || worldUnrest >= 35;
       if (!stressed) return null;
-      if (rng.int(1, 100, 'crime_roll', dayKey, 0) > 25) return null;
+      const crimeChance = worldUnrest >= 35 ? 45 : 25;
+      if (rng.int(1, 100, 'crime_roll', dayKey, 0) > crimeChance) return null;
     }
 
     const lastType = (
@@ -422,6 +426,8 @@ export function submitCaseVerdict(
       db.db
         .prepare("UPDATE crime_cases SET status='CLOSED_DISMISSED', resolved_at_utc_ms=?, verdict_json=? WHERE id=?")
         .run(nowUtcMs, JSON.stringify(verdict), caseId);
+      adjustUnrest(db, worldId, 5, `Khép hồ sơ "${row.title}" chưa tìm ra hung thủ.`, nowUtcMs);
+      recordPerceptionDecision(db, worldId, 'CASE_DISMISSED', { subjectName: row.title }, nowUtcMs);
       new EventLedger(db).append({
         worldId,
         eventType: 'CRIME_CASE_DISMISSED',
@@ -495,6 +501,8 @@ export function submitCaseVerdict(
       }
       consequences.communityTrustGain = communityTrustGain;
       summary = `Xét xử chính xác ${accused.name} (${sentence}). Sự thật được làm sáng tỏ, niềm tin cộng đồng Trạm 09 tăng lên.`;
+      adjustUnrest(db, worldId, -8, `Phá án công minh vụ ${row.title}.`, nowUtcMs);
+      recordPerceptionDecision(db, worldId, 'CASE_VERDICT_CORRECT', { subjectName: accused.name, sentence }, nowUtcMs);
     } else {
       // Wrongful conviction: heavy trust drop, allies outraged, real culprit still at large!
       tags = ['RUTHLESS'];
@@ -526,7 +534,7 @@ export function submitCaseVerdict(
         consequences.raiderPressureDelta = 12;
       } else {
         const beforeRes = getResourceSnapshot(db, worldId);
-        const lostFood = Math.min(3, Math.max(0, beforeRes.food - 10));
+        const lostFood = Math.min(3, Math.max(0, beforeRes.food));
         if (lostFood > 0) {
           db.db.prepare('UPDATE base_resources SET food=food-? WHERE world_id=?').run(lostFood, worldId);
           recordSupplyLedger(db, {
@@ -543,6 +551,8 @@ export function submitCaseVerdict(
       consequences.wrongfulConviction = true;
       consequences.culpritAtLarge = true;
       summary = `Kết án oan ${accused.name}! Uy tín Chỉ huy giảm mạnh và hung thủ thật vẫn đang tự do hoạt động ngầm trong Trạm.`;
+      adjustUnrest(db, worldId, 16, `Kết án oan ${accused.name} gây phẫn nộ trong cộng đồng Trạm 09.`, nowUtcMs);
+      recordPerceptionDecision(db, worldId, 'CASE_VERDICT_WRONGFUL', { subjectName: accused.name, sentence }, nowUtcMs);
     }
 
     const verdict = {
@@ -594,7 +604,7 @@ export function expireOverdueCrimeCases(db: GameDatabase, worldId: string, nowUt
         consequences.raiderPressureDelta = 8;
       } else if (facts?.crime_type === 'THEFT') {
         const beforeRes = getResourceSnapshot(db, worldId);
-        const lostFood = Math.min(2, Math.max(0, beforeRes.food - 10));
+        const lostFood = Math.min(2, Math.max(0, beforeRes.food));
         if (lostFood > 0) {
           db.db.prepare('UPDATE base_resources SET food=food-? WHERE world_id=?').run(lostFood, worldId);
           recordSupplyLedger(db, {
@@ -608,6 +618,7 @@ export function expireOverdueCrimeCases(db: GameDatabase, worldId: string, nowUt
           consequences.unsolvedSupplyLoss = lostFood;
         }
       }
+      adjustUnrest(db, worldId, 8, `Vụ án "${row.title}" bị bỏ mặc quá 72 giờ.`, nowUtcMs);
       const verdict = {
         accused_resident_id: null,
         sentence: 'EXPIRED_COLD_CASE',

@@ -139,12 +139,12 @@ describe('M14.9 Expanded 10 Buildings, Unlimited Population Scaling & Real Resou
     const defMax = Number((db.db.prepare("SELECT defense_max FROM base_resources WHERE world_id='station-09'").get() as any).defense_max);
     expect(defMax).toBe(85); // 40 base + 15 solar Lv1 + 30 bunker_fortification Lv2
 
-    // 14 days offline still clamps strictly at Realchill floor 10
+    // 14 days offline drains down to true floor 0 (no Floor 10 clamp)
     for (let d = 1; d <= 14; d++) {
       const hb = applyHeartbeat(db, 'station-09', START + d * 24 * HOUR);
-      expect(hb.water).toBeGreaterThanOrEqual(10);
-      expect(hb.food).toBeGreaterThanOrEqual(10);
-      expect(hb.power).toBeGreaterThanOrEqual(10);
+      expect(hb.water).toBeGreaterThanOrEqual(0);
+      expect(hb.food).toBeGreaterThanOrEqual(0);
+      expect(hb.power).toBeGreaterThanOrEqual(0);
     }
   });
 

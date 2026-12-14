@@ -33,8 +33,8 @@ export function computeSuggestedResupply(data: any, onlyWhenLow = true): Suggest
   ) => {
     const current = Number(res[resourceKey] ?? 0);
     const max = Number(res[maxKey] ?? 100);
-    const inStasis = Boolean(res[stasisKey]);
-    const isLow = inStasis || current <= 19;
+    const inStasis = Boolean(res[stasisKey]) || current <= 0;
+    const isLow = inStasis || current <= 12;
     if (onlyWhenLow && !isLow) return;
     if (current >= max) return;
 

@@ -463,25 +463,25 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
           <button
             type="button"
             className="btn"
-            onClick={() => callAdmin('res-w10', '/api/admin/resources', { water: 10 }, 'Đã đặt Nước về 10 (kiểm thử Tê liệt).')}
+            onClick={() => callAdmin('res-w0', '/api/admin/resources', { water: 0 }, 'Đã đặt Nước về 0 (kiểm thử Cạn kiệt / Khát).')}
           >
-            Đặt Nước về 10
+            Đặt Nước về 0
           </button>
           <button
             type="button"
             className="btn"
-            onClick={() => callAdmin('res-f10', '/api/admin/resources', { food: 10 }, 'Đã đặt Lương thực về 10 (khóa Cấp 3–4).')}
+            onClick={() => callAdmin('res-f0', '/api/admin/resources', { food: 0 }, 'Đã đặt Lương thực về 0 (kiểm thử Đói & Anti-Softlock).')}
           >
-            Đặt Lương thực về 10
+            Đặt Lương thực về 0
           </button>
           <button
             type="button"
             className="btn"
             onClick={() =>
-              callAdmin('res-p10', '/api/admin/resources', { power: 10 }, 'Đã đặt Điện về 10 (khóa nâng cấp).')
+              callAdmin('res-p0', '/api/admin/resources', { power: 0 }, 'Đã đặt Điện về 0 (tạm dừng công trình & xưởng).')
             }
           >
-            Đặt Điện về 10
+            Đặt Điện về 0
           </button>
           <button
             type="button"
@@ -490,12 +490,39 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
               callAdmin(
                 'res-wake',
                 '/api/admin/resources',
-                { water: 20, food: 20, power: 20 },
-                'Đã hồi phục Nước/Lương thực/Điện lên 20.'
+                { water: 30, food: 30, power: 30 },
+                'Đã hồi phục Nước/Lương thực/Điện lên 30.'
               )
             }
           >
-            Hồi phục cả ba về 20
+            Hồi phục cả ba về 30
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              callAdmin('unrest-40', '/api/admin/set-unrest', { unrest: 40 }, 'Đã đặt Bất mãn về 40% (Nấc 1: Bất ổn).')
+            }
+          >
+            Bất mãn 40%
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              callAdmin('unrest-75', '/api/admin/set-unrest', { unrest: 75, spawnUltimatum: true }, 'Đã đặt Bất mãn 75% & kích hoạt Tối hậu thư 24h.')
+            }
+          >
+            Bất mãn 75% + Tối hậu thư 24h
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              callAdmin('unrest-0', '/api/admin/set-unrest', { unrest: 0 }, 'Đã hạ Bất mãn về 0%.')
+            }
+          >
+            Hạ Bất mãn 0%
           </button>
         </div>
 

@@ -140,25 +140,25 @@ describe('M11 UX, WebP assets, HTTP compression/cache, solar_grid defense_max & 
     expect(after16h.radiation).toBe(2); // 8 - 0.5*12
   });
 
-  it('caps passive stamina at 60 during food_stasis and slows HP / pauses rad clean during water_stasis', () => {
+  it('caps passive stamina at 70 during food shortage and slows HP / pauses rad clean during water shortage', () => {
     db = new GameDatabase(':memory:');
     db.createWorld('station-09', 'm11-stasis', START);
     db.db.prepare("INSERT INTO scavengers(id,world_id,name,background_id,traits_json,status,hp,stamina,radiation,morale,created_at_utc_ms,updated_at_utc_ms,last_recovery_at_utc_ms) VALUES('scav-test','station-09','Test','courier','[\"CAUTIOUS\"]','IDLE',50,40,10,60,?,?,?)").run(START, START, START);
 
-    // Enable food_stasis only -> stamina caps at 60, HP +2/h, rad -0.5/h
-    db.db.prepare('UPDATE base_resources SET food=10,food_stasis=1,water=50,water_stasis=0,is_hibernating=1 WHERE world_id=?').run('station-09');
+    // Enable food shortage only -> stamina caps at 70, HP +2/h, rad -0.5/h
+    db.db.prepare('UPDATE base_resources SET food=0,food_stasis=1,water=50,water_stasis=0,is_hibernating=1 WHERE world_id=?').run('station-09');
     applyPassiveBaseRecovery(db, 'station-09', START + 6 * HOUR);
     const afterFoodStasis = db.db.prepare("SELECT hp,stamina,morale,radiation FROM scavengers WHERE id='scav-test'").get() as any;
-    expect(afterFoodStasis.stamina).toBe(60); // capped at 60 (would be 76 without food_stasis)
+    expect(afterFoodStasis.stamina).toBe(70); // capped at 70 (would be 76 without food shortage)
     expect(afterFoodStasis.hp).toBe(62);      // 50 + 2*6
     expect(afterFoodStasis.morale).toBe(72);  // 60 + 2*6
     expect(afterFoodStasis.radiation).toBe(7);// 10 - 0.5*6
 
-    // Enable BOTH water_stasis & food_stasis -> HP halves to +1/h, radiation pauses (0/h)
-    db.db.prepare('UPDATE base_resources SET water=10,water_stasis=1,food=10,food_stasis=1,is_hibernating=1 WHERE world_id=?').run('station-09');
+    // Enable BOTH water & food shortage -> HP halves to +1/h, radiation pauses (0/h)
+    db.db.prepare('UPDATE base_resources SET water=0,water_stasis=1,food=0,food_stasis=1,is_hibernating=1 WHERE world_id=?').run('station-09');
     applyPassiveBaseRecovery(db, 'station-09', START + 10 * HOUR); // +4h
     const afterBothStasis = db.db.prepare("SELECT hp,stamina,morale,radiation FROM scavengers WHERE id='scav-test'").get() as any;
-    expect(afterBothStasis.stamina).toBe(60);  // still capped at 60
+    expect(afterBothStasis.stamina).toBe(70);  // still capped at 70
     expect(afterBothStasis.hp).toBe(66);       // 62 + 1*4
     expect(afterBothStasis.morale).toBe(80);   // 72 + 2*4
     expect(afterBothStasis.radiation).toBe(7); // paused under water_stasis

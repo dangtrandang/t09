@@ -51,6 +51,7 @@ export interface PushSnapshot {
   pendingWandererIds: Set<string>;
   pendingConflictIds: Set<string>;
   openCrimeCaseIds: Set<string>;
+  pendingUltimatumIds: Set<string>;
   stasis: { water: boolean; food: boolean; power: boolean };
 }
 
@@ -127,6 +128,9 @@ export function capturePushSnapshot(db: GameDatabase, worldId: string): PushSnap
   const crimeRows = db.db
     .prepare("SELECT id FROM crime_cases WHERE world_id=? AND status='OPEN'")
     .all(worldId) as any[];
+  const ultimatumRows = db.db
+    .prepare("SELECT id FROM unrest_ultimatums WHERE world_id=? AND status='PENDING'")
+    .all(worldId) as any[];
   const res = db.db
     .prepare('SELECT water, food, power, water_stasis, food_stasis, power_stasis FROM base_resources WHERE world_id=?')
     .get(worldId) as any;
@@ -142,10 +146,11 @@ export function capturePushSnapshot(db: GameDatabase, worldId: string): PushSnap
     pendingWandererIds: new Set(wandererRows.map(r => String(r.id))),
     pendingConflictIds: new Set(conflictRows.map(r => String(r.id))),
     openCrimeCaseIds: new Set(crimeRows.map(r => String(r.id))),
+    pendingUltimatumIds: new Set(ultimatumRows.map(r => String(r.id))),
     stasis: {
-      water: Boolean(res?.water_stasis) || Number(res?.water ?? 100) <= 10,
-      food: Boolean(res?.food_stasis) || Number(res?.food ?? 100) <= 10,
-      power: Boolean(res?.power_stasis) || Number(res?.power ?? 100) <= 10,
+      water: Boolean(res?.water_stasis) || Number(res?.water ?? 100) <= 0,
+      food: Boolean(res?.food_stasis) || Number(res?.food ?? 100) <= 0,
+      power: Boolean(res?.power_stasis) || Number(res?.power ?? 100) <= 0,
     },
   };
 }
@@ -349,24 +354,41 @@ export function collectNewPushNotifications(
     });
   }
 
-  // 5. Resource stasis threshold (<= 10)
+  // 4b. Urgent 24h Ultimatum push alert
+  const newUltimatums = db.db
+    .prepare("SELECT id, title, unrest_at_trigger FROM unrest_ultimatums WHERE world_id=? AND status='PENDING'")
+    .all(worldId) as any[];
+  for (const u of newUltimatums) {
+    if (before.pendingUltimatumIds.has(String(u.id))) continue;
+    candidates.push({
+      eventKey: `ultimatum_new:${u.id}`,
+      payload: {
+        title: 'KHẨN CẤP · TỐI HẬU THƯ 24H TRẠM 09',
+        body: `Bất mãn chạm ${u.unrest_at_trigger}%! Phản hồi trong 24 giờ trước khi nổ Đảo chính lật đổ.`,
+        tag: `t09-ultimatum-${u.id}`,
+        url: '/',
+      },
+    });
+  }
+
+  // 5. Resource shortage threshold (<= 0)
   const res = db.db
     .prepare('SELECT water, food, power, water_stasis, food_stasis, power_stasis FROM base_resources WHERE world_id=?')
     .get(worldId) as any;
   if (res) {
     const dayKey = new Date(nowMs + 3_600_000).toISOString().slice(0, 10);
     const checks: Array<{ key: 'water' | 'food' | 'power'; label: string; value: number; inStasis: boolean }> = [
-      { key: 'water', label: 'Nước', value: Number(res.water), inStasis: Boolean(res.water_stasis) || Number(res.water) <= 10 },
-      { key: 'food', label: 'Lương thực', value: Number(res.food), inStasis: Boolean(res.food_stasis) || Number(res.food) <= 10 },
-      { key: 'power', label: 'Điện', value: Number(res.power), inStasis: Boolean(res.power_stasis) || Number(res.power) <= 10 },
+      { key: 'water', label: 'Nước', value: Number(res.water), inStasis: Boolean(res.water_stasis) || Number(res.water) <= 0 },
+      { key: 'food', label: 'Lương thực', value: Number(res.food), inStasis: Boolean(res.food_stasis) || Number(res.food) <= 0 },
+      { key: 'power', label: 'Điện', value: Number(res.power), inStasis: Boolean(res.power_stasis) || Number(res.power) <= 0 },
     ];
     for (const item of checks) {
       if (item.inStasis && !before.stasis[item.key]) {
         candidates.push({
           eventKey: `stasis:${item.key}:${dayKey}`,
           payload: {
-            title: 'Trạm 09 — Cảnh báo Tê liệt tài nguyên',
-            body: `${item.label} đã chạm ngưỡng Tê liệt (${item.value}/100) — cần hồi phục lên 20.`,
+            title: 'Trạm 09 — Cạn kiệt tài nguyên (0)',
+            body: `${item.label} đã cạn kiệt (0/100) — Trạm đang suy kiệt & tăng Bất mãn, hãy tiếp tế ngay!`,
             tag: `t09-stasis-${item.key}`,
             url: '/',
           },

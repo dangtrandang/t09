@@ -2,7 +2,7 @@
 
 **Trạm 09** là game quản lý sinh tồn hậu tận thế chạy trên web. Người chơi điều hành một căn cứ, giữ ổn định các nguồn lực, nâng cấp công trình, trang bị và điều phối đội Scavenger tới những khu vực nguy hiểm để tìm vật tư, giải quyết sự cố và khám phá bí mật. Trạng thái thế giới được lưu bền vững trong SQLite; giao diện web và máy chủ cùng dùng một nguồn dữ liệu.
 
-> **Tình trạng dự án:** bản hiện tại gồm game server Fastify/TypeScript, React web companion, SQLite migrations, dữ liệu game YAML, Docker image workflow và bộ test. Các sự kiện quan trọng được mô phỏng bằng seed xác định và ghi vào Event Ledger. Timeline dùng một luồng đồng bộ nhân quả chung cho state, action, heartbeat và lệnh tua thời gian; kỳ ngộ `WAITING_ORDER` đóng băng thời gian hành trình cho tới khi có quyết định hoặc Autonomy xử lý. Xem chi tiết lịch sử cập nhật qua từng phiên bản tại [CHANGELOG.md](CHANGELOG.md).
+> **Tình trạng dự án (`M15A`):** bản hiện tại gồm game server Fastify/TypeScript, React web companion, SQLite migrations (`001`–`024`), dữ liệu game YAML (18 file), Docker image workflow và bộ test (`36` files / `129` tests). Nổi bật ở **`M15A`**: bỏ cơ chế đóng băng `Floor 10` để chuyển sang **thiếu thốn thật (về `0`, Anti-Softlock Zone Tier 1 & tiếp tế khẩn)**, hệ thống **Bất mãn (`Unrest 0–100%`) → Tối hậu thư `24h` → Đảo chính lật đổ (`FALLEN`) & Bàn giao Chỉ huy kế nhiệm bảo toàn Lore**, **Commander Identity & 3-Group Perception** (`Dân cư` / `Scavenger` / `Phe bên ngoài`), Badge **`SINH TỒN: NGÀY THỨ X`** và Tab riêng **`Nhật ký Hải trình`**. Xem chi tiết lịch sử cập nhật qua từng phiên bản tại [CHANGELOG.md](CHANGELOG.md).
 
 ## Mục lục
 

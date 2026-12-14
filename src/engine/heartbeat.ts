@@ -6,6 +6,8 @@ import { EventLedger } from './ledger.js';
 import { escalateDueCrises } from './crisis.js';
 import { getResidentRoleBonuses, type ResidentRoleBonuses } from './residents.js';
 import { computeStationIdentity } from './identity.js';
+import { adjustUnrest } from './unrest.js';
+import { recordPerceptionDecision } from './perception.js';
 
 const buildingsCfg = YAML.parse(
   fs.readFileSync(path.resolve(process.cwd(), 'config/buildings.yaml'), 'utf8'),
@@ -37,26 +39,32 @@ export interface DailyEconomyForecast {
     residentBonuses: ResidentRoleBonuses;
   };
 }
-function applyFlag(current:number, old:boolean):boolean { return current <= 10 ? true : current >= 20 ? false : old; }
+function applyFlag(current:number, _old:boolean):boolean { return current <= 0; }
 export function recomputeStasis(state:{water:number;food:number;power:number;water_stasis:boolean;food_stasis:boolean;power_stasis:boolean}): Pick<HeartbeatResult,'water_stasis'|'food_stasis'|'power_stasis'|'is_hibernating'> {
  const water_stasis=applyFlag(state.water,state.water_stasis), food_stasis=applyFlag(state.food,state.food_stasis), power_stasis=applyFlag(state.power,state.power_stasis);
  return {water_stasis,food_stasis,power_stasis,is_hibernating:water_stasis||food_stasis||power_stasis};
 }
 export function getActionLocks(s:Pick<HeartbeatResult,'water_stasis'|'food_stasis'|'power_stasis'>):string[] {
- const locks:string[]=[]; if(s.water_stasis) locks.push('water_consuming_production','water_consuming_recovery'); if(s.power_stasis) locks.push('power_consuming_buildings','building_upgrade','building_expansion'); if(s.food_stasis) locks.push('dispatch_tier_3','dispatch_tier_4'); return locks;
+ const locks:string[]=[];
+ if(s.water_stasis) locks.push('water_consuming_production');
+ if(s.power_stasis) locks.push('power_consuming_buildings','building_upgrade','building_expansion','crafting','radio_scan');
+ return locks;
 }
 export function getDailyEconomyForecast(database:GameDatabase,worldId:string,weather:WeatherDelta={}):DailyEconomyForecast {
  const current=database.db.prepare('SELECT * FROM base_resources WHERE world_id=?').get(worldId) as any;
  const oldFlags=current?recomputeStasis({water:current.water,food:current.food,power:current.power,water_stasis:!!current.water_stasis,food_stasis:!!current.food_stasis,power_stasis:!!current.power_stasis}):{water_stasis:false,food_stasis:false,power_stasis:false,is_hibernating:false};
  const buildings=database.db.prepare('SELECT building_id,level,status,condition FROM buildings WHERE world_id=?').all(worldId) as any[];
  let waterOut=0,foodOut=0,powerOut=0,bunkerDefenseOut=0,buildingPowerLoad=0;
+ const worldRow=database.db.prepare('SELECT unrest FROM worlds WHERE id=?').get(worldId) as any;
+ const unrest=Number(worldRow?.unrest??0);
+ const prodMult=unrest>=70?0.65:unrest>=35?0.8:1;
  for(const b of buildings){
   if(b.status!=='ACTIVE') continue;
-  const mult=b.condition==='INTACT'?1:0.5;
+  const mult=(b.condition==='INTACT'?1:0.5)*prodMult;
   const lv=Number(b.level);
   const lvDef=buildingsCfg.buildings?.[b.building_id]?.levels?.[lv]??{};
-  if(lvDef.water_per_day && !oldFlags.water_stasis && !oldFlags.power_stasis) waterOut+=Math.floor(Number(lvDef.water_per_day)*mult);
-  if(lvDef.food_per_day && !oldFlags.food_stasis && !oldFlags.power_stasis) foodOut+=Math.floor(Number(lvDef.food_per_day)*mult);
+  if(lvDef.water_per_day && !oldFlags.power_stasis) waterOut+=Math.floor(Number(lvDef.water_per_day)*mult);
+  if(lvDef.food_per_day && !oldFlags.power_stasis) foodOut+=Math.floor(Number(lvDef.food_per_day)*mult);
   if(lvDef.power_per_day) powerOut+=Math.floor(Number(lvDef.power_per_day)*mult);
   if(lvDef.defense_per_day && !oldFlags.power_stasis) bunkerDefenseOut+=Math.floor(Number(lvDef.defense_per_day)*mult);
   if(lvDef.power_upkeep_per_day) buildingPowerLoad+=Number(lvDef.power_upkeep_per_day);
@@ -65,11 +73,11 @@ export function getDailyEconomyForecast(database:GameDatabase,worldId:string,wea
  const resBonuses=getResidentRoleBonuses(database,worldId);
  let waterResidentOut=0, foodResidentOut=0, powerResidentOut=0;
  if(resBonuses.livingCount>0){
-  if(!oldFlags.water_stasis&&!oldFlags.power_stasis) waterResidentOut+=resBonuses.farmWaterBonus;
-  if(!oldFlags.food_stasis&&!oldFlags.power_stasis) foodResidentOut+=resBonuses.farmFoodBonus;
-  waterResidentOut+=resBonuses.logisticsWaterSave;
-  foodResidentOut+=resBonuses.logisticsFoodSave;
-  powerResidentOut+=resBonuses.maintenancePowerBonus;
+  if(!oldFlags.power_stasis) waterResidentOut+=Math.floor(resBonuses.farmWaterBonus*prodMult);
+  if(!oldFlags.power_stasis) foodResidentOut+=Math.floor(resBonuses.farmFoodBonus*prodMult);
+  waterResidentOut+=Math.floor(resBonuses.logisticsWaterSave*prodMult);
+  foodResidentOut+=Math.floor(resBonuses.logisticsFoodSave*prodMult);
+  powerResidentOut+=Math.floor(resBonuses.maintenancePowerBonus*prodMult);
   waterOut+=waterResidentOut;
   foodOut+=foodResidentOut;
   powerOut+=powerResidentOut;
@@ -124,14 +132,33 @@ export function applyHeartbeat(database:GameDatabase,worldId:string,nowUtcMs:num
   if(!current) throw new Error(`Unknown world ${worldId}`);
   const oldFlags=recomputeStasis({water:current.water,food:current.food,power:current.power,water_stasis:!!current.water_stasis,food_stasis:!!current.food_stasis,power_stasis:!!current.power_stasis});
   const eco=getDailyEconomyForecast(database,worldId,weather);
-  const water=Math.max(10,Math.min(current.water_max,current.water+eco.water.net));
-  const food=Math.max(10,Math.min(current.food_max,current.food+eco.food.net));
-  const power=Math.max(10,Math.min(current.power_max,current.power+eco.power.net));
+  const water=Math.max(0,Math.min(current.water_max,current.water+eco.water.net));
+  const food=Math.max(0,Math.min(current.food_max,current.food+eco.food.net));
+  const power=Math.max(0,Math.min(current.power_max,current.power+eco.power.net));
   const defMax=Number(current.defense_max??55);
   const defense=Math.min(defMax,Number(current.defense)+eco.defense.prod);
   const flags=recomputeStasis({water,food,power,...oldFlags});
   database.db.prepare('UPDATE base_resources SET water=?,food=?,power=?,defense=?,water_stasis=?,food_stasis=?,power_stasis=?,is_hibernating=? WHERE world_id=?').run(water,food,power,defense,+flags.water_stasis,+flags.food_stasis,+flags.power_stasis,+flags.is_hibernating,worldId);
-  database.db.prepare("UPDATE buildings SET status=CASE WHEN (?=1 AND building_id='water_purifier') OR (?=1 AND building_id<>'solar_grid') THEN 'PAUSED_HIBERNATION' ELSE 'ACTIVE' END WHERE world_id=?").run(+flags.water_stasis,+flags.power_stasis,worldId);
+  database.db.prepare("UPDATE buildings SET status=CASE WHEN ?=1 AND building_id<>'solar_grid' THEN 'PAUSED_HIBERNATION' ELSE 'ACTIVE' END WHERE world_id=?").run(+flags.power_stasis,worldId);
+
+  // M15A True Scarcity: real starvation/dehydration/blackout penalties + Unrest shift
+  let unrestDelta=0;
+  const zeroLabels:string[]=[];
+  if(water===0){unrestDelta+=12;zeroLabels.push('Nước');}else if(water<=10){unrestDelta+=4;}
+  if(food===0){unrestDelta+=12;zeroLabels.push('Lương thực');}else if(food<=10){unrestDelta+=4;}
+  if(power===0){unrestDelta+=8;zeroLabels.push('Điện');}else if(power<=10){unrestDelta+=3;}
+  if(water>=25&&food>=25&&power>=20){unrestDelta-=6;}
+
+  if(water===0||food===0){
+   const hpLoss=(water===0?5:0)+(food===0?5:0);
+   const stamLoss=(water===0?8:0)+(food===0?8:0);
+   const moraleLoss=(water===0?6:0)+(food===0?6:0);
+   database.db.prepare("UPDATE scavengers SET hp=MAX(15,hp-?),stamina=MAX(10,stamina-?),morale=MAX(5,morale-?),updated_at_utc_ms=? WHERE world_id=? AND status='IDLE' AND hp>0").run(hpLoss,stamLoss,moraleLoss,nowUtcMs,worldId);
+   recordPerceptionDecision(database,worldId,'STARVATION_DAY',{detail:zeroLabels.join(' & ')},nowUtcMs);
+  }
+  if(unrestDelta!==0){
+   adjustUnrest(database,worldId,unrestDelta,zeroLabels.length?`Cạn kiệt ${zeroLabels.join(', ')} khiến boong-ke đói khát và bất mãn dâng cao.`:'Biến động sinh tồn hằng ngày.',nowUtcMs);
+  }
   const result={water,food,power,defense,...flags,actionLocks:getActionLocks(flags),nowUtcMs};
   ledger.append({worldId,eventType:'HEARTBEAT',actorType:'SYSTEM',occurredAtUtcMs:nowUtcMs,seed:String((database.db.prepare('SELECT world_seed FROM worlds WHERE id=?').get(worldId) as any).world_seed),summaryShort:'Daily station heartbeat applied',facts:{before:{water:current.water,food:current.food,power:current.power,defense:current.defense},production:{water:eco.water.prod,food:eco.food.prod,power:eco.power.prod,defense:eco.defense.prod},drain:{water:eco.water.drain,food:eco.food.drain,power:eco.power.drain},residentBonuses:eco.breakdown.residentBonuses,weather,after:result},outcome:{stasis:flags},consequences:{actionLocks:result.actionLocks}});
   return result;

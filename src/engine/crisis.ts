@@ -6,6 +6,8 @@ import { EventLedger } from './ledger.js';
 import { DeterministicRng } from './rng.js';
 import { resolveBaseDefenseCombat, type BaseCombatOutcome, type EligibleDefender } from './combatResolver.js';
 import { getResidentRoleBonuses } from './residents.js';
+import { adjustUnrest } from './unrest.js';
+import { recordPerceptionDecision } from './perception.js';
 import { getInventoryQty, getResourceSnapshot, makeItemDelta, makeResourceDelta, recordSupplyLedger, type SupplyEntryDelta } from './supplyLedger.js';
 
 const config=YAML.parse(fs.readFileSync(path.resolve(process.cwd(),'config/threats_p2.yaml'),'utf8')) as any;
@@ -166,7 +168,7 @@ export function resolveCrisis(database:GameDatabase,worldId:string,crisisId:stri
   for(const [rk,loss] of Object.entries(combat.resourceLosses) as Array<['water'|'food'|'power',number]>){
    if(!loss||loss<=0)continue;
    const beforeVal=getResourceSnapshot(database,worldId)[rk];
-   const nextVal=Math.max(10,beforeVal-loss);
+   const nextVal=Math.max(0,beforeVal-loss);
    if(nextVal<beforeVal){
     database.db.prepare(`UPDATE base_resources SET ${rk}=? WHERE world_id=?`).run(nextVal,worldId);
     crisisSpent.push(makeResourceDelta(rk,nextVal-beforeVal,beforeVal,nextVal));
@@ -210,6 +212,9 @@ export function resolveCrisis(database:GameDatabase,worldId:string,crisisId:stri
    database.db.prepare("UPDATE threat_states SET state='FORESHADOW_2',updated_at_utc_ms=? WHERE world_id=? AND threat_system=?").run(nowUtcMs,worldId,frozen.threat_system);
   }
   const telegraph=`THỦ TRẠM 09 · ${String(config.systems?.[c.threat_system]?.name||c.threat_system).toUpperCase()}\n${combat.summaryShort.slice(0,55)}\nVòng ngoài -${combat.layer1.defenseLoss} PT | Đội thủ an toàn`;
+  if(combat.outcomeTier==='BREACHED_CONTAINED') adjustUnrest(database,worldId,8,`Phòng tuyến bị chọc thủng trong đợt ${threatTitle}.`,nowUtcMs);
+  else if(combat.outcomeTier==='DECISIVE_HOLD') adjustUnrest(database,worldId,-4,`Giữ vững phòng tuyến trước ${threatTitle}.`,nowUtcMs);
+  recordPerceptionDecision(database,worldId,'CRISIS_RESOLVED',{subjectName:threatTitle,outcomeTier:combat.outcomeTier,leadershipTags:tags as any},nowUtcMs);
   ledger.append({worldId,eventType:'CRISIS_RESOLVED',actorType:'COMMANDER',occurredAtUtcMs:nowUtcMs,seed:crisisId,summaryShort:`Resolved ${c.threat_system} crisis: ${optionId} (${combat.outcomeTier})`.slice(0,140),preconditions:{stage:c.stage,optionId,preparedMitigationPct:threatRow.prepared_mitigation_pct??0},facts:{crisisId,threatSystem:c.threat_system,cost:option.cost,layer1:combat.layer1,layer2:combat.layer2},outcome:{status:'RESOLVED',optionId,stage:c.stage,outcomeTier:combat.outcomeTier,damagedBuilding:combat.damagedBuilding,injuredResidentName,telegraph_esp32:telegraph},consequences:{cooldownHours:config.rules.cooldown_hours,resourceLosses:combat.resourceLosses,bonusItems:combat.bonusItems},leadershipTags:tags as any});
   return {crisisId,stage:c.stage,optionId,status:'RESOLVED',leadershipTags:tags,combat,injuredResidentName};
  });
