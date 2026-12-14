@@ -187,16 +187,16 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                 <div className="slip-head ultimatum-head-row">
                   <span className="stamp stamp-danger">BẤT MÃN {u.unrest_at_trigger}%</span>
                   <span className="meta-note ultimatum-deadline-text">
-                    Hạn chót: <strong>{countdownText}</strong>{realRem}
+                    <span>Hạn chót:</span> <strong>{countdownText}</strong>{realRem}
                   </span>
                 </div>
                 <h4>{u.title}</h4>
                 <p className="slip-desc">{u.summary}</p>
-                {onOpenDialogue && (
-                  <div className="ultimatum-negotiate-row">
+                <div className="dossier-choice-stack">
+                  {onOpenDialogue && (
                     <button
                       type="button"
-                      className="btn btn-sm"
+                      className="dossier-choice-btn is-dialogue"
                       onClick={() =>
                         onOpenDialogue({
                           sessionType: 'ULTIMATUM_NEGOTIATION',
@@ -206,33 +206,54 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                         })
                       }
                     >
-                      Đối thoại trước
+                      <span className="dossier-choice-top">
+                        <span className="dossier-choice-title">Đối thoại trước với phe phản kháng</span>
+                        <span className="dossier-choice-meta">-4% Bất mãn</span>
+                      </span>
+                      <span className="dossier-choice-desc">
+                        Thương lượng trực tiếp qua đối thoại để hạ nhiệt trước khi ra quyết định cuối.
+                      </span>
                     </button>
-                    <small className="meta-line">Thuyết phục tốt giúp giảm ngay -4% Bất mãn trước khi quyết định.</small>
-                  </div>
-                )}
-                <div className="ultimatum-options">
+                  )}
                   {(u.options ?? []).map((opt: any) => {
                     const reqKey = `ult-${u.id}-${opt.id}`;
+                    const metaTag =
+                      opt.id === 'CONCEDE'
+                        ? '-30% Bất mãn'
+                        : opt.id === 'MEDIATE'
+                          ? '-24% Bất mãn'
+                          : opt.high_coup_risk
+                            ? 'Rủi ro đảo chính'
+                            : 'Vũ lực';
+                    const toneCls =
+                      opt.id === 'CONCEDE'
+                        ? 'is-primary'
+                        : opt.id === 'CRACKDOWN'
+                          ? 'is-danger'
+                          : '';
                     return (
-                      <div key={opt.id} className={`ultimatum-opt-row ${opt.high_coup_risk ? 'is-coup-risk' : ''}`}>
-                        <button
-                          type="button"
-                          className={`btn btn-sm ${opt.id === 'CONCEDE' ? 'btn-primary' : opt.id === 'CRACKDOWN' ? 'btn-danger' : ''}`}
-                          disabled={busyKey === reqKey}
-                          onClick={() =>
-                            void onAction(
-                              reqKey,
-                              `/api/actions/ultimatums/${u.id}/resolve`,
-                              { optionId: opt.id },
-                              `Đã phản hồi Tối hậu thư: ${opt.label}.`,
-                            )
-                          }
-                        >
-                          {busyKey === reqKey ? 'Đang thi hành...' : opt.label}
-                        </button>
-                        <p className="meta-line">{opt.summary}</p>
-                      </div>
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={`dossier-choice-btn ${toneCls} ${opt.high_coup_risk ? 'is-coup-risk' : ''}`.trim()}
+                        disabled={busyKey === reqKey}
+                        onClick={() =>
+                          void onAction(
+                            reqKey,
+                            `/api/actions/ultimatums/${u.id}/resolve`,
+                            { optionId: opt.id },
+                            `Đã phản hồi Tối hậu thư: ${opt.label}.`,
+                          )
+                        }
+                      >
+                        <span className="dossier-choice-top">
+                          <span className="dossier-choice-title">
+                            {busyKey === reqKey ? 'Đang thi hành...' : opt.label}
+                          </span>
+                          <span className="dossier-choice-meta">{metaTag}</span>
+                        </span>
+                        <span className="dossier-choice-desc">{opt.summary}</span>
+                      </button>
                     );
                   })}
                 </div>
@@ -885,11 +906,11 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                     </dl>
                   </div>
                 </div>
-                <div className="choice-stack">
+                <div className="dossier-choice-stack">
                   {onOpenDialogue && (
                     <button
                       type="button"
-                      className="btn btn-sm"
+                      className="dossier-choice-btn is-dialogue"
                       onClick={() =>
                         onOpenDialogue({
                           sessionType: 'CONFLICT_NEGOTIATION',
@@ -899,7 +920,13 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                         })
                       }
                     >
-                      Thương lượng trực tiếp với hai phía
+                      <span className="dossier-choice-top">
+                        <span className="dossier-choice-title">Đối thoại trực tiếp với hai phía</span>
+                        <span className="dossier-choice-meta">Hòa giải</span>
+                      </span>
+                      <span className="dossier-choice-desc">
+                        Lắng nghe trực tiếp nguyên nhân mâu thuẫn trước khi ra phán quyết.
+                      </span>
                     </button>
                   )}
                   {(cf.options ?? []).map((opt: any) => {
@@ -908,7 +935,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                       <button
                         key={opt.id}
                         type="button"
-                        className="btn"
+                        className="dossier-choice-btn"
                         disabled={busyKey === busyId}
                         onClick={() =>
                           onAction(
@@ -919,8 +946,10 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                           )
                         }
                       >
-                        <strong>{opt.label}</strong>
-                        <small>{opt.summary}</small>
+                        <span className="dossier-choice-top">
+                          <span className="dossier-choice-title">{opt.label}</span>
+                        </span>
+                        <span className="dossier-choice-desc">{opt.summary}</span>
                       </button>
                     );
                   })}
@@ -1128,7 +1157,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                   </div>
                 )}
 
-                <div className="action-stack">
+                <div className="dossier-choice-stack">
                   {(c.options ?? []).map((o: any) => {
                     const actionKey = o.action || o.id;
                     const label = TACTIC_LABELS[actionKey] || actionKey;
@@ -1141,7 +1170,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                       <button
                         key={o.id}
                         type="button"
-                        className="btn btn-action"
+                        className={`dossier-choice-btn ${actionKey === 'FIGHT' ? 'is-danger' : ''}`.trim()}
                         disabled={Boolean(o.locked) || busyKey === reqKey}
                         onClick={() =>
                           onAction(
@@ -1152,8 +1181,11 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                           )
                         }
                       >
-                        <span>{busyKey === reqKey ? 'Đang gửi lệnh...' : label}</span>
-                        <small>{costText || 'Không tiêu hao vật tư trực tiếp'}</small>
+                        <span className="dossier-choice-top">
+                          <span className="dossier-choice-title">{busyKey === reqKey ? 'Đang gửi lệnh...' : label}</span>
+                          {o.locked && <span className="dossier-choice-meta">Đã khóa</span>}
+                        </span>
+                        <span className="dossier-choice-desc">{costText || 'Không tiêu hao vật tư trực tiếp'}</span>
                       </button>
                     );
                   })}
