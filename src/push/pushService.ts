@@ -48,6 +48,9 @@ export interface PushSnapshot {
   crisisStages: Map<string, number>;
   completedJobIds: Set<string>;
   resolvedNewsSignalIds: Set<string>;
+  pendingWandererIds: Set<string>;
+  pendingConflictIds: Set<string>;
+  openCrimeCaseIds: Set<string>;
   stasis: { water: boolean; food: boolean; power: boolean };
 }
 
@@ -115,6 +118,15 @@ export function capturePushSnapshot(db: GameDatabase, worldId: string): PushSnap
   const resolvedNewsRows = db.db
     .prepare("SELECT id FROM world_news_signals WHERE world_id=? AND status='RESOLVED'")
     .all(worldId) as any[];
+  const wandererRows = db.db
+    .prepare("SELECT id FROM wanderer_arrivals WHERE world_id=? AND status='PENDING'")
+    .all(worldId) as any[];
+  const conflictRows = db.db
+    .prepare("SELECT id FROM internal_conflicts WHERE world_id=? AND status='PENDING'")
+    .all(worldId) as any[];
+  const crimeRows = db.db
+    .prepare("SELECT id FROM crime_cases WHERE world_id=? AND status='OPEN'")
+    .all(worldId) as any[];
   const res = db.db
     .prepare('SELECT water, food, power, water_stasis, food_stasis, power_stasis FROM base_resources WHERE world_id=?')
     .get(worldId) as any;
@@ -127,6 +139,9 @@ export function capturePushSnapshot(db: GameDatabase, worldId: string): PushSnap
     crisisStages: new Map(crisisRows.map(r => [String(r.id), Number(r.stage)])),
     completedJobIds: new Set(jobRows.map(r => String(r.id))),
     resolvedNewsSignalIds: new Set(resolvedNewsRows.map(r => String(r.id))),
+    pendingWandererIds: new Set(wandererRows.map(r => String(r.id))),
+    pendingConflictIds: new Set(conflictRows.map(r => String(r.id))),
+    openCrimeCaseIds: new Set(crimeRows.map(r => String(r.id))),
     stasis: {
       water: Boolean(res?.water_stasis) || Number(res?.water ?? 100) <= 10,
       food: Boolean(res?.food_stasis) || Number(res?.food ?? 100) <= 10,
@@ -285,6 +300,53 @@ export function collectNewPushNotifications(
         },
       });
     }
+  }
+
+  // 4b. New Wanderer Arrival, Internal Conflict, or Crime Case (M14)
+  const newWanderers = db.db
+    .prepare("SELECT id, name FROM wanderer_arrivals WHERE world_id=? AND status='PENDING'")
+    .all(worldId) as any[];
+  for (const w of newWanderers) {
+    if (before.pendingWandererIds.has(String(w.id))) continue;
+    candidates.push({
+      eventKey: `wanderer_new:${w.id}`,
+      payload: {
+        title: 'Trạm 09 — Người xin trú tại cửa hầm',
+        body: `${w.name} đang chờ Trạm trưởng duyệt cho gia nhập Trạm 09.`,
+        tag: `t09-wanderer-${w.id}`,
+        url: '/',
+      },
+    });
+  }
+  const newConflicts = db.db
+    .prepare("SELECT id, title FROM internal_conflicts WHERE world_id=? AND status='PENDING'")
+    .all(worldId) as any[];
+  for (const cf of newConflicts) {
+    if (before.pendingConflictIds.has(String(cf.id))) continue;
+    candidates.push({
+      eventKey: `conflict_new:${cf.id}`,
+      payload: {
+        title: 'Trạm 09 — Xung đột nội bộ mới',
+        body: `Cần xử lý: ${cf.title}`,
+        tag: `t09-conflict-${cf.id}`,
+        url: '/',
+      },
+    });
+  }
+  const newCases = db.db
+    .prepare("SELECT id, title FROM crime_cases WHERE world_id=? AND status='OPEN'")
+    .all(worldId) as any[];
+  for (const cs of newCases) {
+    if (before.openCrimeCaseIds.has(String(cs.id))) continue;
+    candidates.push({
+      eventKey: `crime_new:${cs.id}`,
+      payload: {
+        title: 'Trạm 09 — Hồ sơ Tư pháp mới',
+        body: `Vụ án mới cần điều tra & xét xử: ${cs.title}`,
+        tag: `t09-crime-${cs.id}`,
+        url: '/',
+      },
+    });
   }
 
   // 5. Resource stasis threshold (<= 10)

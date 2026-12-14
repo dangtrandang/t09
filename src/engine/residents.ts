@@ -16,9 +16,11 @@ import {
 } from './supplyLedger.js';
 
 export type ResidentRole = 'MAINTENANCE' | 'MEDICAL' | 'LOGISTICS' | 'FARM_WATER' | 'GUARD' | 'RESTING';
-export type ResidentStatus = 'ACTIVE' | 'INJURED' | 'DETAINED' | 'EXILED' | 'MISSING' | 'DEAD';
+export type ResidentStatus = 'ACTIVE' | 'INJURED' | 'DETAINED' | 'DEAD' | 'MURDERED' | 'EXILED' | 'LEFT' | 'MISSING';
+export type DepartedResidentStatus = 'DEAD' | 'MURDERED' | 'EXILED' | 'LEFT';
 export type WandererDecision = 'ACCEPT' | 'AID_AND_DECLINE' | 'REJECT';
 export const BROADCAST_CALL_POWER_COST = 6;
+const DEPARTED_SET = new Set<string>(['DEAD', 'MURDERED', 'EXILED', 'LEFT', 'MISSING']);
 
 const residentsCfg = YAML.parse(
   fs.readFileSync(path.resolve(process.cwd(), 'config/residents_p3.yaml'), 'utf8'),
@@ -162,7 +164,7 @@ export function getResidentCapacity(db: GameDatabase, worldId: string): {
   const quartersBonus = Number(quartersDef?.resident_capacity_bonus ?? 0);
   const capacity = Math.min(maxCapacity, baseCapacity + quartersBonus);
   const rows = db.db
-    .prepare("SELECT status FROM residents WHERE world_id=? AND status NOT IN ('DEAD','EXILED','MISSING')")
+    .prepare("SELECT status FROM residents WHERE world_id=? AND status NOT IN ('DEAD','MURDERED','EXILED','LEFT','MISSING')")
     .all(worldId) as Array<{ status: string }>;
   const livingCount = rows.length;
   const activeCount = rows.filter((r) => r.status === 'ACTIVE').length;
@@ -190,7 +192,7 @@ export interface ResidentRoleBonuses {
 
 export function getResidentRoleBonuses(db: GameDatabase, worldId: string): ResidentRoleBonuses {
   const rows = db.db
-    .prepare("SELECT job_role, status, skills_json FROM residents WHERE world_id=? AND status NOT IN ('DEAD','EXILED','MISSING')")
+    .prepare("SELECT job_role, status, skills_json FROM residents WHERE world_id=? AND status NOT IN ('DEAD','MURDERED','EXILED','LEFT','MISSING')")
     .all(worldId) as Array<{ job_role: ResidentRole; status: ResidentStatus; skills_json: string }>;
 
   const roleCounts: Record<ResidentRole, number> = {
@@ -416,7 +418,7 @@ export function runDailyResidentTick(
 ) {
   return db.transaction(() => {
     const residents = db.db
-      .prepare("SELECT * FROM residents WHERE world_id=? AND status NOT IN ('DEAD','EXILED','MISSING')")
+      .prepare("SELECT * FROM residents WHERE world_id=? AND status NOT IN ('DEAD','MURDERED','EXILED','LEFT','MISSING')")
       .all(worldId) as any[];
 
     // Expire overdue wanderer arrivals without harming station (Realchill)
@@ -550,7 +552,7 @@ export function resolveWandererArrival(
 
       newResidentId = `res-${arrival.template_id.replace(/^wan-/, '')}-${nowUtcMs.toString(36).slice(-4)}`;
       const existingResidents = db.db
-        .prepare("SELECT id, personality FROM residents WHERE world_id=? AND status NOT IN ('DEAD','EXILED','MISSING')")
+        .prepare("SELECT id, personality FROM residents WHERE world_id=? AND status NOT IN ('DEAD','MURDERED','EXILED','LEFT','MISSING')")
         .all(worldId) as Array<{ id: string; personality: string }>;
 
       db.db
@@ -718,8 +720,72 @@ export function broadcastSurvivorCall(db: GameDatabase, worldId: string, nowUtcM
   });
 }
 
+export function transitionResidentStatus(
+  db: GameDatabase,
+  worldId: string,
+  residentId: string,
+  nextStatus: DepartedResidentStatus,
+  reason: string,
+  nowUtcMs: number,
+) {
+  return db.transaction(() => {
+    const resident = db.db
+      .prepare('SELECT * FROM residents WHERE id=? AND world_id=?')
+      .get(residentId, worldId) as any;
+    if (!resident) throw new Error('Không tìm thấy cư dân này tại Trạm 09.');
+
+    const prevMemories = jsonParse<string[]>(resident.memories_json, []);
+    const statusLabel: Record<DepartedResidentStatus, string> = {
+      DEAD: 'Tử vong',
+      MURDERED: 'Bị sát hại',
+      EXILED: 'Bị trục xuất',
+      LEFT: 'Rời khỏi Trạm 09',
+    };
+    const nextMemories = [...prevMemories.slice(-5), `${statusLabel[nextStatus]}: ${reason}`];
+    db.db
+      .prepare("UPDATE residents SET status=?, job_role='RESTING', memories_json=?, updated_at_utc_ms=? WHERE id=? AND world_id=?")
+      .run(nextStatus, JSON.stringify(nextMemories), nowUtcMs, residentId, worldId);
+
+    const bonds = db.db
+      .prepare(
+        `SELECT resident_a_id, resident_b_id, affinity, relation_label FROM resident_relationships
+         WHERE world_id=? AND (resident_a_id=? OR resident_b_id=?) AND (relation_label IN ('ALLY','MENTOR') OR affinity >= 15)`,
+      )
+      .all(worldId, residentId, residentId) as Array<{ resident_a_id: string; resident_b_id: string; affinity: number; relation_label: string }>;
+
+    const affectedBonds: string[] = [];
+    for (const bond of bonds) {
+      const otherId = bond.resident_a_id === residentId ? bond.resident_b_id : bond.resident_a_id;
+      const other = db.db
+        .prepare("SELECT id, trust, loyalty, memories_json FROM residents WHERE id=? AND world_id=? AND status IN ('ACTIVE','INJURED')")
+        .get(otherId, worldId) as any;
+      if (!other) continue;
+      const otherMem = jsonParse<string[]>(other.memories_json, []);
+      otherMem.push(`Chịu ảnh hưởng tinh thần sau khi ${resident.name} ${statusLabel[nextStatus].toLowerCase()}.`);
+      db.db
+        .prepare('UPDATE residents SET trust=MAX(0, trust-6), loyalty=MAX(0, loyalty-4), memories_json=?, updated_at_utc_ms=? WHERE id=? AND world_id=?')
+        .run(JSON.stringify(otherMem.slice(-6)), nowUtcMs, otherId, worldId);
+      affectedBonds.push(otherId);
+    }
+
+    new EventLedger(db).append({
+      worldId,
+      eventType: 'RESIDENT_LIFECYCLE_CHANGED',
+      actorType: nextStatus === 'EXILED' ? 'COMMANDER' : 'SYSTEM',
+      occurredAtUtcMs: nowUtcMs,
+      seed: worldSeedOf(db, worldId),
+      summaryShort: `${resident.name} · ${statusLabel[nextStatus]} (${reason})`,
+      facts: { residentId, name: resident.name, nextStatus, reason, affectedBonds },
+      outcome: { status: nextStatus, affectedBondCount: affectedBonds.length },
+      consequences: {},
+    });
+
+    return { residentId, name: resident.name, status: nextStatus, reason, affectedBonds };
+  });
+}
+
 export function getCommunityState(db: GameDatabase, worldId: string, simNow: number) {
-  const residents = (
+  const allResidents = (
     db.db
       .prepare('SELECT * FROM residents WHERE world_id=? ORDER BY joined_at_utc_ms ASC, id ASC')
       .all(worldId) as any[]
@@ -735,6 +801,8 @@ export function getCommunityState(db: GameDatabase, worldId: string, simNow: num
     memories: jsonParse<string[]>(r.memories_json, []),
     has_secrets: jsonParse<string[]>(r.secrets_json, []).length > 0,
   }));
+  const residents = allResidents.filter((r) => !DEPARTED_SET.has(String(r.status)));
+  const departed_residents = allResidents.filter((r) => DEPARTED_SET.has(String(r.status)));
 
   const relationships = db.db
     .prepare('SELECT * FROM resident_relationships WHERE world_id=? ORDER BY ABS(affinity) DESC')
@@ -757,6 +825,7 @@ export function getCommunityState(db: GameDatabase, worldId: string, simNow: num
   const bonuses = getResidentRoleBonuses(db, worldId);
   return {
     residents,
+    departed_residents,
     relationships,
     capacity: cap.capacity,
     unlimited_capacity: cap.unlimited,

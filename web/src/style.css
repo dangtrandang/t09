@@ -1726,6 +1726,10 @@ pre {
 .dispatch-away-label { font-weight:700; color:var(--ink-muted); font-size:11.5px; }
 .dispatch-away-chips { display:flex; flex-wrap:wrap; gap:6px 10px; }
 .dispatch-away-item { display:inline-flex; align-items:center; gap:5px; opacity:.85; }
+.departed-residents-sheet { margin-top:14px; padding:12px 14px; display:flex; flex-direction:column; gap:8px; }
+.departed-residents-sheet h4 { margin:0; font-size:13.5px; color:var(--ink-muted); }
+.departed-residents-list { display:flex; flex-direction:column; gap:6px; }
+.departed-resident-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:12.5px; padding:6px 8px; background:rgba(44,34,27,.05); border-left:3px solid var(--red); }
 @media (max-width:600px) { .dispatch-roster-cards { grid-template-columns:1fr; } }
 .vs-clash-strip { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:6px 10px; padding:7px 9px; background:rgba(24,16,11,.42); border:1px solid rgba(215,177,110,.28); border-radius:2px; }
 .vs-strip-side { display:flex; flex-direction:column; gap:2px; min-width:0; }

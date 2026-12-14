@@ -3,6 +3,7 @@ import type { LeadershipTag } from '../config/schemas.js';
 import { addThreatPressure, reduceThreatPressure } from './crisis.js';
 import { EventLedger } from './ledger.js';
 import { DeterministicRng } from './rng.js';
+import { transitionResidentStatus } from './residents.js';
 import {
   buildWitnessStatement,
   type WitnessKnowledgeRecord,
@@ -459,9 +460,7 @@ export function submitCaseVerdict(
         .prepare("UPDATE residents SET status='DETAINED', job_role='RESTING', updated_at_utc_ms=? WHERE id=?")
         .run(nowUtcMs, accusedResidentId);
     } else if (sentence === 'EXILE') {
-      db.db
-        .prepare("UPDATE residents SET status='EXILED', job_role='RESTING', updated_at_utc_ms=? WHERE id=?")
-        .run(nowUtcMs, accusedResidentId);
+      transitionResidentStatus(db, worldId, accusedResidentId, 'EXILED', `Trục xuất theo phán quyết vụ án ${row.title}`, nowUtcMs);
     }
 
     const consequences: Record<string, unknown> = {};

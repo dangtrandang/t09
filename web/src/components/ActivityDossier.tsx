@@ -1508,6 +1508,30 @@ export function ActivityDossier({
                       );
                     })}
                   </div>
+                  {(community.departed_residents ?? []).length > 0 && (
+                    <div className="departed-residents-sheet dossier-sheet" aria-label="Hồ sơ cư dân đã rời hoặc đã khuất">
+                      <h4>Hồ sơ cư dân đã rời / đã khuất ({community.departed_residents.length})</h4>
+                      <div className="departed-residents-list">
+                        {community.departed_residents.map((dr: any) => {
+                          const depLabels: Record<string, string> = {
+                            DEAD: 'Đã mất',
+                            MURDERED: 'Bị sát hại',
+                            EXILED: 'Bị trục xuất',
+                            LEFT: 'Đã rời Trạm',
+                            MISSING: 'Mất tích',
+                          };
+                          const lastMem = Array.isArray(dr.memories) && dr.memories.length > 0 ? dr.memories[dr.memories.length - 1] : '';
+                          return (
+                            <div key={dr.id} className="departed-resident-row">
+                              <span className="status-tag is-danger">{depLabels[dr.status] || dr.status}</span>
+                              <strong>{dr.name}</strong>
+                              {lastMem && <span className="meta-note">· {lastMem}</span>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </section>
               );
             })() : rosterView==='recruit' ? (() => {
