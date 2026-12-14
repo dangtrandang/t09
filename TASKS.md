@@ -18,7 +18,7 @@
 - **Database Migration cuối cùng hiện có:** `src/db/migrations/025_m15b_narrative_and_murder.sql`
   - **Bắt buộc:** Mọi migration mới tiếp theo bắt đầu `026_` trở đi. Không sửa các migration `001_`–`025_` đã áp dụng.
 - **Trạng thái Ảnh minh họa (`web/public/assets/sketches/`):**
-  - Đã hoàn tất **`62` ảnh `.webp` (`3.77 MB`)** — đủ **`11/11` công trình** (gồm Nhà Chính `command_core.webp`), **`12/12` chủng loài Bestiary**, **`8/8` NPC lang thang**, `8/8` khu vực, `3/3` đe dọa, `1/1` Station, `19` chân dung Scavenger (`0` lỗi 404).
+  - Đã hoàn tất **`68` ảnh `.webp` (`< 4.5 MB`)** — gồm thêm **`5` ảnh hiện trường/sự cố `M15B.1`** (`crimes/murder_scene.webp`, `crimes/sabotage_theft.webp`, `events/ultimatum_protest.webp`, `events/internal_conflict.webp`, `events/wanderer_gate.webp`, `< 70 KB/ảnh`), `11/11` công trình, `12/12` Bestiary, `8/8` NPC lang thang, `8/8` khu vực, `3/3` đe dọa, `19` chân dung (`0` lỗi 404).
 
 ---
 
@@ -332,6 +332,7 @@
     - Hệ thống `Commander Identity` (Tên + Chân dung) & `Commander Perception` (3 góc nhìn độc lập đa chiều `trust`/`fear`/`fairness`/`pragmatism` + ký ức/tin đồn sai lệch theo quyết định).
     - Badge `SINH TỒN: NGÀY THỨ X` + `Bất mãn %` trên `TopCommandBar` và Tab riêng `Nhật ký Hải trình` (`getCaptainChronicle` lọc sạch log kỹ thuật nhiễu, nhóm theo ngày: Biến cố → Quyết định → Hậu quả).
 - [x] **`M15B` — World Lore Base cho LLM, Án mạng thật (`MURDER`), Mở rộng LLM (`narration_cache`) theo `Commander Perception`, Dọn sạch Tab `Nhật ký Trạm` & Công cụ QA Xã hội `/admin`**
+- [x] **`M15B.1` — Fix `Hạn chót: NaN:NaN` & văn phong Tối hậu thư, đưa thẻ Vụ án / Án mạng lên đầu `Khay Việc Cần Ký`, thêm mức án `Xử tử` & Chân dung nạn nhân cho `MURDER`, sinh 5 ảnh hiện trường `.webp` (`< 70 KB/ảnh`, tổng `68` ảnh `.webp`)**
   - **Nội dung:** Xây `config/world_lore_base.yaml` làm ngữ cảnh chung cho LLM, kích hoạt bảng `narration_cache`, nối LLM (Facts-First + Zod Guardrails + 100% fallback) cho lời khai Tư pháp, tường trình Autonomy, xung đột nội bộ, Blind Vault, thời tiết ngày và đối thoại phản ánh đúng `Commander Perception` 3 góc nhìn.
 - [ ] **`M16` — Án Mạng Nội Bộ (`MURDER`), Vòng Đời Sinh/Lão/Bệnh/Tử & Quan Hệ Gia Đình/Sinh Con của Cư Dân**
   - **Nội dung:** Mở rộng `CrimeType` thêm `MURDER` (chuyển nạn nhân sang `MURDERED` kèm tang lễ/tác động Unrest & Perception), nâng tuổi cư dân theo thời gian, cơ chế bệnh tật/lão hóa, mở rộng `resident_relationships` thêm cặp đôi/gia đình (`PARTNER`/`PARENT`/`CHILD`) và sinh con trong boong-ke.

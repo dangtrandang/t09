@@ -7,6 +7,7 @@ export type SketchCategory =
   | 'threats'
   | 'bestiary'
   | 'buildings'
+  | 'crimes'
   | 'events';
 
 const KNOWN_SKETCHES: Record<SketchCategory, ReadonlySet<string>> = {
@@ -81,7 +82,8 @@ const KNOWN_SKETCHES: Record<SketchCategory, ReadonlySet<string>> = {
     'storage_depot',
     'bunker_fortification',
   ]),
-  events: new Set(['sealed_vault']),
+  crimes: new Set(['murder_scene', 'sabotage_theft']),
+  events: new Set(['sealed_vault', 'ultimatum_protest', 'internal_conflict', 'wanderer_gate']),
 };
 
 const SKETCH_ASSET_VERSIONS: Record<string, string> = {

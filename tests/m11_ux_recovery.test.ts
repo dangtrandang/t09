@@ -29,15 +29,20 @@ describe('M11 UX, WebP assets, HTTP compression/cache, solar_grid defense_max & 
     db = undefined as any;
   });
 
-  it('stores all 63 sketches as WebP under 4.5 MB and eliminates 404 cascade in resolver', () => {
+  it('stores all 68 sketches as WebP under 4.5 MB and eliminates 404 cascade in resolver', () => {
     const dir = path.resolve('web/public/assets/sketches');
     const images = walkFiles(dir).filter(f => !f.endsWith('.gitkeep'));
-    expect(images.length).toBe(63);
+    expect(images.length).toBe(68);
     expect(images.every(f => f.endsWith('.webp'))).toBe(true);
     const totalBytes = images.reduce((sum, f) => sum + fs.statSync(f).size, 0);
     expect(totalBytes).toBeLessThan(4.5 * 1024 * 1024);
 
     expect(getSketchCandidates('events', 'sealed_vault')).toEqual(['/assets/sketches/events/sealed_vault.webp']);
+    expect(getSketchCandidates('crimes', 'murder_scene')).toEqual(['/assets/sketches/crimes/murder_scene.webp']);
+    expect(getSketchCandidates('crimes', 'sabotage_theft')).toEqual(['/assets/sketches/crimes/sabotage_theft.webp']);
+    expect(getSketchCandidates('events', 'ultimatum_protest')).toEqual(['/assets/sketches/events/ultimatum_protest.webp']);
+    expect(getSketchCandidates('events', 'internal_conflict')).toEqual(['/assets/sketches/events/internal_conflict.webp']);
+    expect(getSketchCandidates('events', 'wanderer_gate')).toEqual(['/assets/sketches/events/wanderer_gate.webp']);
 
     expect(getSketchCandidates('buildings', 'solar_grid')).toEqual(['/assets/sketches/buildings/solar_grid.webp']);
     expect(getSketchCandidates('buildings', 'living_quarters')).toEqual(['/assets/sketches/buildings/living_quarters.webp']);

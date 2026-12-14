@@ -18,7 +18,7 @@ import {
 } from './supplyLedger.js';
 
 export type CrimeType = 'THEFT' | 'SABOTAGE' | 'BRAWL' | 'ESPIONAGE' | 'MURDER';
-export type VerdictSentence = 'WARNING' | 'RESTITUTION' | 'DETAIN' | 'EXILE' | 'DISMISS_CASE';
+export type VerdictSentence = 'WARNING' | 'RESTITUTION' | 'DETAIN' | 'EXILE' | 'EXECUTE' | 'DISMISS_CASE';
 
 export interface CaseEvidence {
   id: string;
@@ -500,7 +500,7 @@ export function submitCaseVerdict(
     const wasCorrect = accusedResidentId === facts.culprit_id;
     let status: 'CLOSED_CORRECT' | 'CLOSED_WRONGFUL' = wasCorrect ? 'CLOSED_CORRECT' : 'CLOSED_WRONGFUL';
     let tags: LeadershipTag[] =
-      sentence === 'EXILE'
+      sentence === 'EXILE' || sentence === 'EXECUTE'
         ? ['RUTHLESS']
         : sentence === 'DETAIN'
           ? ['PRAGMATIC']
@@ -515,6 +515,8 @@ export function submitCaseVerdict(
         .run(nowUtcMs, accusedResidentId);
     } else if (sentence === 'EXILE') {
       transitionResidentStatus(db, worldId, accusedResidentId, 'EXILED', `Trục xuất theo phán quyết vụ án ${row.title}`, nowUtcMs);
+    } else if (sentence === 'EXECUTE') {
+      transitionResidentStatus(db, worldId, accusedResidentId, 'DEAD', `Thi hành án tử / đuổi vào tử địa theo phán quyết vụ án ${row.title}`, nowUtcMs);
     }
 
     const consequences: Record<string, unknown> = {};
@@ -714,6 +716,7 @@ export function projectCrimeCaseForClient(row: any) {
     created_at_utc_ms: row.created_at_utc_ms,
     deadline_utc_ms: Number(row.deadline_utc_ms || Number(row.created_at_utc_ms) + CASE_DEADLINE_MS),
     resolved_at_utc_ms: row.resolved_at_utc_ms,
+    victim_id: facts?.victim_id ?? null,
     victim_name: facts?.victim_name ?? '',
     timeline: facts?.timeline ?? [],
     // Suspects/witnesses list WITHOUT revealing culprit_id or is_deceptive!

@@ -79,6 +79,7 @@ const SENTENCE_VI: Record<string, string> = {
   RESTITUTION: 'Bồi thường',
   DETAIN: 'Giam giữ',
   EXILE: 'Trục xuất',
+  EXECUTE: 'Xử tử / Đuổi vào tử địa',
   DISMISS_CASE: 'Khép hồ sơ',
 };
 

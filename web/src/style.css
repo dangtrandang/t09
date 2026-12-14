@@ -6490,3 +6490,75 @@ pre {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ===========================
+   M15B.1: Incident Banners, Ultimatum Head Spacing, Murder Alert & Victim Chip
+   =========================== */
+.ultimatum-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin: 8px 0 6px;
+}
+
+.ultimatum-deadline-text {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.ultimatum-banner-wrap,
+.incident-scene-strip {
+  margin-bottom: 10px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.ultimatum-banner-wrap .sketch-frame,
+.incident-scene-strip .sketch-frame {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  max-height: 210px;
+}
+
+.crime-case-card.is-murder-alert {
+  border-left: 4px solid #8b1e1a !important;
+  background: rgba(154, 49, 43, 0.06);
+}
+
+.justice-scene-banner {
+  margin-bottom: 16px;
+  border-radius: 2px;
+  overflow: hidden;
+  border: 1px solid var(--rule-strong);
+}
+
+.justice-scene-banner .sketch-frame {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  max-height: 300px;
+}
+
+.justice-case-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.justice-victim-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px 3px 4px;
+  background: rgba(154, 49, 43, 0.09);
+  border-left: 3px solid #8b1e1a;
+  font-size: 12.5px;
+}
+
+.is-danger-text {
+  color: #8b1e1a;
+}

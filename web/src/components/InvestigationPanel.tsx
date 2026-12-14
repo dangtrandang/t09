@@ -12,35 +12,32 @@ interface InvestigationPanelProps {
   onAction: (key: string, url: string, body: Record<string, any>, successMsg: string) => Promise<void>;
 }
 
-function resolveCrimeSceneArt(activeCase: any): { id: string; label: string } {
-  const blob = `${activeCase?.title || ''} ${activeCase?.summary || ''} ${activeCase?.crime_type || ''} ${(activeCase?.evidence ?? []).map((e: any) => e.location).join(' ')}`.toLowerCase();
-  if (blob.includes('radio') || blob.includes('tần số') || blob.includes('tuồn tin') || activeCase?.crime_type === 'ESPIONAGE') {
-    return { id: 'radio_station', label: 'Hiện trường · Trạm Radio' };
+function resolveCrimeSceneArt(activeCase: any): { category: 'crimes' | 'buildings'; id: string; label: string } {
+  if (activeCase?.crime_type === 'MURDER') {
+    return { category: 'crimes', id: 'murder_scene', label: 'Hiện trường Án mạng · Hành Lang Kỹ Thuật Tầng B2' };
   }
-  if (blob.includes('kho') || blob.includes('vật tư') || blob.includes('trộm') || activeCase?.crime_type === 'THEFT') {
-    return { id: 'storage_depot', label: 'Hiện trường · Kho Dự Trữ' };
+  if (activeCase?.crime_type === 'THEFT' || activeCase?.crime_type === 'SABOTAGE') {
+    return { category: 'crimes', id: 'sabotage_theft', label: 'Hiện trường · Kho Vật Tư & Phòng Kỹ Thuật' };
   }
-  if (blob.includes('vườn') || blob.includes('thủy canh')) {
-    return { id: 'hydroponic_garden', label: 'Hiện trường · Vườn Thủy Canh' };
+  if (activeCase?.crime_type === 'ESPIONAGE') {
+    return { category: 'buildings', id: 'radio_station', label: 'Hiện trường · Phòng Máy Phát Sóng Ngắn' };
   }
-  if (blob.includes('lọc nước')) {
-    return { id: 'water_purifier', label: 'Hiện trường · Máy Lọc Nước' };
-  }
-  if (blob.includes('trạm xá') || blob.includes('y tế')) {
-    return { id: 'medical_bay', label: 'Hiện trường · Trạm Xá' };
-  }
-  if (blob.includes('pin') || blob.includes('điện') || blob.includes('phá hoại') || activeCase?.crime_type === 'SABOTAGE') {
-    return { id: 'solar_grid', label: 'Hiện trường · Lưới Pin & Kỹ thuật' };
-  }
-  return { id: 'living_quarters', label: 'Hiện trường · Khu Sinh Hoạt' };
+  return { category: 'crimes', id: 'sabotage_theft', label: 'Hiện trường Vụ việc · Trạm 09' };
 }
 
-const SENTENCE_OPTIONS = [
+const STANDARD_SENTENCE_OPTIONS = [
   { id: 'WARNING', label: 'Cảnh cáo', hint: 'Nhắc nhở công khai, giữ nguyên nhân lực.' },
   { id: 'RESTITUTION', label: 'Bồi thường', hint: 'Khắc phục hậu quả và lao động công ích.' },
   { id: 'DETAIN', label: 'Giam giữ', hint: 'Đình chỉ công việc tại khoang biệt giam.' },
   { id: 'EXILE', label: 'Trục xuất', hint: 'Rời khỏi Trạm 09 vĩnh viễn.' },
   { id: 'DISMISS_CASE', label: 'Khép án', hint: 'Chưa đủ chứng cứ, không buộc tội ai.' },
+] as const;
+
+const MURDER_SENTENCE_OPTIONS = [
+  { id: 'DETAIN', label: 'Giam giữ biệt lập', hint: 'Biệt giam vô thời hạn tại khoang cách ly Trạm 09.' },
+  { id: 'EXILE', label: 'Trục xuất khỏi Trạm', hint: 'Tước quyền trú ẩn và đuổi khỏi Trạm 09 vĩnh viễn.' },
+  { id: 'EXECUTE', label: 'Xử tử / Đuổi vào tử địa', hint: 'Bản án khắc nghiệt nhất — răn đe tuyệt đối nhưng tăng sợ hãi.' },
+  { id: 'DISMISS_CASE', label: 'Khép án (Chưa đủ chứng cứ)', hint: 'Chưa đủ chứng cứ buộc tội; cộng đồng tiếp tục bất an.' },
 ] as const;
 
 export function InvestigationPanel({
@@ -56,8 +53,10 @@ export function InvestigationPanel({
   const suspects: any[] = activeCase?.suspects ?? [];
   const evidence: any[] = activeCase?.evidence ?? [];
   const interviews: any[] = activeCase?.interviews ?? [];
+  const isMurderCase = activeCase?.crime_type === 'MURDER';
+  const sentenceOptions = isMurderCase ? MURDER_SENTENCE_OPTIONS : STANDARD_SENTENCE_OPTIONS;
   const [accusedId, setAccusedId] = useState<string>(suspects[0]?.resident_id ?? '');
-  const [sentence, setSentence] = useState<string>('RESTITUTION');
+  const [sentence, setSentence] = useState<string>(isMurderCase ? 'DETAIN' : 'RESTITUTION');
 
   const portraitByResidentId = new Map<string, string>();
   const portraitByResidentName = new Map<string, string>();
@@ -68,12 +67,21 @@ export function InvestigationPanel({
   const getPortrait = (s: any) =>
     s?.portrait_key || portraitByResidentId.get(s?.resident_id) || portraitByResidentName.get(s?.resident_name) || 'diverse_01';
   const sceneArt = activeCase ? resolveCrimeSceneArt(activeCase) : null;
+  const victimResident = activeCase?.victim_id
+    ? residents.find((r) => r.id === activeCase.victim_id) ?? null
+    : activeCase?.victim_name
+      ? residents.find((r) => r.name === activeCase.victim_name) ?? null
+      : null;
 
   useEffect(() => {
     if (suspects.length > 0 && !suspects.some((s) => s.resident_id === accusedId)) {
       setAccusedId(suspects[0].resident_id);
     }
-  }, [activeCase?.id, suspects.length]);
+    const validIds = (activeCase?.crime_type === 'MURDER' ? MURDER_SENTENCE_OPTIONS : STANDARD_SENTENCE_OPTIONS).map((o) => o.id);
+    if (!validIds.includes(sentence as any)) {
+      setSentence(activeCase?.crime_type === 'MURDER' ? 'DETAIN' : 'RESTITUTION');
+    }
+  }, [activeCase?.id, activeCase?.crime_type, suspects.length]);
 
   const isDismiss = sentence === 'DISMISS_CASE';
   const inspectedCount = evidence.filter((e) => e.inspected).length;
@@ -99,28 +107,43 @@ export function InvestigationPanel({
         </section>
       ) : (
         <article className="dossier-sheet justice-active-case">
+          {sceneArt && (
+            <div className="justice-scene-banner">
+              <SketchFrame
+                category={sceneArt.category}
+                id={sceneArt.id}
+                fallbackId="sabotage_theft"
+                title={activeCase.title}
+                subtitle={sceneArt.label}
+                eager
+              />
+            </div>
+          )}
           <div className="justice-case-header">
-            <div className="justice-scene-wrap">
-              {sceneArt && (
-                <SketchFrame
-                  category="buildings"
-                  id={sceneArt.id}
-                  fallbackId="living_quarters"
-                  title={activeCase.title}
-                  subtitle={sceneArt.label}
-                  compact
-                />
-              )}
-              <div className="justice-case-summary">
-                <span className="stamp stamp-danger">{activeCase.crime_label}</span>
-                <h3>{activeCase.title}</h3>
-                <p className="card-desc">{activeCase.summary}</p>
-                {mainEvent && (
-                  <p className="meta-line">
-                    <strong>Thời điểm:</strong> {mainEvent.time} — {mainEvent.event}
-                  </p>
+            <div className="justice-case-summary">
+              <div className="justice-case-badges">
+                <span className="stamp stamp-danger">{isMurderCase ? 'ÁN MẠNG NỘI BỘ' : activeCase.crime_label}</span>
+                {victimResident && (
+                  <div className="justice-victim-chip">
+                    <img
+                      className="conflict-person-avatar"
+                      src={`/assets/sketches/scavengers/${victimResident.portrait_key || 'diverse_01'}.webp`}
+                      alt={victimResident.name}
+                    />
+                    <span>
+                      Nạn nhân: <strong>{victimResident.name}</strong> ·{' '}
+                      <strong className="is-danger-text">{isMurderCase ? 'ĐÃ BỊ SÁT HẠI' : 'BỊ HẠI'}</strong>
+                    </span>
+                  </div>
                 )}
               </div>
+              <h3>{activeCase.title}</h3>
+              <p className="card-desc">{activeCase.summary}</p>
+              {mainEvent && (
+                <p className="meta-line">
+                  <strong>Thời điểm:</strong> {mainEvent.time} — {mainEvent.event}
+                </p>
+              )}
             </div>
             <div className="justice-deadline-box">
               <span className="scav-kpi-label">Thời hiệu (72h)</span>
@@ -254,7 +277,7 @@ export function InvestigationPanel({
             <div className="inv-pill-group">
               <span className="inv-pill-label">Mức án:</span>
               <div className="resident-area-pills">
-                {SENTENCE_OPTIONS.map((opt) => (
+                {sentenceOptions.map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
@@ -265,7 +288,7 @@ export function InvestigationPanel({
                   </button>
                 ))}
               </div>
-              <small className="meta-line">{SENTENCE_OPTIONS.find((o) => o.id === sentence)?.hint}</small>
+              <small className="meta-line">{sentenceOptions.find((o) => o.id === sentence)?.hint}</small>
             </div>
             <div className="inline-actions" style={{ marginTop: 8 }}>
               <button

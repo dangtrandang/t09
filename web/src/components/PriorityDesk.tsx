@@ -162,13 +162,23 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
         <section className="priority-group ultimatum-group" aria-label="Tối hậu thư 24 giờ">
           <div className="group-title is-danger">KHẨN CẤP · TỐI HẬU THƯ 24 GIỜ ({ultimatums.length})</div>
           {ultimatums.map((u: any) => {
-            const remMs = Number(u.deadline_utc_ms) - nowMs;
+            const deadlineMs = Number(u.deadline_utc_ms || 0);
+            const countdownText = deadlineMs > 0 ? formatCountdown(deadlineMs, nowMs) : '24:00:00';
+            const realRem = deadlineMs > 0 ? realRemainingLabel(deadlineMs) : '';
             return (
               <article key={u.id} className="desk-slip ultimatum-card">
-                <div className="slip-head">
+                <div className="ultimatum-banner-wrap">
+                  <SketchFrame
+                    category="events"
+                    id="ultimatum_protest"
+                    title="Tối hậu thư 24 giờ"
+                    subtitle="Phe bất mãn tập trung trước cửa thép Phòng Chỉ huy"
+                  />
+                </div>
+                <div className="slip-head ultimatum-head-row">
                   <span className="stamp stamp-danger">BẤT MÃN {u.unrest_at_trigger}%</span>
-                  <span className="meta-note">
-                    Hạn chót: <strong>{formatCountdown(remMs)}</strong>{realRemainingLabel(Number(u.deadline_utc_ms))}
+                  <span className="meta-note ultimatum-deadline-text">
+                    Hạn chót: <strong>{countdownText}</strong>{realRem}
                   </span>
                 </div>
                 <h4>{u.title}</h4>
@@ -197,6 +207,61 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
                       </div>
                     );
                   })}
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {crimeCases.length > 0 && (
+        <section className="priority-group crime-cases priority-cases-top" aria-label="Hồ sơ Điều tra và Án mạng">
+          <div className={`group-title ${crimeCases.some((c: any) => c.crime_type === 'MURDER') ? 'is-danger' : ''}`}>
+            {crimeCases.some((c: any) => c.crime_type === 'MURDER')
+              ? `KHẨN CẤP · ÁN MẠNG & TƯ PHÁP (${crimeCases.length})`
+              : `Hồ sơ Điều tra & Tư pháp (${crimeCases.length})`}
+          </div>
+          {crimeCases.map((cc: any) => {
+            const inspected = (cc.evidence ?? []).filter((e: any) => e.inspected).length;
+            const totalEv = (cc.evidence ?? []).length;
+            const questioned = (cc.interviews ?? []).length;
+            const totalSus = (cc.suspects ?? []).length;
+            const caseRemaining = cc.deadline_utc_ms
+              ? `Còn ${formatCountdown(Number(cc.deadline_utc_ms), nowMs)}${realRemainingLabel(Number(cc.deadline_utc_ms))}`
+              : '72 giờ';
+            const isMurder = cc.crime_type === 'MURDER';
+            const crimeArtId = isMurder ? 'murder_scene' : 'sabotage_theft';
+            return (
+              <article className={`desk-slip crime-case-card ${isMurder ? 'is-murder-alert' : ''}`} key={cc.id}>
+                <div className="conflict-media-layout">
+                  <SketchFrame
+                    category="crimes"
+                    id={crimeArtId}
+                    fallbackId="sabotage_theft"
+                    title={cc.title}
+                    subtitle={isMurder ? 'Hiện trường án mạng Tầng B2' : 'Hiện trường vụ án Trạm 09'}
+                    compact
+                  />
+                  <div className="conflict-media-body">
+                    <div className="card-head">
+                      <h3>{cc.title}</h3>
+                      <span className="stamp stamp-danger">{isMurder ? 'ÁN MẠNG NỘI BỘ' : (cc.crime_label || cc.crime_type)}</span>
+                    </div>
+                    {isMurder && cc.victim_name && (
+                      <p className="meta-line">
+                        Nạn nhân: <strong>{cc.victim_name}</strong> · <span className="status-tag is-danger">ĐÃ BỊ SÁT HẠI</span>
+                      </p>
+                    )}
+                    <p className="desk-pitch">{cc.summary}</p>
+                    <div className="crime-case-foot">
+                      <p className="meta-line">
+                        Vật chứng <strong>{inspected}/{totalEv}</strong> · Lời khai <strong>{questioned}/{totalSus}</strong> · Thời hiệu <strong>{caseRemaining}</strong>
+                      </p>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpenJustice?.()}>
+                        Mở hồ sơ Điều tra &amp; Xét xử →
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </article>
             );
@@ -542,6 +607,14 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
             const giftEntries = Object.entries(w.gift_items ?? {}) as [string, number][];
             return (
               <article className="desk-slip wanderer-card" key={w.id}>
+                <div className="incident-scene-strip">
+                  <SketchFrame
+                    category="events"
+                    id="wanderer_gate"
+                    title="Người xin trú ngoài cửa hầm"
+                    subtitle="Cửa thép Trạm 09 · Ngoài vành đai sương mù"
+                  />
+                </div>
                 <div className="wanderer-card-top">
                   <SketchFrame
                     category="scavengers"
@@ -637,65 +710,6 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
         </section>
       )}
 
-      {crimeCases.length > 0 && (
-        <section className="priority-group crime-cases">
-          <div className="group-title">Hồ sơ Điều tra &amp; Tư pháp ({crimeCases.length})</div>
-          {crimeCases.map((cc: any) => {
-            const inspected = (cc.evidence ?? []).filter((e: any) => e.inspected).length;
-            const totalEv = (cc.evidence ?? []).length;
-            const questioned = (cc.interviews ?? []).length;
-            const totalSus = (cc.suspects ?? []).length;
-            const caseRemaining = cc.deadline_utc_ms
-              ? `Còn ${formatCountdown(cc.deadline_utc_ms, nowMs)}${realRemainingLabel(Number(cc.deadline_utc_ms))}`
-              : '72 giờ';
-            const caseBlob = `${cc.title || ''} ${cc.summary || ''} ${cc.crime_type || ''} ${(cc.evidence ?? []).map((ev: any) => ev.location).join(' ')}`.toLowerCase();
-            const caseSceneId =
-              caseBlob.includes('radio') || caseBlob.includes('tần số') || caseBlob.includes('tuồn tin') || cc.crime_type === 'ESPIONAGE'
-                ? 'radio_station'
-                : caseBlob.includes('kho') || caseBlob.includes('vật tư') || caseBlob.includes('trộm') || cc.crime_type === 'THEFT'
-                  ? 'storage_depot'
-                  : caseBlob.includes('vườn') || caseBlob.includes('thủy canh')
-                    ? 'hydroponic_garden'
-                    : caseBlob.includes('lọc nước')
-                      ? 'water_purifier'
-                      : caseBlob.includes('trạm xá') || caseBlob.includes('y tế')
-                        ? 'medical_bay'
-                        : caseBlob.includes('pin') || caseBlob.includes('điện') || caseBlob.includes('phá hoại') || cc.crime_type === 'SABOTAGE'
-                          ? 'solar_grid'
-                          : 'living_quarters';
-            return (
-              <article className="desk-slip crime-case-card" key={cc.id}>
-                <div className="conflict-media-layout">
-                  <SketchFrame
-                    category="buildings"
-                    id={caseSceneId}
-                    fallbackId="living_quarters"
-                    title={cc.title}
-                    subtitle="Hiện trường vụ án tại Trạm 09"
-                    compact
-                  />
-                  <div className="conflict-media-body">
-                    <div className="card-head">
-                      <h3>{cc.title}</h3>
-                      <span className="stamp stamp-danger">{cc.crime_label || cc.crime_type}</span>
-                    </div>
-                    <p className="desk-pitch">{cc.summary}</p>
-                    <div className="crime-case-foot">
-                      <p className="meta-line">
-                        Vật chứng <strong>{inspected}/{totalEv}</strong> · Lời khai <strong>{questioned}/{totalSus}</strong> · Còn <strong>{caseRemaining.replace(/^Còn\s+/i, '')}</strong>
-                      </p>
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpenJustice?.()}>
-                        Mở hồ sơ xét xử →
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </section>
-      )}
-
       {internalConflicts.length > 0 && (
         <section className="priority-group internal-conflicts">
           <div className="group-title">Xung đột nội bộ Trạm 09 ({internalConflicts.length})</div>
@@ -711,23 +725,17 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice }: Priorit
             const textBlob = `${cf.title || ''} ${cf.description || ''} ${cf.cause_summary || ''}`.toLowerCase();
             const mentionsRedCrow = textBlob.includes('quạ đỏ');
             const extIsNpc = Boolean(extType && npcs[extType]);
-            const conflictArtCategory = extIsNpc || mentionsRedCrow ? 'npcs' : 'buildings';
+            const conflictArtCategory = extIsNpc || mentionsRedCrow ? 'npcs' : 'events';
             const conflictArtId = extIsNpc
               ? extType
               : mentionsRedCrow
                 ? 'red_crow'
-                : cf.category === 'RESOURCE'
-                  ? 'storage_depot'
-                  : cf.category === 'POWER'
-                    ? 'command_core'
-                    : cf.category === 'INTEREST'
-                      ? 'bunker_fortification'
-                      : 'living_quarters';
+                : 'internal_conflict';
             const conflictArtTitle = extIsNpc
               ? (npcs[extType]?.name || cf.title)
               : mentionsRedCrow
                 ? 'Quạ Đỏ · Tranh luận nội bộ'
-                : (cf.category_label || 'Trạm 09');
+                : (cf.category_label || 'Xung đột nội bộ Trạm 09');
             return (
               <article className="desk-slip conflict-card" key={cf.id}>
                 <div className="conflict-media-layout">
