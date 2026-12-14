@@ -1542,11 +1542,10 @@ export function ActivityDossier({
                               </p>
                               <div className="resident-lifecycle-tags">
                                 {isDetained && (
-                                  <span className="stamp stamp-danger">
-                                    ĐANG GIAM GIỮ
+                                  <span className="status-tag is-danger resident-detain-tag">
                                     {r.detained_until_day
-                                      ? ` · Mãn hạn Ngày #${r.detained_until_day} (còn ${r.detained_days_remaining ?? 0} ngày)`
-                                      : ' · Khoang biệt giam'}
+                                      ? `Mãn hạn Ngày #${r.detained_until_day} (còn ${r.detained_days_remaining ?? 0} ngày)`
+                                      : 'Đang bị biệt giam'}
                                   </span>
                                 )}
                                 {isBunkerBorn && <span className="status-tag is-ok">Sinh trong Boong-ke (Kháng xạ)</span>}

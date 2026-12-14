@@ -165,15 +165,25 @@ function resolveTargetMeta(
 
   // NPC_NEGOTIATION
   const npc = db.db
-    .prepare('SELECT npc_id, trust FROM external_npcs WHERE npc_id=? AND world_id=?')
+    .prepare('SELECT npc_id, trust_score, current_zone_id FROM external_npcs WHERE npc_id=? AND world_id=?')
     .get(targetId, worldId) as any;
   if (!npc) throw new Error('Không tìm thấy phe bên ngoài để thương lượng.');
-  const npcLabel = targetId === 'red_crow' ? 'Quạ Đỏ' : targetId;
+  const NPC_LABELS: Record<string, string> = {
+    red_crow: 'Quạ Đỏ',
+    old_hung: 'Ông Hùng',
+    dr_mai: 'Bác sĩ Mai',
+    tuan_spark: 'Kỹ sư Toàn',
+    ba_bay_hat: 'Bà Bảy Hạt',
+    thay_minh_xa: 'Thầy Minh Xạ',
+    co_vy_shipper: 'Cô Vy Giao Hàng',
+    ong_tu_ren: 'Ông Tư Rèn',
+  };
+  const npcLabel = NPC_LABELS[targetId] || targetId;
   return {
     targetType: 'EXTERNAL_NPC',
     targetName: npcLabel,
     contextRefId: targetId,
-    subtitle: `Thương lượng ngoài Trạm (Tin cậy ${npc.trust})`,
+    subtitle: `Thương lượng ngoài Trạm (Tin cậy ${npc.trust_score ?? 0})`,
   };
 }
 
@@ -428,9 +438,9 @@ export function buildCompactDialoguePrompt(
     contextFacts = `Xung đột nội bộ: ${cf?.title ?? ''} — ${cf?.description ?? ''} (${cf?.cause_summary ?? ''}).`;
   } else if (sess.session_type === 'NPC_NEGOTIATION') {
     const npc = db.db
-      .prepare('SELECT npc_id, trust, location_zone_id FROM external_npcs WHERE npc_id=? AND world_id=?')
+      .prepare('SELECT npc_id, trust_score, current_zone_id FROM external_npcs WHERE npc_id=? AND world_id=?')
       .get(sess.target_id, worldId) as any;
-    contextFacts = `Phe bên ngoài ${sess.target_name} (Tin cậy ${npc?.trust ?? 50}, vị trí ${npc?.location_zone_id ?? 'cảng'}). Soi vào nhận thức EXTERNAL khi mặc cả.`;
+    contextFacts = `Phe bên ngoài ${sess.target_name} (Tin cậy ${npc?.trust_score ?? 0}, vị trí ${npc?.current_zone_id ?? 'cảng'}). Soi vào nhận thức EXTERNAL khi mặc cả.`;
   }
 
   // Last 6 messages of this session ONLY
@@ -703,8 +713,8 @@ export async function sendDialogueMessage(
     } else if (fresh.session_type === 'NPC_NEGOTIATION' && !nextEffectApplied && Math.abs(nextPersuasion) >= 10) {
       const npcDelta = nextPersuasion > 0 ? 3 : -3;
       db.db
-        .prepare('UPDATE external_npcs SET trust=MAX(0, MIN(100, trust+?)) WHERE npc_id=? AND world_id=?')
-        .run(npcDelta, fresh.target_id, worldId);
+        .prepare("UPDATE external_npcs SET trust_score=MAX(-100, MIN(100, trust_score+?)), attitude=CASE WHEN trust_score+? <= -25 THEN 'HOSTILE' WHEN trust_score+? >= 25 THEN 'FRIENDLY' ELSE 'NEUTRAL' END WHERE npc_id=? AND world_id=?")
+        .run(npcDelta, npcDelta, npcDelta, fresh.target_id, worldId);
       statEffectApplied = true;
       appliedDelta = npcDelta;
       nextEffectApplied = 1;

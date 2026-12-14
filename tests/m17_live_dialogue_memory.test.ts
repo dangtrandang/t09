@@ -272,6 +272,22 @@ describe('M17: Spoiler-Free Investigation, 3-Tier Bounded Memory, Live Dialogue 
     expect(execRes.statusCode).toBe(200);
     expect(execRes.json().status).toBe('CLOSED_CORRECT');
 
+    // Verify NPC_NEGOTIATION uses external_npcs.trust_score cleanly without SQL column errors
+    const npcRow = db.db.prepare('SELECT npc_id FROM external_npcs WHERE world_id=? LIMIT 1').get(worldId) as any;
+    const npcOpen = await app.inject({
+      method: 'POST',
+      url: '/api/actions/dialogue/open',
+      payload: { sessionType: 'NPC_NEGOTIATION', targetId: npcRow.npc_id, contextRefId: npcRow.npc_id },
+    });
+    expect(npcOpen.statusCode).toBe(200);
+    const npcMsg = await app.inject({
+      method: 'POST',
+      url: `/api/actions/dialogue/${npcOpen.json().id}/message`,
+      payload: { message: 'Trạm 09 luôn giữ lời và hợp tác sòng phẳng để đổi vật tư lâu dài.' },
+    });
+    expect(npcMsg.statusCode).toBe(200);
+    expect(npcMsg.json().reply).toBeTruthy();
+
     await app.close();
     db.close();
   });

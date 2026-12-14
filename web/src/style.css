@@ -7167,6 +7167,20 @@ pre {
   margin-top: 0;
 }
 
+.resident-lifecycle-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.resident-detain-tag {
+  white-space: normal;
+  max-width: 100%;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
 .social-event-card {
   border-left: 3px solid var(--steel, #3A5463);
 }
