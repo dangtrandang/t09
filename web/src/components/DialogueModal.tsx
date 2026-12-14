@@ -115,7 +115,7 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
             : `Tình cảm thay đổi ${res.stat_delta > 0 ? `+${res.stat_delta}` : res.stat_delta} (giới hạn 1 lần/ngày)`,
         );
       } else if (res.auto_closed) {
-        setLastEffectNote('Đã đạt giới hạn 8 lượt — phiên tự động nén thành 1 dòng Ký ức.');
+        setLastEffectNote('Cuộc trò chuyện đã kết thúc và được tóm tắt vào trí nhớ của nhân vật.');
       }
       if (res.stat_effect_applied || res.auto_closed) {
         void onRefresh(true);
@@ -140,7 +140,7 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
         body: {},
       });
       setSession(res.session);
-      onFeedback('ok', `Đã nén hội thoại thành ký ức: ${res.summary_memory}`);
+      onFeedback('ok', `Đã lưu tóm tắt trò chuyện: ${res.summary_memory}`);
       await onRefresh(true);
     } catch (err: any) {
       setError(err.message || 'Không thể nén phiên đối thoại.');
@@ -249,11 +249,11 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
 
         {isClosed ? (
           <div className="dialogue-closed-summary">
-            <span className="stamp stamp-ok">KÝ ỨC ĐÃ NÉN (≤ 160 KÝ TỰ)</span>
-            <p>{session?.summary_memory || 'Phiên đối thoại đã kết thúc.'}</p>
+            <span className="status-tag is-ok">Tóm tắt cuộc trò chuyện (đã lưu trí nhớ)</span>
+            <p>{session?.summary_memory || 'Cuộc trò chuyện đã kết thúc.'}</p>
             <div className="inline-actions">
               <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
-                Hoàn tất
+                Đóng
               </button>
             </div>
           </div>
@@ -300,7 +300,7 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
             </form>
             <div className="dialogue-footer-row">
               <small className="meta-line">
-                Trí nhớ 3 tầng: tự nén thành 1 dòng ký ức khi kết thúc · Chống cày chỉ số 1 lần/ngày.
+                Khi kết thúc, cuộc trò chuyện sẽ được tóm tắt ngắn để nhân vật ghi nhớ về sau.
               </small>
               <button
                 type="button"
@@ -308,7 +308,7 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
                 disabled={closing || sending || loading}
                 onClick={() => void handleCloseAndSummarize()}
               >
-                {closing ? 'Đang nén...' : 'Kết thúc & Ghi nhớ'}
+                {closing ? 'Đang lưu...' : 'Kết thúc trò chuyện'}
               </button>
             </div>
           </div>

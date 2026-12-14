@@ -1356,10 +1356,22 @@ export function ActivityDossier({
               </div>
             </div>
             <div className="roster-subtabs" role="tablist" aria-label="Hồ sơ đội ngũ">
-              <button type="button" role="tab" aria-selected={rosterView==='active'} className={rosterView==='active'?'is-active':''} onClick={()=>setRosterView('active')}>Đội hình hiện tại ({livingScavengers.length}/{data.recruitment?.max_living ?? 3})</button>
-              <button type="button" role="tab" aria-selected={rosterView==='residents'} className={rosterView==='residents'?'is-active':''} onClick={()=>setRosterView('residents')}>Cư dân Trạm ({data.community?.living_count??0}/{data.community?.capacity??6}){(data.community?.wanderer_arrivals?.length??0)>0?` · +${data.community.wanderer_arrivals.length}`:''}</button>
-              <button type="button" role="tab" aria-selected={rosterView==='recruit'} className={rosterView==='recruit'?'is-active':''} onClick={()=>setRosterView('recruit')}>Ứng viên chiêu mộ ({recruitCandidates.length})</button>
-              <button type="button" role="tab" aria-selected={rosterView==='legacy'} className={`${rosterView==='legacy'?'is-active':''} ${deceasedScavengers.length?'has-deceased':''}`} onClick={()=>setRosterView('legacy')}>Di sản · Đã hy sinh ({deceasedScavengers.length})</button>
+              <button type="button" role="tab" aria-selected={rosterView==='active'} className={rosterView==='active'?'is-active':''} onClick={()=>setRosterView('active')}>
+                <svg className="subtab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 2.8 4v3.8c0 3.2 2.2 5.4 5.2 6.4 3-1 5.2-3.2 5.2-6.4V4L8 1.8Z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/></svg>
+                <span>Đội hình hiện tại ({livingScavengers.length}/{data.recruitment?.max_living ?? 3})</span>
+              </button>
+              <button type="button" role="tab" aria-selected={rosterView==='residents'} className={rosterView==='residents'?'is-active':''} onClick={()=>setRosterView('residents')}>
+                <svg className="subtab-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="5.5" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.4"/><path d="M2 13.5c.5-2.3 2-3.5 4-3.5s3.5 1.2 4 3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/><circle cx="11.2" cy="6.2" r="1.7" fill="none" stroke="currentColor" strokeWidth="1.3"/><path d="M10.7 10.2c1.5.3 2.7 1.3 3.3 3.3" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/></svg>
+                <span>Cư dân Trạm ({data.community?.living_count??0}/{data.community?.capacity??6}){(data.community?.wanderer_arrivals?.length??0)>0?` · +${data.community.wanderer_arrivals.length}`:''}</span>
+              </button>
+              <button type="button" role="tab" aria-selected={rosterView==='recruit'} className={rosterView==='recruit'?'is-active':''} onClick={()=>setRosterView('recruit')}>
+                <svg className="subtab-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.2" cy="5.5" r="2.3" fill="none" stroke="currentColor" strokeWidth="1.4"/><path d="M2 13.5c.6-2.4 2.1-3.6 4.2-3.6 1.5 0 2.7.6 3.5 1.8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/><path d="M12.2 5.5v4.5M10 7.75h4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
+                <span>Ứng viên chiêu mộ ({recruitCandidates.length})</span>
+              </button>
+              <button type="button" role="tab" aria-selected={rosterView==='legacy'} className={`${rosterView==='legacy'?'is-active':''} ${deceasedScavengers.length?'has-deceased':''}`} onClick={()=>setRosterView('legacy')}>
+                <svg className="subtab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2v11.6M4.8 5.6h6.4M4 13.8h8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/></svg>
+                <span>Di sản · Đã hy sinh ({deceasedScavengers.length})</span>
+              </button>
             </div>
             {rosterView==='active' ? <>
               <div className="roster-layout roster-layout-wide">
@@ -1550,9 +1562,6 @@ export function ActivityDossier({
                                 )}
                               </div>
                               <p className="resident-origin">{r.origin}</p>
-                              {myRels.length > 0 && (
-                                <p className="meta-line">Gia đình &amp; Quan hệ: {myRels.join(' · ')}</p>
-                              )}
                             </div>
                           </div>
 

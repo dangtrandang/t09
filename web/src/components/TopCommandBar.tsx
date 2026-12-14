@@ -123,6 +123,7 @@ export function TopCommandBar({
   const [deviceOpen, setDeviceOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
+  const [opsOpen, setOpsOpen] = useState(false);
   const [pressureOpen, setPressureOpen] = useState(false);
   const [manualResupplyOpen, setManualResupplyOpen] = useState(false);
   const deviceRef = useRef<HTMLDivElement | null>(null);
@@ -374,7 +375,28 @@ export function TopCommandBar({
       </div>
 
       {!isAdmin && onAction && (
-        <div className={`station-control-panel unified-ops-bar ${anyStasis ? 'is-urgent' : ''}`} role="region" aria-label="Điều phối nhanh 4 tài nguyên Trạm 09">
+        <div className={`station-control-panel unified-ops-bar ${anyStasis ? 'is-urgent' : ''} ${opsOpen ? 'is-expanded' : 'is-collapsed'}`} role="region" aria-label="Điều phối nhanh 4 tài nguyên Trạm 09">
+          <button
+            type="button"
+            className="ops-collapse-trigger"
+            aria-expanded={opsOpen}
+            onClick={() => setOpsOpen(v => !v)}
+          >
+            <span className="ops-triangle" aria-hidden="true">{opsOpen ? '▾' : '▸'}</span>
+            <span className="ops-trigger-title">
+              Thao tác nhanh Trạm 09
+              <small className="ops-trigger-hint">
+                {anyStasis
+                  ? ' · Cần tiếp tế khẩn!'
+                  : activeResupplyPlan.items.length > 0
+                    ? ` · ${activeResupplyPlan.actionLabel} · Gia cố · Gọi dân`
+                    : ' · Tiếp tế · Gia cố · Gọi dân'}
+              </small>
+            </span>
+          </button>
+
+          {opsOpen && (
+          <>
           <div className="station-quick-actions">
             {activeResupplyPlan.items.length > 0 && (
               <button
@@ -557,6 +579,8 @@ export function TopCommandBar({
                 })}
               </div>
             </div>
+          )}
+          </>
           )}
         </div>
       )}
