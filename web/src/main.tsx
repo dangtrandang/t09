@@ -308,8 +308,8 @@ function App() {
         ];
         const activeDrawerTab = drawerTabs.find((t) => t.id === mobileView);
         const primaryItems: Array<{ id: MobileView; label: string; badge?: number }> = [
-          { id: 'desk', label: 'Cần ký', badge: urgentCount },
           { id: 'station', label: 'Trạm 09' },
+          { id: 'desk', label: 'Cần ký', badge: urgentCount },
           { id: 'roster', label: 'Đội ngũ' },
           { id: 'zones', label: 'Khu vực' },
         ];
@@ -410,7 +410,7 @@ function App() {
                   )}
                 </span>
                 <span className="mnav-label">
-                  {activeDrawerTab ? `${activeDrawerTab.shortLabel} ▾` : 'Hồ sơ ☰'}
+                  {activeDrawerTab ? `${activeDrawerTab.shortLabel} ▾` : 'Hồ sơ'}
                 </span>
               </button>
             </nav>
