@@ -6809,3 +6809,105 @@ pre {
   border-left-color: #8b1e1a;
   background: rgba(154, 49, 43, 0.07);
 }
+
+/* ===========================
+   M16.2: Admin Console 4-Tab Layout, Compact Auth Strip & Grouped QA Controls
+   =========================== */
+.admin-head.is-compact {
+  padding: 10px 16px;
+}
+
+.admin-head.is-compact h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.admin-token-editor {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--rule-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-tabs-shell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.admin-folder-tabs {
+  display: flex !important;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.admin-tab-body {
+  background: var(--card);
+  border: 1px solid var(--ink-border);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: var(--shadow-soft);
+}
+
+.admin-tab-body > .admin-section {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px dashed var(--rule-strong);
+  padding: 0 0 16px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.admin-tab-body > .admin-section:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.admin-qa-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.admin-qa-group {
+  padding: 12px 14px;
+  background: rgba(234, 226, 208, 0.42);
+  border-left: 3px solid var(--ink-border);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.admin-qa-group h4 {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.admin-qa-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dotted var(--rule-strong);
+}
+
+@media (max-width: 680px) {
+  .admin-tab-body {
+    padding: 12px;
+  }
+
+  .admin-qa-group {
+    padding: 10px;
+  }
+}
