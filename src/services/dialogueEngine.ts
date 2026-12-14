@@ -324,7 +324,7 @@ export function openOrGetDialogueSession(
         : input.sessionType === 'CONFLICT_NEGOTIATION'
           ? `Hai phía xung đột đang chờ nghe lập trường trực tiếp từ Trạm trưởng.`
           : input.sessionType === 'NPC_NEGOTIATION'
-            ? `Kênh sóng ngắn nối với ${meta.targetName}. Hãy thương lượng thẳng thắn.`
+            ? `Kênh sóng ngắn nối với ${meta.targetName}. Thương lượng khéo giúp tăng Tin cậy (+3) cho các kèo sau; quyết định Chấp nhận / Bỏ qua kèo vẫn thực hiện trực tiếp tại thẻ Đề nghị.`
             : `Bắt đầu cuộc trò chuyện với ${meta.targetName} (${meta.subtitle}).`;
 
   db.transaction(() => {
@@ -440,7 +440,10 @@ export function buildCompactDialoguePrompt(
     const npc = db.db
       .prepare('SELECT npc_id, trust_score, current_zone_id FROM external_npcs WHERE npc_id=? AND world_id=?')
       .get(sess.target_id, worldId) as any;
-    contextFacts = `Phe bên ngoài ${sess.target_name} (Tin cậy ${npc?.trust_score ?? 0}, vị trí ${npc?.current_zone_id ?? 'cảng'}). Soi vào nhận thức EXTERNAL khi mặc cả.`;
+    const activeOffer = db.db
+      .prepare("SELECT offer_id FROM npc_offers WHERE world_id=? AND npc_id=? AND status='ACTIVE' LIMIT 1")
+      .get(worldId, sess.target_id) as { offer_id?: string } | undefined;
+    contextFacts = `Phe bên ngoài ${sess.target_name} (Tin cậy ${npc?.trust_score ?? 0}, vị trí ${npc?.current_zone_id ?? 'cảng'}, mã kèo hiện tại: ${activeOffer?.offer_id ?? 'trao đổi vật tư'}). TUYỆT ĐỐI không tự bịa số lượng hàng hoặc đổi giá kèo trái với thẻ Đề nghị; chỉ phản hồi thái độ và tin cậy dựa trên nhận thức EXTERNAL.`;
   }
 
   // Last 6 messages of this session ONLY

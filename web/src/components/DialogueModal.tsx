@@ -127,26 +127,19 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
     }
   };
 
-  const handleCloseAndSummarize = async () => {
-    if (!session || isClosed || closing) {
-      onClose();
-      return;
-    }
-    setClosing(true);
-    setError('');
-    try {
-      const res: any = await apiRequest(`/api/actions/dialogue/${session.id}/close`, {
+  const handleDismiss = () => {
+    if (session && !isClosed && turnsUsed > 0 && !closing) {
+      // Auto-summarize into memory silently when closing an active conversation
+      void apiRequest(`/api/actions/dialogue/${session.id}/close`, {
         method: 'POST',
         body: {},
-      });
-      setSession(res.session);
-      onFeedback('ok', `Đã lưu tóm tắt trò chuyện: ${res.summary_memory}`);
-      await onRefresh(true);
-    } catch (err: any) {
-      setError(err.message || 'Không thể nén phiên đối thoại.');
-    } finally {
-      setClosing(false);
+      })
+        .then(() => onRefresh(true))
+        .catch(() => {
+          /* ignore background close failure */
+        });
     }
+    onClose();
   };
 
   const portraitSrc = request.portraitKey
@@ -159,7 +152,7 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
       role="dialog"
       aria-modal="true"
       aria-label={`Phòng đối thoại ${session?.target_name || ''}`}
-      onClick={onClose}
+      onClick={handleDismiss}
     >
       <div className="modal-card dialogue-modal" onClick={(e) => e.stopPropagation()}>
         <div className="dialogue-modal-head">
@@ -184,7 +177,7 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
                 {isClosed ? 'Đã khép' : `Lượt ${turnsUsed}/${maxTurns}`}
               </span>
             )}
-            <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Đóng phòng đối thoại">
+            <button type="button" className="btn btn-sm" onClick={handleDismiss} aria-label="Đóng phòng đối thoại">
               Đóng ×
             </button>
           </div>
@@ -298,19 +291,6 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
                 {sending ? 'Đang đáp...' : 'Gửi'}
               </button>
             </form>
-            <div className="dialogue-footer-row">
-              <small className="meta-line">
-                Khi kết thúc, cuộc trò chuyện sẽ được tóm tắt ngắn để nhân vật ghi nhớ về sau.
-              </small>
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={closing || sending || loading}
-                onClick={() => void handleCloseAndSummarize()}
-              >
-                {closing ? 'Đang lưu...' : 'Kết thúc trò chuyện'}
-              </button>
-            </div>
           </div>
         )}
       </div>

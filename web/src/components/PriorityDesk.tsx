@@ -193,7 +193,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                 <h4>{u.title}</h4>
                 <p className="slip-desc">{u.summary}</p>
                 {onOpenDialogue && (
-                  <div className="inline-actions" style={{ marginBottom: 8 }}>
+                  <div className="ultimatum-negotiate-row">
                     <button
                       type="button"
                       className="btn btn-sm"
@@ -202,12 +202,13 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                           sessionType: 'ULTIMATUM_NEGOTIATION',
                           targetId: u.id,
                           contextRefId: u.id,
-                          subtitle: `Thương lượng Tối hậu thư (Bất mãn ${u.unrest_at_trigger}%)`,
+                          subtitle: `Đối thoại trước với phe phản kháng (Bất mãn ${u.unrest_at_trigger}%)`,
                         })
                       }
                     >
-                      Thương lượng trực tiếp
+                      Đối thoại trước
                     </button>
+                    <small className="meta-line">Thuyết phục tốt giúp giảm ngay -4% Bất mãn trước khi quyết định.</small>
                   </div>
                 )}
                 <div className="ultimatum-options">
