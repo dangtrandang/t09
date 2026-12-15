@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { apiRequest } from '../lib/api';
 import { resolvePortraitUrl } from '../assets/resolver';
+import { CraftOutputIcon } from './CraftOutputIcon';
+import { localizeItemOrResource } from '../lib/i18n';
 
 export type DialogueSessionType =
   | 'CASE_INTERROGATION'
@@ -47,6 +49,7 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
   const [error, setError] = useState('');
   const [lastEffectNote, setLastEffectNote] = useState('');
   const [showMemories, setShowMemories] = useState(false);
+  const [showStockDrawer, setShowStockDrawer] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -56,6 +59,7 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
       setError('');
       setLastEffectNote('');
       setShowMemories(false);
+      setShowStockDrawer(false);
       return;
     }
     let alive = true;
@@ -337,31 +341,117 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
           )}
         </div>
 
-        {activeOffer && activeOffer.status === 'ACTIVE' && (
-          <div className={`dialogue-offer-bar ${activeOffer.negotiated ? 'is-negotiated' : ''}`}>
-            <div className="dialogue-offer-info">
-              <span className={`status-tag ${activeOffer.negotiated ? 'is-ok' : 'is-steel'}`}>
-                {activeOffer.negotiated ? 'KÈO MỚI SAU THƯƠNG LƯỢNG' : 'KÈO HIỆN TẠI'}
-              </span>
-              <p className="meta-line">
-                Giao: <strong>{activeOffer.give_text}</strong> → Nhận: <strong>{activeOffer.receive_text}</strong>
-              </p>
-              {activeOffer.negotiation_note && <small className="meta-note">{activeOffer.negotiation_note}</small>}
+        {activeOffer && activeOffer.status === 'ACTIVE' && (() => {
+          const stockList: Array<{ item_id: string; name: string; quantity: number }> = activeOffer.inventory_stock ?? [];
+          const stockMap = new Map(stockList.map((s) => [s.item_id, Number(s.quantity)]));
+          const giveEntries = Object.entries(activeOffer.effective_give ?? {}) as [string, number][];
+          const recvEntries = Object.entries(activeOffer.effective_receive ?? {}) as [string, number][];
+          const npcAvatarSrc = resolvePortraitUrl(activeOffer.npc_id);
+          const stationThumbSrc = '/assets/sketches/station/command_desk.webp?v=2';
+          return (
+            <div className={`dialogue-offer-bar ${activeOffer.negotiated ? 'is-negotiated' : ''}`}>
+              <div className="dialogue-offer-top-row">
+                <span className={`status-tag ${activeOffer.negotiated ? 'is-ok' : 'is-steel'}`}>
+                  {activeOffer.negotiated ? 'KÈO MỚI SAU THƯƠNG LƯỢNG' : 'KÈO HIỆN TẠI'}
+                </span>
+                <button
+                  type="button"
+                  className="btn-link dialogue-stock-toggle"
+                  onClick={() => setShowStockDrawer((v) => !v)}
+                >
+                  {showStockDrawer ? 'Ẩn Kho vật tư Trạm ▴' : `Xem Kho vật tư Trạm (${stockList.length} loại) ▾`}
+                </button>
+              </div>
+
+              <div className="dialogue-trade-sides">
+                <div className="dialogue-trade-party is-station">
+                  <img className="dialogue-party-thumb" src={stationThumbSrc} alt="Trạm 09" />
+                  <div className="dialogue-party-body">
+                    <span className="dialogue-party-label">Trạm 09 đưa ra</span>
+                    <div className="dialogue-party-items">
+                      {giveEntries.map(([id, qty]) => {
+                        const have = stockMap.get(id) ?? 0;
+                        const short = have < Number(qty);
+                        return (
+                          <span key={`dg-${id}`} className={`cost-pill has-icon ${short ? 'is-short' : 'is-ok'}`}>
+                            <CraftOutputIcon itemId={id} label={localizeItemOrResource(id)} size="xs" />
+                            <span>{localizeItemOrResource(id)} ×{qty} ({have})</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                <span className="dialogue-trade-swap-icon" aria-hidden="true">⇄</span>
+
+                <div className="dialogue-trade-party is-npc">
+                  <img className="dialogue-party-thumb" src={npcAvatarSrc} alt={session?.target_name || 'NPC'} />
+                  <div className="dialogue-party-body">
+                    <span className="dialogue-party-label">{session?.target_name || 'NPC'} đưa lại</span>
+                    <div className="dialogue-party-items">
+                      {recvEntries.map(([id, qty]) => (
+                        <span key={`dr-${id}`} className="cost-pill has-icon is-gain">
+                          <CraftOutputIcon itemId={id} label={localizeItemOrResource(id)} size="xs" />
+                          <span>{localizeItemOrResource(id)} ×{qty}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {showStockDrawer && (
+                <div className="dialogue-stock-drawer">
+                  <p className="meta-note">Bấm vào 1 món trong kho Trạm để điền nhanh đề xuất đổi món đó:</p>
+                  {stockList.length === 0 ? (
+                    <p className="meta-line">Kho vật tư Trạm 09 hiện đang trống.</p>
+                  ) : (
+                    <div className="dialogue-stock-chips">
+                      {stockList.map((it) => (
+                        <button
+                          key={it.item_id}
+                          type="button"
+                          className="dialogue-stock-chip"
+                          disabled={sending}
+                          onClick={() => {
+                            setInput(`Kho Trạm không đủ món kia, tôi đổi bằng ${it.name} (đang có ${it.quantity}) thay thế được không?`);
+                            setShowStockDrawer(false);
+                          }}
+                        >
+                          <CraftOutputIcon itemId={it.item_id} label={it.name} size="xs" />
+                          <span>{it.name} ×{it.quantity}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="dialogue-offer-foot">
+                <small className="meta-note">
+                  {activeOffer.negotiation_note
+                    ? activeOffer.negotiation_note
+                    : activeOffer.can_afford
+                      ? 'Kho Trạm đã đủ vật tư để chốt kèo này.'
+                      : 'Kho Trạm chưa đủ món yêu cầu — mở Kho vật tư bên trên để đề xuất đổi món khác.'}
+                </small>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={closingDeal || !activeOffer.can_afford}
+                  onClick={() => void handleCloseNpcDeal()}
+                >
+                  {closingDeal
+                    ? 'Đang chốt...'
+                    : activeOffer.negotiated
+                      ? `Chốt kèo mới: Trạm giao ${activeOffer.give_text}`
+                      : `Chốt kèo: Trạm giao ${activeOffer.give_text}`}
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={closingDeal || !activeOffer.can_afford}
-              onClick={() => void handleCloseNpcDeal()}
-            >
-              {closingDeal
-                ? 'Đang chốt...'
-                : activeOffer.negotiated
-                  ? `Chốt kèo mới: ${activeOffer.give_text}`
-                  : `Chốt kèo: ${activeOffer.give_text}`}
-            </button>
-          </div>
-        )}
+          );
+        })()}
 
         {lastEffectNote && <div className="dialogue-effect-card">{lastEffectNote}</div>}
         {error && (

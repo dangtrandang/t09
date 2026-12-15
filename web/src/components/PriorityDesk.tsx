@@ -1687,6 +1687,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                             sessionType: 'NPC_NEGOTIATION',
                             targetId: o.npc_id,
                             contextRefId: o.id,
+                            portraitKey: o.npc_id,
                             subtitle: `Thương lượng sóng ngắn · ${npcDef?.name || o.npc_id}`,
                           })
                         }

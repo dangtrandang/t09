@@ -191,6 +191,7 @@ export interface ActiveNpcOfferView {
   can_afford: boolean;
   give_text: string;
   receive_text: string;
+  inventory_stock: Array<{ item_id: string; name: string; quantity: number }>;
 }
 
 export interface DialogueMessageRow {
@@ -373,10 +374,15 @@ function buildActiveNpcOfferView(
   if (!offerDef) return null;
   const effective = getEffectiveNpcOfferTerms(row, offerDef);
   const invRows = db.db
-    .prepare('SELECT item_id, quantity FROM inventory_items WHERE world_id=?')
+    .prepare('SELECT item_id, quantity FROM inventory_items WHERE world_id=? AND quantity>0 ORDER BY quantity DESC, item_id ASC')
     .all(worldId) as Array<{ item_id: string; quantity: number }>;
   const invMap = new Map(invRows.map((r) => [r.item_id, Number(r.quantity)]));
   const canAfford = Object.entries(effective.give).every(([id, q]) => (invMap.get(id) ?? 0) >= Number(q));
+  const inventoryStock = invRows.map((r) => ({
+    item_id: r.item_id,
+    name: labelItem(r.item_id),
+    quantity: Number(r.quantity),
+  }));
   return {
     row_id: String(row.id),
     npc_id: npcId,
@@ -390,6 +396,7 @@ function buildActiveNpcOfferView(
     can_afford: canAfford,
     give_text: formatItemRecordVi(effective.give),
     receive_text: formatItemRecordVi(effective.receive),
+    inventory_stock: inventoryStock,
   };
 }
 

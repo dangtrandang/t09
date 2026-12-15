@@ -133,6 +133,9 @@ export function getPrimarySketchPath(category: SketchCategory, id: string): stri
 
 export function resolvePortraitUrl(portraitKey: string | null | undefined, fallbackId = 'diverse_01'): string {
   const id = String(portraitKey || fallbackId).trim() || fallbackId;
+  if (KNOWN_SKETCHES.npcs.has(id)) {
+    return sketchUrl('npcs', id);
+  }
   if (KNOWN_SKETCHES.residents.has(id)) {
     return sketchUrl('residents', id);
   }
