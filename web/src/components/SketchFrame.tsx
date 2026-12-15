@@ -113,6 +113,7 @@ export function SketchFrame({
               src={currentSrc}
               alt={title}
               className={`sketch-img ${loaded ? 'is-loaded' : ''}`}
+              loading="lazy"
               decoding="async"
               onLoad={() => {
                 if (currentSrc) LOADED_SKETCH_URLS.add(currentSrc);

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { formatCountdown, formatRealRemaining } from '../hooks/useLiveSimNow';
+import { LiveCountdown } from './LiveCountdown';
 import { SketchFrame } from './SketchFrame';
 import { resolvePortraitUrl } from '../assets/resolver';
 import type { DialogueOpenRequest } from './DialogueModal';
@@ -9,7 +9,8 @@ interface InvestigationPanelProps {
   openCases: any[];
   closedCases: any[];
   residents?: any[];
-  nowMs: number;
+  simNowMs: number;
+  syncedAtMs: number;
   timeScale: number;
   busyKey: string | null;
   onAction: (key: string, url: string, body: Record<string, any>, successMsg: string) => Promise<void>;
@@ -52,7 +53,8 @@ export function InvestigationPanel({
   openCases,
   closedCases,
   residents = [],
-  nowMs,
+  simNowMs,
+  syncedAtMs,
   timeScale,
   busyKey,
   onAction,
@@ -158,15 +160,12 @@ export function InvestigationPanel({
             <div className="justice-deadline-box">
               <span className="scav-kpi-label">Thời hiệu (72h)</span>
               <strong>
-                {activeCase.deadline_utc_ms
-                  ? `Còn ${formatCountdown(activeCase.deadline_utc_ms, nowMs)}`
-                  : '72 giờ'}
+                {activeCase.deadline_utc_ms ? (
+                  <LiveCountdown targetMs={Number(activeCase.deadline_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} prefix="Còn " realMode="dot" />
+                ) : (
+                  '72 giờ'
+                )}
               </strong>
-              {activeCase.deadline_utc_ms && formatRealRemaining(activeCase.deadline_utc_ms - nowMs, timeScale) && (
-                <small className="meta-line">
-                  {formatRealRemaining(activeCase.deadline_utc_ms - nowMs, timeScale)} ở {timeScale}x
-                </small>
-              )}
             </div>
           </div>
 

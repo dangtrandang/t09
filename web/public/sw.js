@@ -1,5 +1,6 @@
-const SHELL_CACHE = 't09-shell-v2';
+const SHELL_CACHE = 't09-shell-v3';
 const SKETCH_CACHE = 't09-sketches-v2';
+const ASSET_CACHE = 't09-assets-v1';
 
 self.addEventListener('install', event => {
   event.waitUntil(self.skipWaiting());
@@ -9,7 +10,11 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches
       .keys()
-      .then(keys => Promise.all(keys.filter(k => k !== SHELL_CACHE && k !== SKETCH_CACHE).map(k => caches.delete(k))))
+      .then(keys =>
+        Promise.all(
+          keys.filter(k => k !== SHELL_CACHE && k !== SKETCH_CACHE && k !== ASSET_CACHE).map(k => caches.delete(k))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
@@ -35,6 +40,25 @@ self.addEventListener('fetch', event => {
   if (url.pathname.startsWith('/assets/sketches/')) {
     event.respondWith(
       caches.open(SKETCH_CACHE).then(cache =>
+        cache.match(req).then(
+          cached =>
+            cached ||
+            fetch(req).then(res => {
+              if (res && res.ok && res.type === 'basic') {
+                cache.put(req, res.clone()).catch(() => {});
+              }
+              return res;
+            })
+        )
+      )
+    );
+    return;
+  }
+
+  // Cache-first for Vite content-hashed JS/CSS/font bundles
+  if (url.pathname.startsWith('/assets/') && /\.(js|css|woff2?|svg)$/i.test(url.pathname)) {
+    event.respondWith(
+      caches.open(ASSET_CACHE).then(cache =>
         cache.match(req).then(
           cached =>
             cached ||

@@ -33,7 +33,8 @@ import { InvestigationPanel } from './InvestigationPanel';
 import { ChroniclePanel } from './ChroniclePanel';
 import type { DialogueOpenRequest } from './DialogueModal';
 import { computeSuggestedResupply } from '../lib/resupply';
-import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
+import { computeSimNow, formatCountdown, formatRealRemaining, useDeadlineWatcher } from '../hooks/useLiveSimNow';
+import { LiveCountdown, LiveMinutes, LiveProgress } from './LiveCountdown';
 import { cleanJourneyLogs } from '../lib/journey';
 
 export type DossierTab = 'station' | 'roster' | 'zones' | 'craft' | 'justice' | 'chronicle' | 'world';
@@ -225,11 +226,16 @@ export function ActivityDossier({
     [activeExpeditions]
   );
   const timeScale = Number(data.world?.time_scale || 1);
+  const simNowMs = Number(data.world?.sim_now_utc_ms ?? data.world?.simulatedClockUtcMs ?? Date.now());
+  const syncedAtMs = Number(data.world?.syncedAtMs ?? Date.now());
   const activeUpgrade:any=data.station?.active_upgrade??null;const activeCraft:any=data.station?.active_craft??null;
   const countdownTargets = [...activeExpeditions.map((e:any) => e.phase === 'WAITING_ORDER' ? Number(e.waiting_deadline_utc_ms) : Number(e.eta_utc_ms ?? (Number(e.started_at_utc_ms) + Number(e.total_duration_ms)))),Number(recruitmentPool.next_refresh_at_sim_ms),activeUpgrade?.finishes_at_utc_ms,activeCraft?.finishes_at_utc_ms];
-  const nowMs = useLiveSimNow(Number(data.world?.sim_now_utc_ms ?? data.world?.simulatedClockUtcMs ?? Date.now()), timeScale, Number(data.world?.syncedAtMs ?? Date.now()), countdownTargets);
-  const poolSeconds=Math.max(0,Math.ceil((Number(recruitmentPool.next_refresh_at_sim_ms||0)-nowMs)/1000));
-  const poolCountdown=`${String(Math.floor(poolSeconds/3600)).padStart(2,'0')}:${String(Math.floor((poolSeconds%3600)/60)).padStart(2,'0')}:${String(poolSeconds%60).padStart(2,'0')}`;
+  useDeadlineWatcher(simNowMs, timeScale, syncedAtMs, countdownTargets);
+  const nowMs = computeSimNow(simNowMs, timeScale, syncedAtMs);
+  const poolRefreshMs = Number(recruitmentPool.next_refresh_at_sim_ms || 0);
+  const poolCountdownNode = (
+    <LiveCountdown targetMs={poolRefreshMs} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} padHours />
+  );
   const fortifyConfig=data.catalogs?.station_actions?.fortify??{cost:{items:{scrap_metal:3},power:4,defense_gain:8},defense:Number(res.defense),defense_max:Number(res.defense_max)};
   const fortifyScrap=inventoryMap.get('scrap_metal')??0;
   const fortifyReason=Number(fortifyConfig.defense)>=Number(fortifyConfig.defense_max)?'Phòng thủ đã đạt giới hạn tối đa.':res.power_stasis?'Tê liệt Điện đang khóa gia cố.':fortifyScrap<Number(fortifyConfig.cost.items.scrap_metal)?`Thiếu Phế liệu kim loại: cần ${fortifyConfig.cost.items.scrap_metal}, hiện có ${fortifyScrap}.`:Number(res.power)<Number(fortifyConfig.cost.power)?`Thiếu Điện: cần ${fortifyConfig.cost.power}, hiện có ${res.power}.`:null;
@@ -241,10 +247,25 @@ export function ActivityDossier({
     const targetMs = exp.phase === 'WAITING_ORDER' && exp.waiting_deadline_utc_ms ? Number(exp.waiting_deadline_utc_ms) : etaMs;
     const etaDate = new Date(etaMs);
     const etaClock = `${String(etaDate.getHours()).padStart(2, '0')}:${String(etaDate.getMinutes()).padStart(2, '0')}`;
-    const countdown = formatCountdown(targetMs, nowMs);
-    const realRemaining = formatRealRemaining(targetMs - nowMs, timeScale);
-    const realSuffix = realRemaining ? ` (thực tế ${realRemaining.replace(' thực', '')} ở ${timeScale}x)` : '';
-    const remainingText = exp.phase === 'WAITING_ORDER' ? `Đang tạm dừng chờ chỉ thị · Tự quyết sau: ${countdown}${realSuffix}` : `Còn ${countdown}${realSuffix}`;
+    const remainingText = (
+      <LiveCountdown
+        targetMs={targetMs}
+        simNowMs={simNowMs}
+        timeScale={timeScale}
+        syncedAtMs={syncedAtMs}
+        prefix={exp.phase === 'WAITING_ORDER' ? 'Đang tạm dừng chờ chỉ thị · Tự quyết sau: ' : 'Còn '}
+        realMode="parens"
+      />
+    );
+    const shortRemaining = (
+      <LiveCountdown
+        targetMs={targetMs}
+        simNowMs={simNowMs}
+        timeScale={timeScale}
+        syncedAtMs={syncedAtMs}
+        realMode="parens"
+      />
+    );
     return {
       zoneName: z?.name || exp.zone_id,
       tier: z?.tier,
@@ -252,7 +273,7 @@ export function ActivityDossier({
       totalMin,
       remainingText,
       etaText: exp.phase === 'WAITING_ORDER' ? 'Tạm dừng chờ chỉ thị' : `${etaClock} · ${formatDayClock(etaMs).split(' · ')[0]}`,
-      shortRemaining: `${countdown}${realSuffix}`,
+      shortRemaining,
       speedLabel: timeScale > 1 ? `Đang chạy tốc độ ${timeScale}x` : 'Tốc độ thực 1x',
     };
   };
@@ -1010,8 +1031,8 @@ export function ActivityDossier({
                   {activeUpgrade?.target_id === 'command_core' && (
                     <div className="station-job-banner">
                       <strong>ĐANG NÂNG CẤP TRUNG TÂM CHỈ HUY → WORLD CẤP {activeUpgrade.target_level}</strong>
-                      <span>Còn {formatCountdown(Number(activeUpgrade.finishes_at_utc_ms), nowMs)}{formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms) - nowMs, timeScale) ? ` · ${formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms) - nowMs, timeScale)} ở ${timeScale}x` : ''}</span>
-                      <progress max="100" value={Math.min(100, Math.max(0, ((nowMs - Number(activeUpgrade.started_at_utc_ms)) / (Number(activeUpgrade.finishes_at_utc_ms) - Number(activeUpgrade.started_at_utc_ms))) * 100))} />
+                      <span><LiveCountdown targetMs={Number(activeUpgrade.finishes_at_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} prefix="Còn " realMode="dot" /></span>
+                      <LiveProgress startedMs={Number(activeUpgrade.started_at_utc_ms)} targetMs={Number(activeUpgrade.finishes_at_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} />
                     </div>
                   )}
                   <div className="inline-actions">
@@ -1109,7 +1130,7 @@ export function ActivityDossier({
                         {!isNotBuilt && <> · Tình trạng: <strong>{CONDITION_LABELS[b.condition] || b.condition}</strong></>}
                       </p>
                       {!isMax && <div className="upgrade-preview"><strong>{isNotBuilt ? 'Xây Cấp 1:' : `Cấp ${b.next_level}:`}</strong><span>{effectText} · {Number(b.upgrade_duration_minutes)>=60?`${Number(b.upgrade_duration_minutes)/60} giờ`:`${b.upgrade_duration_minutes} phút`}</span><strong>Chi phí:</strong><div className="candidate-cost-pills">{upgradeItems.map(x=><span key={x.id} className={`cost-pill has-icon ${Number(x.have)<Number(x.qty)?'is-short':'is-ok'}`}><CraftOutputIcon itemId={x.id} label={itemName(x.id)} size="xs" /><span>{itemName(x.id)} ×{x.qty} ({x.have})</span></span>)}{upgradePower>0&&<span className={`cost-pill has-icon ${Number(res.power)<upgradePower?'is-short':'is-ok'}`}><CraftOutputIcon itemId="battery_cell" label="Điện" size="xs" /><span>Điện ×{upgradePower} ({res.power})</span></span>}</div></div>}
-                      {activeUpgrade?.target_id===b.building_id&&<div className="station-job-banner"><strong>{activeUpgrade.target_level === 1 ? 'ĐANG XÂY DỰNG · CẤP 1' : `ĐANG THI CÔNG NÂNG CẤP · CẤP ${activeUpgrade.target_level}`}</strong><span>Còn {formatCountdown(Number(activeUpgrade.finishes_at_utc_ms),nowMs)}{formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale)?` · ${formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale)} ở ${timeScale}x`:''}</span><progress max="100" value={Math.min(100,Math.max(0,((nowMs-Number(activeUpgrade.started_at_utc_ms))/(Number(activeUpgrade.finishes_at_utc_ms)-Number(activeUpgrade.started_at_utc_ms)))*100))}/></div>}
+                      {activeUpgrade?.target_id===b.building_id&&<div className="station-job-banner"><strong>{activeUpgrade.target_level === 1 ? 'ĐANG XÂY DỰNG · CẤP 1' : `ĐANG THI CÔNG NÂNG CẤP · CẤP ${activeUpgrade.target_level}`}</strong><span><LiveCountdown targetMs={Number(activeUpgrade.finishes_at_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} prefix="Còn " realMode="dot" /></span><LiveProgress startedMs={Number(activeUpgrade.started_at_utc_ms)} targetMs={Number(activeUpgrade.finishes_at_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} /></div>}
                       {isMax && <p className="muted">Công trình đã đạt cấp tối đa {maxBuildingLevel}/{maxBuildingLevel}.</p>}
                       <div className="inline-actions">
                         <button
@@ -1179,7 +1200,7 @@ export function ActivityDossier({
                 </p>
               </div>
             </div>
-            {activeCraft&&<div className="station-job-banner"><strong>XƯỞNG ĐANG CHẾ TẠO · {RECIPE_LABELS[activeCraft.target_id]||itemName(activeCraft.meta?.output_item||activeCraft.target_id)}</strong><span>Còn {formatCountdown(Number(activeCraft.finishes_at_utc_ms),nowMs)}{formatRealRemaining(Number(activeCraft.finishes_at_utc_ms)-nowMs,timeScale)?` · ${formatRealRemaining(Number(activeCraft.finishes_at_utc_ms)-nowMs,timeScale)} ở ${timeScale}x`:''}</span><progress max="100" value={Math.min(100,Math.max(0,((nowMs-Number(activeCraft.started_at_utc_ms))/(Number(activeCraft.finishes_at_utc_ms)-Number(activeCraft.started_at_utc_ms)))*100))}/></div>}
+            {activeCraft&&<div className="station-job-banner"><strong>XƯỞNG ĐANG CHẾ TẠO · {RECIPE_LABELS[activeCraft.target_id]||itemName(activeCraft.meta?.output_item||activeCraft.target_id)}</strong><span><LiveCountdown targetMs={Number(activeCraft.finishes_at_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} prefix="Còn " realMode="dot" /></span><LiveProgress startedMs={Number(activeCraft.started_at_utc_ms)} targetMs={Number(activeCraft.finishes_at_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} /></div>}
             <div className="ledger-section">
               <div className="inventory-head-row">
                 <h3>Kho vật tư tại Trạm</h3>
@@ -1835,7 +1856,7 @@ export function ActivityDossier({
                   <div className="recruit-pool-heading">
                     <div>
                       <h3>Ứng viên chiêu mộ · Trạm Radio</h3>
-                      <p>Làm mới đợt ứng viên sau: <strong>{poolCountdown}</strong></p>
+                      <p>Làm mới đợt ứng viên sau: <strong>{poolCountdownNode}</strong></p>
                     </div>
                     <span className="meta-note">{recruitCandidates.length} hồ sơ</span>
                   </div>
@@ -1848,7 +1869,7 @@ export function ActivityDossier({
                     </span>
                   </div>
                   {recruitCandidates.length === 0 ? (
-                    <p className="muted">Đợt hiện tại đã được tiếp nhận hết. Hồ sơ mới sau {poolCountdown}.</p>
+                    <p className="muted">Đợt hiện tại đã được tiếp nhận hết. Hồ sơ mới sau {poolCountdownNode}.</p>
                   ) : (
                     <div className="candidate-grid">
                       {recruitCandidates.map((candidate: any) => {
@@ -2138,21 +2159,20 @@ export function ActivityDossier({
                             {awayScavs.map(s => {
                               const exp = activeExpByScav.get(s.id);
                               const etaMs = Number(exp?.eta_utc_ms ?? exp?.eta_return_utc_ms ?? (Number(exp?.started_at_utc_ms || 0) + Number(exp?.total_duration_ms || 0)));
-                              const remMin = Math.max(1, Math.ceil((etaMs - nowMs) / 60000));
-                              const statusText =
+                              const statusNode =
                                 exp?.phase === 'WAITING_ORDER'
                                   ? 'Đang chờ chỉ thị'
                                   : exp?.phase === 'RETURNING'
-                                    ? `Đang quay về · còn ${remMin} phút`
+                                    ? <>Đang quay về · còn <LiveMinutes targetMs={etaMs} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} /> phút</>
                                     : exp?.phase === 'TRAVELING_OUT' || exp?.phase === 'EXPLORING'
-                                      ? `Đang thám hiểm · còn ${remMin} phút`
+                                      ? <>Đang thám hiểm · còn <LiveMinutes targetMs={etaMs} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} /> phút</>
                                       : 'Đang ngoài thực địa';
                               const rar = String(s.rarity || 'R');
                               return (
                                 <span key={s.id} className="dispatch-away-item">
                                   <span className={`rarity-badge rarity-${rar.toLowerCase()}`}>{rar}</span>
                                   <strong>{s.name}</strong>
-                                  <span>· {statusText}</span>
+                                  <span>· {statusNode}</span>
                                 </span>
                               );
                             })}
@@ -2232,7 +2252,8 @@ export function ActivityDossier({
             openCases={data.priority_queue?.crime_cases ?? []}
             closedCases={data.community?.closed_cases ?? []}
             residents={data.community?.residents ?? []}
-            nowMs={nowMs}
+            simNowMs={simNowMs}
+            syncedAtMs={syncedAtMs}
             timeScale={timeScale}
             busyKey={busyKey}
             onAction={onAction}

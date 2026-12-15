@@ -4,6 +4,23 @@ Tất cả các thay đổi đáng chú ý qua từng phiên bản / cột mốc
 
 ---
 
+## [M17.5 — Perf P0] — 2026-12-15
+### Tối ưu hiệu năng (P0 — Quick Wins)
+- **Cache cấu hình YAML trong RAM (`src/config/loader.ts`, `src/api/app.ts`):**
+  - Thêm `getCachedConfigs()` singleton đọc & validate 19 file YAML đúng 1 lần duy nhất thay vì đọc đĩa + chạy Zod ở mọi request `/api/state` (và 3 lần/người trong danh sách `fallen`). Benchmark thực tế `getWorldState()` giảm từ **`72.4ms` → `4.88ms`** (~14.8× nhanh hơn).
+- **Chấm dứt re-render toàn UI 4 lần/giây (`web/src/hooks/useLiveSimNow.ts`, `web/src/components/LiveCountdown.tsx`, `ActivityDossier.tsx`, `PriorityDesk.tsx`, `InvestigationPanel.tsx`):**
+  - Tách bộ theo dõi hạn (`useDeadlineWatcher` không gây re-render) và cô lập toàn bộ đồng hồ đếm ngược/thanh tiến độ vào `<LiveCountdown />`, `<LiveProgress />`, `<LiveMinutes />` dùng chung 1 timer (`1000ms` ở `1x`, `500ms` ở `>1x`, tự tạm dừng khi tab ẩn).
+- **Mượt cuộn trang & ảnh minh họa (`web/src/style.css`, `web/src/components/SketchFrame.tsx`):**
+  - Bỏ `background-attachment: fixed` trên `html, body` (tránh repaint mỗi frame cuộn trên CPU).
+  - Bổ sung `loading="lazy"` cho toàn bộ 27 vị trí dùng `SketchFrame`.
+- **HTTP Cache, Service Worker & Audio Streaming (`src/api/app.ts`, `web/public/sw.js`, `src/db/connection.ts`):**
+  - Bật `Cache-Control: public, max-age=31536000, immutable` cho Vite hashed assets (`/assets/*.js|css`), `max-age=604800` cho `/icons/*` & `/assets/audio/*`, và cache-first cho Vite assets trong `sw.js` (`t09-shell-v3`, `t09-assets-v1`).
+  - Chuyển `/assets/audio/:filename` từ `fs.readFileSync` sang `fs.createReadStream` hỗ trợ HTTP `Range` (`206 Partial Content`).
+  - Bật `PRAGMA synchronous = NORMAL;` cho SQLite (đi cùng `WAL` mode) để giảm độ trễ commit ghi đĩa.
+- Kiểm thử: `typecheck` + `build` + **42/42 test files (`154/154 tests`) PASS**.
+
+---
+
 ## [M15.3] — 2026-12-13
 ### Đã thay đổi
 - **Đồng bộ hình ảnh & ngữ cảnh cho toàn bộ Khay Việc Cần Ký (`web/src/components/PriorityDesk.tsx`):**

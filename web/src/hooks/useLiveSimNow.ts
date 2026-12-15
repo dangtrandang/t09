@@ -1,25 +1,88 @@
 import { useEffect, useRef, useState } from 'react';
 
+type TickListener = () => void;
+
+const slowListeners = new Set<TickListener>();
+const fastListeners = new Set<TickListener>();
+let slowTimer: number | null = null;
+let fastTimer: number | null = null;
+
+function notify(listeners: Set<TickListener>) {
+  if (typeof document !== 'undefined' && document.hidden) return;
+  for (const fn of listeners) fn();
+}
+
+export function subscribeSimTick(fast: boolean, listener: TickListener): () => void {
+  const set = fast ? fastListeners : slowListeners;
+  set.add(listener);
+  if (fast) {
+    if (fastTimer === null && typeof window !== 'undefined') {
+      fastTimer = window.setInterval(() => notify(fastListeners), 500);
+    }
+  } else if (slowTimer === null && typeof window !== 'undefined') {
+    slowTimer = window.setInterval(() => notify(slowListeners), 1000);
+  }
+  return () => {
+    set.delete(listener);
+    if (fast && fastListeners.size === 0 && fastTimer !== null) {
+      window.clearInterval(fastTimer);
+      fastTimer = null;
+    }
+    if (!fast && slowListeners.size === 0 && slowTimer !== null) {
+      window.clearInterval(slowTimer);
+      slowTimer = null;
+    }
+  };
+}
+
+export function computeSimNow(serverSimNowMs: number, timeScale: number, syncedAtMs: number): number {
+  const scale = Number.isFinite(timeScale) && timeScale > 0 ? timeScale : 1;
+  return serverSimNowMs + Math.max(0, Date.now() - syncedAtMs) * scale;
+}
+
+/**
+ * Watches a list of simulation deadlines without triggering React re-renders.
+ * Dispatches `t09:sync-state` once per expired deadline.
+ */
+export function useDeadlineWatcher(
+  serverSimNowMs: number,
+  timeScale: number,
+  syncedAtMs: number,
+  deadlines: Array<number | null | undefined> = []
+): void {
+  const scale = Number.isFinite(timeScale) && timeScale > 0 ? timeScale : 1;
+  const expired = useRef(new Set<number>());
+  const deadlinesRef = useRef(deadlines);
+  deadlinesRef.current = deadlines;
+
+  useEffect(() => {
+    const check = () => {
+      const list = deadlinesRef.current;
+      if (!list.length) return;
+      const now = computeSimNow(serverSimNowMs, scale, syncedAtMs);
+      for (const deadline of list) {
+        if (deadline == null || !Number.isFinite(deadline) || deadline <= 0) continue;
+        if (deadline > now) expired.current.delete(deadline);
+        else if (!expired.current.has(deadline)) {
+          expired.current.add(deadline);
+          window.dispatchEvent(new Event('t09:sync-state'));
+        }
+      }
+    };
+    check();
+    return subscribeSimTick(scale > 1, check);
+  }, [serverSimNowMs, syncedAtMs, scale]);
+}
+
 export function useLiveSimNow(serverSimNowMs: number, timeScale: number, syncedAtMs: number, deadlines: Array<number | null | undefined> = []) {
   const scale = Number.isFinite(timeScale) && timeScale > 0 ? timeScale : 1;
-  const [liveNow, setLiveNow] = useState(() => serverSimNowMs + Math.max(0, Date.now() - syncedAtMs) * scale);
-  const expired = useRef(new Set<number>());
+  const [liveNow, setLiveNow] = useState(() => computeSimNow(serverSimNowMs, scale, syncedAtMs));
+  useDeadlineWatcher(serverSimNowMs, scale, syncedAtMs, deadlines);
   useEffect(() => {
-    const sample = () => serverSimNowMs + Math.max(0, Date.now() - syncedAtMs) * scale;
+    const sample = () => computeSimNow(serverSimNowMs, scale, syncedAtMs);
     setLiveNow(sample());
-    const timer = window.setInterval(() => setLiveNow(sample()), 250);
-    return () => window.clearInterval(timer);
+    return subscribeSimTick(scale > 1, () => setLiveNow(sample()));
   }, [serverSimNowMs, syncedAtMs, scale]);
-  useEffect(() => {
-    for (const deadline of deadlines) {
-      if (deadline == null || !Number.isFinite(deadline)) continue;
-      if (deadline > liveNow) expired.current.delete(deadline);
-      else if (!expired.current.has(deadline)) {
-        expired.current.add(deadline);
-        window.dispatchEvent(new Event('t09:sync-state'));
-      }
-    }
-  }, [liveNow, deadlines]);
   return liveNow;
 }
 

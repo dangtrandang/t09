@@ -39,7 +39,6 @@ html, body {
     radial-gradient(rgba(120, 96, 62, 0.04) 1px, transparent 1px),
     linear-gradient(180deg, rgba(255, 250, 238, 0.38) 0%, rgba(214, 199, 170, 0.18) 100%);
   background-size: 7px 7px, 19px 19px, 100% 100%;
-  background-attachment: fixed;
   color: var(--ink);
   font-family: var(--font-serif);
   overflow-x: hidden;

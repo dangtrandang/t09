@@ -19,7 +19,8 @@ import {
 import { SketchFrame } from './SketchFrame';
 import { resolvePortraitUrl } from '../assets/resolver';
 import { CraftOutputIcon } from './CraftOutputIcon';
-import { formatCountdown, formatRealRemaining, useLiveSimNow } from '../hooks/useLiveSimNow';
+import { useDeadlineWatcher } from '../hooks/useLiveSimNow';
+import { LiveCountdown, LiveProgress } from './LiveCountdown';
 import { cleanJourneyLogs } from '../lib/journey';
 import type { DialogueOpenRequest } from './DialogueModal';
 
@@ -78,8 +79,9 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
       .filter((x: any) => x.resolves_at_utc_ms != null)
       .map((x: any) => Number(x.resolves_at_utc_ms)),
   ];
-  const nowMs = useLiveSimNow(Number(data.world?.sim_now_utc_ms ?? data.world?.simulatedClockUtcMs ?? Date.now()), timeScale, Number(data.world?.syncedAtMs ?? Date.now()), deadlines);
-  const realRemainingLabel = (target:number) => { const text=formatRealRemaining(target-nowMs,timeScale); return text ? ` · ${text.replace(' thực','')} thực tế ở ${timeScale}x` : ''; };
+  const simNowMs = Number(data.world?.sim_now_utc_ms ?? data.world?.simulatedClockUtcMs ?? Date.now());
+  const syncedAtMs = Number(data.world?.syncedAtMs ?? Date.now());
+  useDeadlineWatcher(simNowMs, timeScale, syncedAtMs, deadlines);
   const threats = data.catalogs?.threats ?? {};
   const npcs = data.catalogs?.npcs ?? {};
   const scavMap = new Map<string, any>(data.roster.scavengers.map((s: any) => [s.id, s]));
@@ -176,8 +178,6 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
           <div className="group-title is-danger">KHẨN CẤP · TỐI HẬU THƯ 24 GIỜ ({ultimatums.length})</div>
           {ultimatums.map((u: any) => {
             const deadlineMs = Number(u.deadline_utc_ms || 0);
-            const countdownText = deadlineMs > 0 ? formatCountdown(deadlineMs, nowMs) : '24:00:00';
-            const realRem = deadlineMs > 0 ? realRemainingLabel(deadlineMs) : '';
             return (
               <article key={u.id} className="desk-slip ultimatum-card">
                 <div className="ultimatum-banner-wrap">
@@ -191,7 +191,14 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                 <div className="slip-head ultimatum-head-row">
                   <span className="stamp stamp-danger">BẤT MÃN {u.unrest_at_trigger}%</span>
                   <span className="meta-note ultimatum-deadline-text">
-                    <span>Hạn chót:</span> <strong>{countdownText}</strong>{realRem}
+                    <span>Hạn chót:</span>{' '}
+                    <strong>
+                      {deadlineMs > 0 ? (
+                        <LiveCountdown targetMs={deadlineMs} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} realMode="priority" />
+                      ) : (
+                        '24:00:00'
+                      )}
+                    </strong>
                   </span>
                 </div>
                 <h4>{u.title}</h4>
@@ -359,9 +366,11 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
             const totalEv = (cc.evidence ?? []).length;
             const questioned = (cc.interviews ?? []).length;
             const totalSus = (cc.suspects ?? []).length;
-            const caseRemaining = cc.deadline_utc_ms
-              ? `Còn ${formatCountdown(Number(cc.deadline_utc_ms), nowMs)}${realRemainingLabel(Number(cc.deadline_utc_ms))}`
-              : '72 giờ';
+            const caseRemaining = cc.deadline_utc_ms ? (
+              <LiveCountdown targetMs={Number(cc.deadline_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} prefix="Còn " realMode="priority" />
+            ) : (
+              '72 giờ'
+            );
             const isMurder = cc.crime_type === 'MURDER';
             const crimeArtId = isMurder ? (cc.scene_art_id || 'murder_scene') : 'sabotage_theft';
             return (
@@ -616,12 +625,9 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
           {worldNewsSignals.map((sig: any) => {
             const isInProgress = sig.execution_status === 'IN_PROGRESS' || sig.resolves_at_utc_ms != null;
             if (isInProgress) {
-              const started = Number(sig.started_at_utc_ms || nowMs);
-              const resolves = Number(sig.resolves_at_utc_ms || nowMs);
+              const started = Number(sig.started_at_utc_ms || simNowMs);
+              const resolves = Number(sig.resolves_at_utc_ms || simNowMs);
               const totalMs = Math.max(1000, Number(sig.duration_sim_ms || resolves - started));
-              const pct = Math.min(100, Math.max(0, ((nowMs - started) / totalMs) * 100));
-              const countdown = formatCountdown(resolves, nowMs);
-              const realHint = formatRealRemaining(resolves - nowMs, timeScale);
               const spentList: any[] = Array.isArray(sig.pending_spent) ? sig.pending_spent : [];
               return (
                 <article className="desk-slip news-signal-card news-executing-card" key={sig.id}>
@@ -637,11 +643,10 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                     <div className="news-timer-row">
                       <span>Hoàn tất sau</span>
                       <strong className="news-timer-clock">
-                        {countdown}
-                        {realHint ? <small className="news-timer-real"> ({realHint.replace(' thực', '')} thực tế ở {timeScale}x)</small> : null}
+                        <LiveCountdown targetMs={resolves} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} realMode="small-parens" />
                       </strong>
                     </div>
-                    <progress max="100" value={pct} />
+                    <LiveProgress startedMs={started} targetMs={resolves} totalMs={totalMs} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} />
                   </div>
                   {spentList.length > 0 && (
                     <div className="news-delta-group">
@@ -746,7 +751,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
             const cap = data.community ?? {};
             const full = Number(cap.living_count ?? 0) >= Number(cap.capacity ?? 4);
             const roleName = cap.roles_catalog?.[w.suggested_role]?.name || w.suggested_role;
-            const remaining = `Còn ${formatCountdown(w.expires_at_utc_ms, nowMs)}${realRemainingLabel(Number(w.expires_at_utc_ms))}`;
+            const remaining = <LiveCountdown targetMs={Number(w.expires_at_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} prefix="Còn " realMode="priority" />;
             const giftText = Object.entries(w.gift_items ?? {})
               .map(([id, qty]) => `${itemLabel(id)} ×${qty}`)
               .join(', ');
@@ -1157,7 +1162,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
             const threatName = def?.name || 'Mối đe dọa chưa rõ';
             const stage1Opts: any[] = c.stage_options?.[1]?.options ?? [];
             const isEscalated = Number(c.stage) === 2;
-            const remaining = `Còn ${formatCountdown(c.soft_deadline_utc_ms, nowMs)}${realRemainingLabel(Number(c.soft_deadline_utc_ms))}`;
+            const remaining = <LiveCountdown targetMs={Number(c.soft_deadline_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} prefix="Còn " realMode="priority" />;
 
             return (
               <article className={`layered-folio crisis-card ${isEscalated ? 'is-stage-2' : 'is-stage-1'}`} key={c.id}>
@@ -1251,7 +1256,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
             const scav = scavMap.get(e.scavenger_id);
             const zone = zoneMap.get(e.zone_id);
             const trait = scav?.traits?.[0];
-            const remaining = `Tự quyết sau: ${formatCountdown(e.waiting_deadline_utc_ms, nowMs)}${realRemainingLabel(Number(e.waiting_deadline_utc_ms))}`;
+            const remaining = <LiveCountdown targetMs={Number(e.waiting_deadline_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} prefix="Tự quyết sau: " realMode="priority" />;
             const waitingLabel = WAITING_TYPE_LABELS[e.waiting_type] || 'Chờ chỉ thị';
             const pendingEvent = e.pending_event ?? {};
             const enc = e.encounter_preview ?? null;
@@ -1626,7 +1631,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
         const renderOfferCard = (o: any) => {
           const npcDef = npcs[o.npc_id];
           const offerDef = npcDef?.offers?.find((x: any) => x.id === o.offer_id);
-          const remaining = `Còn ${formatCountdown(o.expires_at_utc_ms, nowMs)}${realRemainingLabel(Number(o.expires_at_utc_ms))}`;
+          const remaining = <LiveCountdown targetMs={Number(o.expires_at_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} prefix="Còn " realMode="priority" />;
           const reqKey = `offer-${o.id}`;
           const giveEntries = Object.entries(o.effective_give ?? offerDef?.give ?? {}) as [string, number][];
           const receiveEntries = Object.entries(o.effective_receive ?? offerDef?.receive ?? {}) as [string, number][];
