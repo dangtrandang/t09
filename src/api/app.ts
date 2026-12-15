@@ -19,7 +19,7 @@ import { checkExpiredUltimatums, getUnrestState, listPendingUltimatums, resolveU
 import { getCaptainChronicle } from '../engine/chronicle.js';
 import { buildOrUpgrade, repairBuilding, fortifyBase, craftItem, completeStationJobs, applyPassiveBaseRecovery, getScavengerPassiveRecoveryInfo, getStationRecoveryBonuses, getMaxLivingScavengers, getWorldTier, getWorldTierEffects, getAwakeningPreview, awakenScavenger, parsePerks, syncDefenseMax, syncStationCaps, equipGear, unequipGear, healScavenger, resupplyStation, resupplyStationBatch, repairGear, repairAllGear, restScavenger, recruitScavenger, dischargeScavenger, ensureRecruitPool, getBuildingUpgradePreview, FORTIFY_COST, MAX_LIVING_SCAVENGERS, MAX_BUILDING_LEVEL } from '../engine/station.js';
 import { getBestiaryCatalog, getBestiaryState } from '../engine/bestiary.js';
-import { advanceExternalWorld, dailyWorldTick, tradeWithNpc, claimBlindVault, decodeStoryTape, getDeterministicWeather, getBlindVaultAdminStats, getStoryTapesCatalog } from '../engine/world.js';
+import { advanceExternalWorld, dailyWorldTick, tradeWithNpc, getEffectiveNpcOfferTerms, claimBlindVault, decodeStoryTape, getDeterministicWeather, getBlindVaultAdminStats, getStoryTapesCatalog } from '../engine/world.js';
 import { ingestRealWeather, overrideWeatherAndTime } from '../services/weatherIngest.js';
 import { DEFAULT_RSS_FEEDS, acknowledgeWorldNewsSignal, completeDueWorldNewsSignals, ingestNewsRssSignal, normalizeWorldNewsSignal, resolveWorldNewsSignal, sanitizeSignalCopy, testRssFeeds } from '../services/newsRssIngest.js';
 import { listSupplyHistory } from '../engine/supplyLedger.js';
@@ -28,7 +28,7 @@ import { DEFAULT_LLM_BASE_URLS, DEFAULT_LLM_MODELS, DEFAULT_LLM_SYSTEM_PROMPT } 
 import { listLlmModels, testLlmConnection } from '../services/llmTest.js';
 import { narrateWitnessStatement, scheduleMorningWeatherIngest } from '../services/narrativeEngine.js';
 import { compactAndPruneDialogueSessions, normalizeMemoryList } from '../engine/memory.js';
-import { closeDialogueSession, getDialogueSessionView, openOrGetDialogueSession, sendDialogueMessage } from '../services/dialogueEngine.js';
+import { broadcastBunkerSpeech, closeDialogueSession, getDialogueSessionView, openOrGetDialogueSession, sendDialogueMessage, streamDialogueMessage } from '../services/dialogueEngine.js';
 import { expireOldSocialDirectorEvents, generateSocialDirectorEvent, listPendingSocialDirectorEvents, resolveSocialDirectorEvent, scheduleDailySocialDirector } from '../services/socialDirector.js';
 import { EventLedger } from '../engine/ledger.js';
 import { loadAndValidateAllConfigs } from '../config/loader.js';
@@ -139,7 +139,9 @@ export function getWorldState(db:GameDatabase,worldId:string,now=Date.now()){
  const externalNpcRows=one('SELECT * FROM external_npcs WHERE world_id=?');
  if(externalNpcRows.length<Object.keys(cfg.external_npcs_p2.npcs).length){advanceExternalWorld(db,worldId,simNow);}
  const daily_economy=getDailyEconomyForecast(db,worldId,weather.modifiers);
-   return {world:{id:row.id,seed:row.world_seed,simulatedClockUtcMs:simNow,sim_now_utc_ms:simNow,sim_hour:Number(simHourFloat.toFixed(2)),day_period:dayPeriod,realClockUtcMs:now,time_scale:Number(row.time_scale||1),started_at_utc_ms:commander_identity.started_at_utc_ms,survival_day:commander_identity.survival_day,unrest:unrest_state.unrest,unrest_tier:unrest_state.tier,station_status:unrest_state.station_status,fallen_summary:unrest_state.fallen_summary,dynasty_number:commander_identity.dynasty_number,commander_name:commander_identity.commander_name,commander_portrait_key:commander_identity.commander_portrait_key,rss_enabled:Boolean(row.rss_enabled),llm_enabled:Boolean(row.llm_enabled),rss_feeds:json<string[]>(row.rss_feeds_json,DEFAULT_RSS_FEEDS),weather_lat:Number(row.weather_lat??21.0285),weather_lon:Number(row.weather_lon??105.8542),weather_location:String(row.weather_location||'Thành phố Cảng (VN)')},commander_identity,commander_perceptions,commander_portraits:ALLOWED_COMMANDER_PORTRAITS,unrest_state,captain_chronicle,recruitment,recruit_pool,station:{world_tier:worldTier,max_building_level:MAX_BUILDING_LEVEL,world_tier_effects:worldTierEffects,resources,buildings,active_upgrade,active_craft,weather,defense_preview,daily_economy,telegraph_esp32:cleanTelegraph},bestiary,threats,priority_queue:{ultimatums,ill_residents:community.ill_residents,crises,waiting_orders,pending_debriefs,return_reports,world_news_signals,world_news_reports,wanderer_arrivals:community.wanderer_arrivals,internal_conflicts,crime_cases,social_events,foreshadowing_alerts:active_foreshadowing,external_npc_offers:one("SELECT * FROM npc_offers WHERE world_id=? AND status='ACTIVE'").filter((o:any)=>o.expires_at_utc_ms>simNow)},roster:{scavengers},community,gear:one('SELECT * FROM gear_items WHERE world_id=?'),zones,expeditions,corpse_beacons,fallen,external_npcs:one('SELECT * FROM external_npcs WHERE world_id=?'),inventory:one('SELECT * FROM inventory_items WHERE world_id=?'),blind_vault:blind_vault_rows.filter((v:any)=>v.status!=='SEALED').map((v:any)=>({...v,payload:json(v.payload_json,{})})),story_tapes:decodedTapeRows,story_tapes_summary,world_news_history,supply_history,leadership_profile:leadership,station_identity,broadcast_endings,catalogs};
+ const activeNpcOffers=one("SELECT * FROM npc_offers WHERE world_id=? AND status='ACTIVE'").filter((o:any)=>o.expires_at_utc_ms>simNow).map((o:any)=>{const npcDef=cfg.external_npcs_p2.npcs[o.npc_id];const offerDef=npcDef?.offers?.find((x:any)=>x.id===o.offer_id);const eff=offerDef?getEffectiveNpcOfferTerms(o,offerDef):null;return {...o,effective_give:eff?.give??null,effective_receive:eff?.receive??null,negotiated:Boolean(eff?.negotiated),negotiation_note:eff?.negotiation_note??null};});
+ const scavengersWithChat=scavengers.map((s:any)=>({...s,chatted_today:Number(s.last_chat_effect_day??-1)===commander_identity.survival_day}));
+   return {world:{id:row.id,seed:row.world_seed,simulatedClockUtcMs:simNow,sim_now_utc_ms:simNow,sim_hour:Number(simHourFloat.toFixed(2)),day_period:dayPeriod,realClockUtcMs:now,time_scale:Number(row.time_scale||1),started_at_utc_ms:commander_identity.started_at_utc_ms,survival_day:commander_identity.survival_day,unrest:unrest_state.unrest,unrest_tier:unrest_state.tier,station_status:unrest_state.station_status,fallen_summary:unrest_state.fallen_summary,dynasty_number:commander_identity.dynasty_number,commander_name:commander_identity.commander_name,commander_portrait_key:commander_identity.commander_portrait_key,rss_enabled:Boolean(row.rss_enabled),llm_enabled:Boolean(row.llm_enabled),rss_feeds:json<string[]>(row.rss_feeds_json,DEFAULT_RSS_FEEDS),weather_lat:Number(row.weather_lat??21.0285),weather_lon:Number(row.weather_lon??105.8542),weather_location:String(row.weather_location||'Thành phố Cảng (VN)')},commander_identity,commander_perceptions,commander_portraits:ALLOWED_COMMANDER_PORTRAITS,unrest_state,captain_chronicle,recruitment,recruit_pool,station:{world_tier:worldTier,max_building_level:MAX_BUILDING_LEVEL,world_tier_effects:worldTierEffects,resources,buildings,active_upgrade,active_craft,weather,defense_preview,daily_economy,telegraph_esp32:cleanTelegraph},bestiary,threats,priority_queue:{ultimatums,ill_residents:community.ill_residents,crises,waiting_orders,pending_debriefs,return_reports,world_news_signals,world_news_reports,wanderer_arrivals:community.wanderer_arrivals,internal_conflicts,crime_cases,social_events,foreshadowing_alerts:active_foreshadowing,external_npc_offers:activeNpcOffers},roster:{scavengers:scavengersWithChat},community,gear:one('SELECT * FROM gear_items WHERE world_id=?'),zones,expeditions,corpse_beacons,fallen,external_npcs:one('SELECT * FROM external_npcs WHERE world_id=?'),inventory:one('SELECT * FROM inventory_items WHERE world_id=?'),blind_vault:blind_vault_rows.filter((v:any)=>v.status!=='SEALED').map((v:any)=>({...v,payload:json(v.payload_json,{})})),story_tapes:decodedTapeRows,story_tapes_summary,world_news_history,supply_history,leadership_profile:leadership,station_identity,broadcast_endings,catalogs};
 }
 export interface AppOptions {db?:GameDatabase; databasePath?:string; worldId?:string; clock?:()=>number; staticDir?:string; logger?:boolean; pushSender?:PushSender; enableBackgroundTicker?:boolean; tickerInterval1xMs?:number; tickerIntervalFastMs?:number}
 export function buildServer(options:AppOptions={}):FastifyInstance {
@@ -239,7 +241,30 @@ export function buildServer(options:AppOptions={}):FastifyInstance {
  routeApp.post('/api/actions/dialogue/open',async(req)=>{const b=z.object({sessionType:z.enum(['CASE_INTERROGATION','ULTIMATUM_NEGOTIATION','CONFLICT_NEGOTIATION','NPC_NEGOTIATION','RESIDENT_CHAT','SCAVENGER_CHAT']),targetId:zstr,contextRefId:z.string().trim().max(120).nullable().optional(),maxTurns:z.number().int().min(6).max(8).optional()}).parse(req.body);return openOrGetDialogueSession(db,worldId,b,simClock());});
  routeApp.get('/api/actions/dialogue/:sessionId',async(req)=>{const p=z.object({sessionId:zstr}).parse((req as any).params);const view=getDialogueSessionView(db,worldId,p.sessionId);if(!view)throw new Error('Không tìm thấy phiên đối thoại.');return view;});
  routeApp.post('/api/actions/dialogue/:sessionId/message',async(req)=>{const p=z.object({sessionId:zstr}).parse((req as any).params);const b=z.object({message:z.string().trim().min(1).max(400)}).parse(req.body);return sendDialogueMessage(db,worldId,p.sessionId,b.message,simClock());});
+ routeApp.post('/api/actions/dialogue/:sessionId/stream',async(req,reply)=>{
+  const p=z.object({sessionId:zstr}).parse((req as any).params);
+  const b=z.object({message:z.string().trim().min(1).max(400)}).parse(req.body);
+  reply.hijack();
+  const raw=reply.raw;
+  raw.writeHead(200,{
+   'Content-Type':'text/event-stream; charset=utf-8',
+   'Cache-Control':'no-cache, no-transform',
+   'Connection':'keep-alive',
+   'X-Accel-Buffering':'no',
+  });
+  const writeEvent=(payload:any)=>{if(!raw.writableEnded){raw.write(`data: ${JSON.stringify(payload)}\n\n`);}};
+  try{
+   const result=await streamDialogueMessage(db,worldId,p.sessionId,b.message,simClock(),(chunk)=>{writeEvent({type:'delta',text:chunk});});
+   writeEvent({type:'done',result});
+  }catch(err:any){
+   writeEvent({type:'error',message:String(err?.message||'Lỗi kết nối đối thoại.')});
+  }finally{
+   if(!raw.writableEnded)raw.end();
+   releaseRequest(req);
+  }
+ });
  routeApp.post('/api/actions/dialogue/:sessionId/close',async(req)=>{const p=z.object({sessionId:zstr}).parse((req as any).params);return closeDialogueSession(db,worldId,p.sessionId,simClock());});
+ routeApp.post('/api/actions/bunker/broadcast',async(req)=>{const b=z.object({message:z.string().trim().min(4).max(320)}).parse(req.body);return broadcastBunkerSpeech(db,worldId,b.message,simClock());});
  routeApp.post('/api/actions/social-events/:id/resolve',async(req)=>{const p=z.object({id:zstr}).parse((req as any).params);const b=z.object({optionId:zstr}).parse(req.body);return resolveSocialDirectorEvent(db,worldId,p.id,b.optionId,simClock());});
  routeApp.post('/api/actions/station/ending-broadcast',async(req)=>{const b=z.object({endingId:z.enum(['BEACON_OF_HOPE','FORTRESS_DECREE','TRUTH_BROADCAST'])}).parse(req.body);return triggerBroadcastEnding(db,worldId,b.endingId,simClock())});
  routeApp.post('/api/actions/ultimatums/:id/resolve',async(req)=>{const p=z.object({id:zstr}).parse((req as any).params);const b=z.object({optionId:z.enum(['CONCEDE','MEDIATE','CRACKDOWN'])}).parse(req.body);const now=simClock();return withPushDiff(worldId,now,()=>resolveUltimatum(db,worldId,p.id,b.optionId,now));});

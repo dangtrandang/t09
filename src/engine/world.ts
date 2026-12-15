@@ -131,6 +131,48 @@ export function advanceExternalWorld(db: GameDatabase, worldId: string, nowUtcMs
   });
 }
 
+export function getEffectiveNpcOfferTerms(
+  offerRow: { give_override_json?: string | null; receive_override_json?: string | null; negotiation_note?: string | null } | null | undefined,
+  offerDef: { give: Record<string, number>; receive: Record<string, number> },
+): {
+  give: Record<string, number>;
+  receive: Record<string, number>;
+  negotiated: boolean;
+  negotiation_note: string | null;
+} {
+  let give = { ...(offerDef.give ?? {}) };
+  let receive = { ...(offerDef.receive ?? {}) };
+  let negotiated = false;
+  if (offerRow?.give_override_json) {
+    try {
+      const parsed = JSON.parse(offerRow.give_override_json);
+      if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+        give = parsed;
+        negotiated = true;
+      }
+    } catch {
+      // ignore malformed override json
+    }
+  }
+  if (offerRow?.receive_override_json) {
+    try {
+      const parsed = JSON.parse(offerRow.receive_override_json);
+      if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+        receive = parsed;
+        negotiated = true;
+      }
+    } catch {
+      // ignore malformed override json
+    }
+  }
+  return {
+    give,
+    receive,
+    negotiated,
+    negotiation_note: offerRow?.negotiation_note ? String(offerRow.negotiation_note) : null,
+  };
+}
+
 export function tradeWithNpc(db: GameDatabase, worldId: string, npcId: string, offerId: string, nowUtcMs: number) {
   return db.transaction(() => {
     const npc = npcConfig[npcId];
@@ -144,15 +186,16 @@ export function tradeWithNpc(db: GameDatabase, worldId: string, npcId: string, o
     if (!timed) throw new Error('NPC offer expired');
     const offer = npc.offers.find((o: any) => o.id === offerId);
     if (!offer) throw new Error('Unknown NPC offer');
+    const effective = getEffectiveNpcOfferTerms(timed, offer);
     const spent: SupplyEntryDelta[] = [];
-    for (const [item, qty] of Object.entries(offer.give) as [string, number][]) {
+    for (const [item, qty] of Object.entries(effective.give) as [string, number][]) {
       const before = getInventoryQty(db, worldId, item);
       const r = db.db.prepare('UPDATE inventory_items SET quantity=quantity-? WHERE world_id=? AND item_id=? AND quantity>=?').run(qty, worldId, item, qty);
       if (!r.changes) throw new Error(`Insufficient ${item}`);
       spent.push(makeItemDelta(item, -qty, before, before - qty));
     }
     const gained: SupplyEntryDelta[] = [];
-    for (const [item, qty] of Object.entries(offer.receive) as [string, number][]) {
+    for (const [item, qty] of Object.entries(effective.receive) as [string, number][]) {
       const before = getInventoryQty(db, worldId, item);
       db.db
         .prepare('INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,?,?) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=quantity+excluded.quantity')
@@ -164,7 +207,7 @@ export function tradeWithNpc(db: GameDatabase, worldId: string, npcId: string, o
       simTimestamp: nowUtcMs,
       sourceType: 'NPC_TRADE',
       sourceId: `${npcId}:${offerId}`,
-      sourceTitle: `Giao dịch · ${npc.name || npcId}`,
+      sourceTitle: `Giao dịch · ${npc.name || npcId}${effective.negotiated ? ' (Đã thương lượng)' : ''}`,
       spent,
       gained,
     });
@@ -175,14 +218,14 @@ export function tradeWithNpc(db: GameDatabase, worldId: string, npcId: string, o
       .run(
         trust,
         trust >= 25 ? 'FRIENDLY' : trust <= -25 ? 'HOSTILE' : 'NEUTRAL',
-        updateMemory(state.memory_summary_json, `Traded ${offerId}`),
+        updateMemory(state.memory_summary_json, `Traded ${offerId}${effective.negotiated ? ' (negotiated)' : ''}`),
         dayKey(nowUtcMs),
         nowUtcMs,
         worldId,
         npcId
       );
     db.db.prepare("UPDATE npc_offers SET status='TRADED' WHERE id=?").run(timed.id);
-    log(db, worldId, 'NPC_TRADE', nowUtcMs, `Traded with ${npcId}`, { npcId, offerId, give: offer.give }, { receive: offer.receive, trust });
+    log(db, worldId, 'NPC_TRADE', nowUtcMs, `Traded with ${npcId}`, { npcId, offerId, give: effective.give, negotiated: effective.negotiated }, { receive: effective.receive, trust });
     if (npcId === 'red_crow') {
       const effects = npc.raider_effects;
       const modifier = trust >= 25 ? 1 - Number(effects.friendly_pressure_reduction_pct) / 100 : trust <= -25 ? 1 + Number(effects.hostile_pressure_increase_pct) / 100 : 1;
@@ -190,7 +233,16 @@ export function tradeWithNpc(db: GameDatabase, worldId: string, npcId: string, o
         .prepare("UPDATE threat_states SET pressure=MIN(150,MAX(0,ROUND(pressure*?))) WHERE world_id=? AND threat_system='roaming_raiders'")
         .run(modifier, worldId);
     }
-    return { npcId, offerId, trust, attitude: trust >= 25 ? 'FRIENDLY' : trust <= -25 ? 'HOSTILE' : 'NEUTRAL' };
+    return {
+      npcId,
+      offerId,
+      trust,
+      attitude: trust >= 25 ? 'FRIENDLY' : trust <= -25 ? 'HOSTILE' : 'NEUTRAL',
+      give: effective.give,
+      receive: effective.receive,
+      negotiated: effective.negotiated,
+      negotiation_note: effective.negotiation_note,
+    };
   });
 }
 

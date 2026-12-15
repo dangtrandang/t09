@@ -40,6 +40,9 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [closingDeal, setClosingDeal] = useState(false);
+  const [streamingUserMsg, setStreamingUserMsg] = useState<string | null>(null);
+  const [streamingReply, setStreamingReply] = useState('');
   const [input, setInput] = useState('');
   const [error, setError] = useState('');
   const [lastEffectNote, setLastEffectNote] = useState('');
@@ -87,7 +90,7 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
     if (listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
-  }, [session?.messages?.length]);
+  }, [session?.messages?.length, streamingReply]);
 
   if (!request) return null;
 
@@ -95,35 +98,115 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
   const turnsUsed = Number(session?.turn_count ?? 0);
   const maxTurns = Number(session?.max_turns ?? 8);
   const memories: any[] = session?.memories ?? [];
+  const activeOffer = session?.active_offer ?? null;
+
+  const applyTurnResult = (res: any) => {
+    setSession(res.session);
+    setInput('');
+    if (res.effect_summary) {
+      setLastEffectNote(`Kết quả: ${res.effect_summary}`);
+    } else if (res.stat_effect_applied && res.stat_delta) {
+      setLastEffectNote(
+        res.session.session_type === 'ULTIMATUM_NEGOTIATION'
+          ? `Thương lượng thành công: Bất mãn ${res.stat_delta}%`
+          : `Kết quả sau cuộc gặp: ${res.stat_delta > 0 ? `+${res.stat_delta}` : res.stat_delta} (giới hạn 1 lần/ngày)`,
+      );
+    } else if (res.bargain_applied && res.bargain_note) {
+      setLastEffectNote(`Đã chốt điều kiện mới: ${res.bargain_note}`);
+    } else if (res.auto_closed) {
+      setLastEffectNote('Cuộc trò chuyện đã kết thúc và được tóm tắt vào trí nhớ của nhân vật.');
+    }
+    if (res.stat_effect_applied || res.bargain_applied || res.auto_closed) {
+      void onRefresh(true);
+    }
+  };
 
   const handleSend = async (rawText?: string) => {
     const text = (rawText ?? input).trim();
     if (!text || !session || isClosed || sending) return;
     setSending(true);
     setError('');
+    setStreamingUserMsg(text);
+    setStreamingReply('');
+    setInput('');
     try {
-      const res: any = await apiRequest(`/api/actions/dialogue/${session.id}/message`, {
+      const resp = await fetch(`/api/actions/dialogue/${session.id}/stream`, {
         method: 'POST',
-        body: { message: text },
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ message: text }),
       });
-      setSession(res.session);
-      setInput('');
-      if (res.stat_effect_applied && res.stat_delta) {
-        setLastEffectNote(
-          res.session.session_type === 'ULTIMATUM_NEGOTIATION'
-            ? `Thương lượng thành công: Bất mãn ${res.stat_delta}%`
-            : `Tình cảm thay đổi ${res.stat_delta > 0 ? `+${res.stat_delta}` : res.stat_delta} (giới hạn 1 lần/ngày)`,
-        );
-      } else if (res.auto_closed) {
-        setLastEffectNote('Cuộc trò chuyện đã kết thúc và được tóm tắt vào trí nhớ của nhân vật.');
+
+      if (!resp.ok || !resp.body) {
+        // Fallback to classic JSON endpoint
+        const res: any = await apiRequest(`/api/actions/dialogue/${session.id}/message`, {
+          method: 'POST',
+          body: { message: text },
+        });
+        applyTurnResult(res);
+        return;
       }
-      if (res.stat_effect_applied || res.auto_closed) {
-        void onRefresh(true);
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buf = '';
+      let doneResult: any = null;
+      let streamErr: string | null = null;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split(/\r?\n/);
+        buf = lines.pop() ?? '';
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) continue;
+          try {
+            const evt = JSON.parse(trimmed.slice(5).trim());
+            if (evt.type === 'delta' && evt.text) {
+              setStreamingReply((prev) => prev + String(evt.text));
+            } else if (evt.type === 'done' && evt.result) {
+              doneResult = evt.result;
+            } else if (evt.type === 'error') {
+              streamErr = evt.message || 'Lỗi kết nối đối thoại.';
+            }
+          } catch {
+            // ignore partial JSON line
+          }
+        }
+      }
+
+      if (streamErr) {
+        setError(streamErr);
+      } else if (doneResult) {
+        applyTurnResult(doneResult);
       }
     } catch (err: any) {
       setError(err.message || 'Gửi tin nhắn thất bại.');
     } finally {
+      setStreamingUserMsg(null);
+      setStreamingReply('');
       setSending(false);
+    }
+  };
+
+  const handleCloseNpcDeal = async () => {
+    if (!activeOffer || closingDeal) return;
+    setClosingDeal(true);
+    setError('');
+    try {
+      await apiRequest(`/api/actions/npc/${activeOffer.npc_id}/offer`, {
+        method: 'POST',
+        body: { offerId: activeOffer.offer_id },
+      });
+      onFeedback('ok', `Đã chốt kèo mới với ${session?.target_name}: Giao ${activeOffer.give_text} → Nhận ${activeOffer.receive_text}.`);
+      await onRefresh(true);
+      onClose();
+    } catch (err: any) {
+      setError(err.message || 'Chốt kèo thất bại — kiểm tra lại vật tư trong kho.');
+    } finally {
+      setClosingDeal(false);
     }
   };
 
@@ -231,9 +314,47 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
               </div>
             ))
           )}
+          {streamingUserMsg && (
+            <div className="dialogue-bubble is-commander">
+              <span className="dialogue-sender">Trạm trưởng</span>
+              <p>{streamingUserMsg}</p>
+            </div>
+          )}
+          {sending && (
+            <div className="dialogue-bubble is-character is-streaming">
+              <span className="dialogue-sender">{session?.target_name || 'Đang hồi âm'}</span>
+              <p>{streamingReply || 'Đang truyền sóng...'}</p>
+            </div>
+          )}
         </div>
 
-        {lastEffectNote && <p className="meta-line dialogue-effect-note">{lastEffectNote}</p>}
+        {activeOffer && activeOffer.status === 'ACTIVE' && (
+          <div className={`dialogue-offer-bar ${activeOffer.negotiated ? 'is-negotiated' : ''}`}>
+            <div className="dialogue-offer-info">
+              <span className={`status-tag ${activeOffer.negotiated ? 'is-ok' : 'is-steel'}`}>
+                {activeOffer.negotiated ? 'KÈO MỚI SAU THƯƠNG LƯỢNG' : 'KÈO HIỆN TẠI'}
+              </span>
+              <p className="meta-line">
+                Giao: <strong>{activeOffer.give_text}</strong> → Nhận: <strong>{activeOffer.receive_text}</strong>
+              </p>
+              {activeOffer.negotiation_note && <small className="meta-note">{activeOffer.negotiation_note}</small>}
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={closingDeal || !activeOffer.can_afford}
+              onClick={() => void handleCloseNpcDeal()}
+            >
+              {closingDeal
+                ? 'Đang chốt...'
+                : activeOffer.negotiated
+                  ? `Chốt kèo mới: ${activeOffer.give_text}`
+                  : `Chốt kèo: ${activeOffer.give_text}`}
+            </button>
+          </div>
+        )}
+
+        {lastEffectNote && <div className="dialogue-effect-card">{lastEffectNote}</div>}
         {error && (
           <p className="inline-error" role="alert">
             {error}

@@ -13,6 +13,7 @@ import {
   TRAIT_LABELS,
   WAITING_TYPE_LABELS,
   formatSupplyDelta,
+  localizeItemOrResource,
   localizeSignalChoice,
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
@@ -102,7 +103,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
   const returnReports: any[] = (pending.return_reports ?? []).filter((r:any) => !r.acknowledged);
   const telegraph: string | null = data.station.telegraph_esp32 ?? null;
   const itemCat = data.catalogs?.items ?? {};
-  const itemLabel = (id: string) => itemCat[id]?.name || ITEM_FALLBACK_LABELS[id] || id;
+  const itemLabel = (id: string) => localizeItemOrResource(id, itemCat);
   const hasRealHeadline = (title: unknown) => {
     const t = String(title ?? '').trim();
     return Boolean(t && t !== 'Bản tin dự phòng Trạm 09');
@@ -291,10 +292,10 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                     <p className="meta-line">
                       Sức khỏe: <strong>{ir.health ?? 50}/100</strong> · {ir.illness_state === 'CRITICAL' ? 'Có nguy cơ tử vong nếu bỏ mặc sang ngày kế tiếp!' : 'Cần điều trị sớm tránh chuyển nặng.'}
                     </p>
-                    <div className="inline-actions" style={{ marginTop: 6 }}>
+                    <div className="dossier-choice-stack">
                       <button
                         type="button"
-                        className="btn btn-primary btn-sm"
+                        className="dossier-choice-btn is-primary"
                         disabled={medHave < 1 || busyKey === reqKey}
                         onClick={() =>
                           void onAction(
@@ -305,12 +306,18 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                           )
                         }
                       >
-                        Điều trị (-Bộ sơ cứu · có {medHave})
+                        <span className="dossier-choice-top">
+                          <span className="dossier-choice-title">Điều trị bằng Bộ sơ cứu thảo dược</span>
+                          <span className="dossier-choice-meta">Có {medHave}</span>
+                        </span>
+                        <span className="dossier-choice-desc">
+                          {medHave < 1 ? 'Thiếu Bộ sơ cứu thảo dược trong kho.' : 'Tiêu hao 1 Bộ sơ cứu · Chữa khỏi bệnh ngay.'}
+                        </span>
                       </button>
                       {detoxHave > 0 && (
                         <button
                           type="button"
-                          className="btn btn-sm"
+                          className="dossier-choice-btn"
                           disabled={busyKey === reqKey}
                           onClick={() =>
                             void onAction(
@@ -321,7 +328,11 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                             )
                           }
                         >
-                          Thuốc giải xạ ({detoxHave})
+                          <span className="dossier-choice-top">
+                            <span className="dossier-choice-title">Điều trị bằng Thuốc giải xạ</span>
+                            <span className="dossier-choice-meta">Có {detoxHave}</span>
+                          </span>
+                          <span className="dossier-choice-desc">Tiêu hao 1 Thuốc giải xạ · Giải độc &amp; hồi phục sức khỏe.</span>
                         </button>
                       )}
                     </div>
@@ -376,9 +387,19 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                       <p className="meta-line">
                         Vật chứng <strong>{inspected}/{totalEv}</strong> · Lời khai <strong>{questioned}/{totalSus}</strong> · Thời hiệu <strong>{caseRemaining}</strong>
                       </p>
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpenJustice?.()}>
-                        Mở hồ sơ Điều tra &amp; Xét xử →
-                      </button>
+                      <div className="dossier-choice-stack">
+                        <button
+                          type="button"
+                          className={`dossier-choice-btn ${isMurder ? 'is-danger' : 'is-primary'}`}
+                          onClick={() => onOpenJustice?.()}
+                        >
+                          <span className="dossier-choice-top">
+                            <span className="dossier-choice-title">Mở hồ sơ Điều tra &amp; Xét xử →</span>
+                            <span className="dossier-choice-meta">{isMurder ? 'Án mạng' : 'Tư pháp'}</span>
+                          </span>
+                          <span className="dossier-choice-desc">Giám định vật chứng, lấy lời khai nhân chứng và tuyên phán quyết.</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -455,7 +476,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
 
                 {r.gained_gear?.length > 0 && (
                   <div className="recovered-gear">
-                    <strong>Trang bị thu được:</strong> {r.gained_gear.map((g: any) => `${g.name} (${g.rarity})`).join(', ')}
+                    <strong>Trang bị thu được:</strong> {r.gained_gear.map((g: any) => `${g.name} (${GEAR_RARITY_LABELS[g.rarity] || g.rarity})`).join(', ')}
                   </div>
                 )}
                 {r.recovered_gear?.length > 0 && (
@@ -666,17 +687,18 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                     </p>
                   </div>
                 </div>
-                <div className="action-stack">
+                <div className="dossier-choice-stack">
                   {(sig.choices ?? []).map((c: any) => {
                     const reqKey = `news-${sig.id}-${c.id}`;
                     const mins = Number(c.duration_minutes ?? 0);
                     const durationTag = mins > 0 ? `${mins} phút` : 'Tức thì';
                     const choiceTitle = localizeSignalChoice(c.id, c.label, sig.choices, c.archetype);
+                    const descText = [c.flavor, c.effect_note].filter(Boolean).join(' · ');
                     return (
                       <button
                         key={c.id}
                         type="button"
-                        className="btn btn-action"
+                        className={`dossier-choice-btn ${c.id === 'ignore' || c.id === 'log_signal' ? '' : 'is-primary'}`.trim()}
                         disabled={busyKey === reqKey}
                         onClick={() =>
                           onAction(
@@ -687,14 +709,11 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                           )
                         }
                       >
-                        <span className="tactic-title-row">
-                          <strong>{busyKey === reqKey ? 'Đang gửi lệnh...' : choiceTitle}</strong>
-                          <span className={`signal-duration-pill ${mins > 0 ? 'is-timed' : 'is-instant'}`}>
-                            {durationTag}
-                          </span>
+                        <span className="dossier-choice-top">
+                          <span className="dossier-choice-title">{busyKey === reqKey ? 'Đang gửi lệnh...' : choiceTitle}</span>
+                          <span className="dossier-choice-meta">{durationTag}</span>
                         </span>
-                        <small>{c.flavor}</small>
-                        <small className="tactic-reward">{c.effect_note}</small>
+                        {descText && <span className="dossier-choice-desc">{descText}</span>}
                       </button>
                     );
                   })}
@@ -718,10 +737,10 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
               .map(([id, qty]) => `${itemLabel(id)} ×${qty}`)
               .join(', ');
             const acceptCostText = Object.entries(w.accept_cost ?? {})
-              .map(([k, qty]) => `${k === 'water' ? 'Nước' : k === 'food' ? 'Lương thực' : itemLabel(k)} ×${qty}`)
+              .map(([k, qty]) => `${itemLabel(k)} ×${qty}`)
               .join(' · ');
             const aidCostText = Object.entries(w.aid_cost ?? {})
-              .map(([k, qty]) => `${k === 'water' ? 'Nước' : k === 'food' ? 'Lương thực' : itemLabel(k)} ×${qty}`)
+              .map(([k, qty]) => `${itemLabel(k)} ×${qty}`)
               .join(' · ');
             const giftEntries = Object.entries(w.gift_items ?? {}) as [string, number][];
             return (
@@ -773,10 +792,10 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                     </dl>
                   </div>
                 </div>
-                <div className="choice-stack">
+                <div className="dossier-choice-stack">
                   <button
                     type="button"
-                    className="btn btn-primary"
+                    className="dossier-choice-btn is-primary"
                     disabled={full || busyKey === `wan-acc-${w.id}`}
                     onClick={() =>
                       onAction(
@@ -787,12 +806,17 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                       )
                     }
                   >
-                    <span>Tiếp nhận vào Trạm</span>
-                    <small>{full ? `Đã đầy chỗ (${cap.living_count}/${cap.capacity})` : acceptCostText ? `Chi phí: ${acceptCostText}` : 'Không tốn vật tư kho'}</small>
+                    <span className="dossier-choice-top">
+                      <span className="dossier-choice-title">Tiếp nhận vào Trạm</span>
+                      <span className="dossier-choice-meta">{full ? 'Đầy chỗ' : `${cap.living_count}/${cap.capacity}`}</span>
+                    </span>
+                    <span className="dossier-choice-desc">
+                      {full ? `Đã đầy chỗ (${cap.living_count}/${cap.capacity})` : acceptCostText ? `Chi phí: ${acceptCostText}` : 'Không tốn vật tư kho'}
+                    </span>
                   </button>
                   <button
                     type="button"
-                    className="btn"
+                    className="dossier-choice-btn"
                     disabled={busyKey === `wan-aid-${w.id}`}
                     onClick={() =>
                       onAction(
@@ -803,12 +827,15 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                       )
                     }
                   >
-                    <span>Tiếp tế lương khô rồi từ chối</span>
-                    <small>{aidCostText ? `Chi phí: ${aidCostText}` : 'Không tốn vật tư kho'}</small>
+                    <span className="dossier-choice-top">
+                      <span className="dossier-choice-title">Tiếp tế lương khô rồi từ chối</span>
+                      <span className="dossier-choice-meta">Nhân đạo</span>
+                    </span>
+                    <span className="dossier-choice-desc">{aidCostText ? `Chi phí: ${aidCostText}` : 'Không tốn vật tư kho'}</span>
                   </button>
                   <button
                     type="button"
-                    className="btn"
+                    className="dossier-choice-btn is-danger"
                     disabled={busyKey === `wan-rej-${w.id}`}
                     onClick={() =>
                       onAction(
@@ -819,8 +846,11 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                       )
                     }
                   >
-                    <span>Từ chối thẳng</span>
-                    <small>Không tốn vật tư kho</small>
+                    <span className="dossier-choice-top">
+                      <span className="dossier-choice-title">Từ chối thẳng</span>
+                      <span className="dossier-choice-meta">Không tốn phí</span>
+                    </span>
+                    <span className="dossier-choice-desc">Đóng cửa hầm, không tiêu hao vật tư kho.</span>
                   </button>
                 </div>
               </article>
@@ -987,14 +1017,14 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                     )}
                   </div>
                 </div>
-                <div className="choice-stack">
+                <div className="dossier-choice-stack">
                   {(ev.options ?? []).map((opt: any) => {
                     const bKey = `sdir-${ev.id}-${opt.id}`;
                     return (
                       <button
                         key={opt.id}
                         type="button"
-                        className="btn"
+                        className="dossier-choice-btn"
                         disabled={busyKey === bKey}
                         onClick={() =>
                           void onAction(
@@ -1005,8 +1035,11 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                           )
                         }
                       >
-                        <strong>{opt.label} <span className="meta-note">[{tierLabels[opt.budget_tier] || opt.budget_tier}]</span></strong>
-                        <small>{opt.summary}</small>
+                        <span className="dossier-choice-top">
+                          <span className="dossier-choice-title">{opt.label}</span>
+                          <span className="dossier-choice-meta">{tierLabels[opt.budget_tier] || opt.budget_tier}</span>
+                        </span>
+                        <span className="dossier-choice-desc">{opt.summary}</span>
                       </button>
                     );
                   })}
@@ -1163,7 +1196,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                     const label = TACTIC_LABELS[actionKey] || actionKey;
                     const costText = Object.entries(o.cost ?? {})
                       .filter(([, v]) => Number(v) > 0)
-                      .map(([k, v]) => `${data.catalogs?.items?.[k]?.name || k}: ${v}`)
+                      .map(([k, v]) => `${itemLabel(k)}: ${v}`)
                       .join(', ');
                     const reqKey = `crisis-${c.id}-${o.id}`;
                     return (
@@ -1265,7 +1298,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                       <div className="backpack-loot-chips">
                         {stagedLoot.map((it, idx) => (
                           <span key={`${it.item_id}-${idx}`} className="backpack-chip">
-                            {itemCatalog[it.item_id]?.name || it.item_id} ×{it.qty}
+                            {itemLabel(it.item_id)} ×{it.qty}
                           </span>
                         ))}
                         {stagedGear.map((g, idx) => (
@@ -1284,14 +1317,15 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                     ))}
                   </div>
                   <p className="order-action-label">Chọn cách xử lý Kho Bí Mật:</p>
-                  <div className="action-stack order-action-stack">
+                  <div className="dossier-choice-stack">
                     {(vaultEntry.payload.choices ?? []).map((c: any) => {
                       const reqKey = `vault-order-${vaultEntry.id}-${c.id}`;
+                      const hint = formatVaultChoiceHint(c.outcome);
                       return (
                         <button
                           key={c.id}
                           type="button"
-                          className="btn btn-action order-tactic-countermeasure"
+                          className="dossier-choice-btn is-primary"
                           disabled={busyKey === reqKey}
                           onClick={() =>
                             onAction(
@@ -1302,7 +1336,11 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                             )
                           }
                         >
-                          <strong>{busyKey === reqKey ? 'Đang mở niêm phong...' : c.label}</strong>
+                          <span className="dossier-choice-top">
+                            <span className="dossier-choice-title">{busyKey === reqKey ? 'Đang mở niêm phong...' : c.label}</span>
+                            <span className="dossier-choice-meta">Kho bí mật</span>
+                          </span>
+                          {hint && <span className="dossier-choice-desc">{hint}</span>}
                         </button>
                       );
                     })}
@@ -1422,7 +1460,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                         <div className="backpack-loot-chips">
                           {stagedLoot.map((it, idx) => (
                             <span key={`${it.item_id}-${idx}`} className="backpack-chip">
-                              {itemCatalog[it.item_id]?.name || it.item_id} ×{it.qty}
+                              {itemLabel(it.item_id)} ×{it.qty}
                             </span>
                           ))}
                           {stagedGear.map((g, idx) => (
@@ -1437,7 +1475,7 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                     </div>
                   )}
                 </div>
-                <div className="action-stack order-action-stack">
+                <div className="dossier-choice-stack">
                   {(threatId === 'roaming_raiders'
                     ? (['FIGHT', 'COUNTERMEASURE', 'RETREAT', 'NEGOTIATE'] as const)
                     : (['FIGHT', 'COUNTERMEASURE', 'RETREAT'] as const)
@@ -1455,11 +1493,27 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                           : act === 'RETREAT'
                             ? 'Bỏ lại toàn bộ 100% balo để bảo toàn tính mạng & trang bị (-10 Thể lực).'
                             : actPreview?.disabledReason || actPreview?.rewardSummary || 'Nộp vật tư đổi đường đi an toàn, giữ trọn 100% balo.';
+                    const toneCls =
+                      act === 'FIGHT'
+                        ? 'is-danger'
+                        : act === 'NEGOTIATE'
+                          ? 'is-dialogue'
+                          : act === 'COUNTERMEASURE'
+                            ? 'is-primary'
+                            : '';
+                    const metaTag =
+                      act === 'FIGHT'
+                        ? 'Trực diện'
+                        : act === 'COUNTERMEASURE'
+                          ? 'Mồi nhử ~35%'
+                          : act === 'RETREAT'
+                            ? 'Rút an toàn'
+                            : 'Nộp vật tư';
                     return (
                       <button
                         key={act}
                         type="button"
-                        className={`btn btn-action order-tactic-${act.toLowerCase()}`}
+                        className={`dossier-choice-btn ${toneCls}`.trim()}
                         disabled={disabled}
                         onClick={() =>
                           onAction(
@@ -1470,10 +1524,11 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                           )
                         }
                       >
-                        <span className="tactic-title-row">
-                          <strong>{busyKey === reqKey ? 'Đang gửi lệnh...' : TACTIC_LABELS[act]}</strong>
+                        <span className="dossier-choice-top">
+                          <span className="dossier-choice-title">{busyKey === reqKey ? 'Đang gửi lệnh...' : TACTIC_LABELS[act]}</span>
+                          <span className="dossier-choice-meta">{metaTag}</span>
                         </span>
-                        <small className={act === 'COUNTERMEASURE' && canUseBaloCountermeasure ? 'tactic-cost' : 'tactic-desc'}>{summaryLine}</small>
+                        <span className="dossier-choice-desc">{summaryLine}</span>
                       </button>
                     );
                   })}
@@ -1552,8 +1607,8 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
           const offerDef = npcDef?.offers?.find((x: any) => x.id === o.offer_id);
           const remaining = `Còn ${formatCountdown(o.expires_at_utc_ms, nowMs)}${realRemainingLabel(Number(o.expires_at_utc_ms))}`;
           const reqKey = `offer-${o.id}`;
-          const giveEntries = Object.entries(offerDef?.give ?? {}) as [string, number][];
-          const receiveEntries = Object.entries(offerDef?.receive ?? {}) as [string, number][];
+          const giveEntries = Object.entries(o.effective_give ?? offerDef?.give ?? {}) as [string, number][];
+          const receiveEntries = Object.entries(o.effective_receive ?? offerDef?.receive ?? {}) as [string, number][];
           const canAfford = giveEntries.every(([id, q]) => (invMap.get(id) ?? 0) >= Number(q));
           return (
             <article className="note-slip offer-card" key={o.id}>
@@ -1568,8 +1623,11 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                 <div className="offer-card-body">
                   <div className="card-head">
                     <h3>{npcDef?.name || 'Khách ngoài trạm'}</h3>
-                    <span className="status-tag is-steel">Giao dịch</span>
+                    <span className={`status-tag ${o.negotiated ? 'is-ok' : 'is-steel'}`}>
+                      {o.negotiated ? 'Đã thương lượng' : 'Giao dịch'}
+                    </span>
                   </div>
+                  {o.negotiation_note && <p className="meta-line offer-nego-note">{o.negotiation_note}</p>}
                   {giveEntries.length > 0 && receiveEntries.length > 0 ? (
                     <div className="offer-trade-visual" aria-label={offerDef?.label || 'Trao đổi vật tư'}>
                       <div className="offer-trade-side">
@@ -1597,41 +1655,55 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                   ) : (
                     <p className="card-desc">{offerDef?.label || 'Đề nghị trao đổi vật tư'}</p>
                   )}
-                  <div className="offer-card-foot">
-                    <span className="meta-line">Hạn: <strong>{remaining}</strong></span>
-                    <div className="inline-actions">
-                      {onOpenDialogue && (
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() =>
-                            onOpenDialogue({
-                              sessionType: 'NPC_NEGOTIATION',
-                              targetId: o.npc_id,
-                              contextRefId: o.npc_id,
-                              subtitle: `Thương lượng sóng ngắn · ${npcDef?.name || o.npc_id}`,
-                            })
-                          }
-                        >
-                          Thương lượng
-                        </button>
-                      )}
+                  <p className="meta-line">Hạn: <strong>{remaining}</strong></p>
+                  <div className="dossier-choice-stack">
+                    {onOpenDialogue && (
                       <button
                         type="button"
-                        className={`btn btn-sm ${canAfford ? 'btn-primary' : ''}`}
-                        disabled={busyKey === reqKey}
+                        className="dossier-choice-btn is-dialogue"
                         onClick={() =>
-                          onAction(
-                            reqKey,
-                            `/api/actions/npc/${o.npc_id}/offer`,
-                            { offerId: o.offer_id },
-                            `Đã chấp nhận đề nghị từ ${npcDef?.name || 'NPC bên ngoài'}.`
-                          )
+                          onOpenDialogue({
+                            sessionType: 'NPC_NEGOTIATION',
+                            targetId: o.npc_id,
+                            contextRefId: o.id,
+                            subtitle: `Thương lượng sóng ngắn · ${npcDef?.name || o.npc_id}`,
+                          })
                         }
                       >
-                        {busyKey === reqKey ? 'Đang đổi...' : 'Chấp nhận trao đổi'}
+                        <span className="dossier-choice-top">
+                          <span className="dossier-choice-title">Thương lượng giá / đổi vật liệu</span>
+                          <span className="dossier-choice-meta">{o.negotiated ? 'Đã có giá mới' : 'Sóng ngắn'}</span>
+                        </span>
+                        <span className="dossier-choice-desc">
+                          {o.negotiated
+                            ? 'Tiếp tục trao đổi hoặc chốt kèo mới ngay trong phòng đối thoại.'
+                            : 'Mặc cả giảm nhẹ 1 món hoặc đề xuất đổi bằng vật tư tương đương có trong kho.'}
+                        </span>
                       </button>
-                    </div>
+                    )}
+                    <button
+                      type="button"
+                      className={`dossier-choice-btn ${canAfford ? 'is-primary' : ''}`.trim()}
+                      disabled={busyKey === reqKey}
+                      onClick={() =>
+                        onAction(
+                          reqKey,
+                          `/api/actions/npc/${o.npc_id}/offer`,
+                          { offerId: o.offer_id },
+                          `Đã chấp nhận đề nghị từ ${npcDef?.name || 'NPC bên ngoài'}.`
+                        )
+                      }
+                    >
+                      <span className="dossier-choice-top">
+                        <span className="dossier-choice-title">
+                          {busyKey === reqKey ? 'Đang đổi...' : o.negotiated ? 'Chốt kèo sau thương lượng' : 'Chấp nhận trao đổi'}
+                        </span>
+                        <span className="dossier-choice-meta">{canAfford ? 'Đủ vật tư' : 'Thiếu hàng'}</span>
+                      </span>
+                      <span className="dossier-choice-desc">
+                        {giveEntries.map(([id, q]) => `${itemLabel(id)} ×${q}`).join(', ')} → {receiveEntries.map(([id, q]) => `${itemLabel(id)} ×${q}`).join(', ')}
+                      </span>
+                    </button>
                   </div>
                 </div>
               </div>

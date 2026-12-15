@@ -61,25 +61,54 @@ export function getUltimatumOptionsPreview(db: GameDatabase, worldId: string) {
   const res = getResourceSnapshot(db, worldId);
   const bonuses = getResidentRoleBonuses(db, worldId);
   const residents = db.db
-    .prepare("SELECT id, name, job_role, trust, loyalty FROM residents WHERE world_id=? AND status IN ('ACTIVE','INJURED')")
+    .prepare("SELECT id, name, job_role, status, trust, loyalty FROM residents WHERE world_id=? AND status IN ('ACTIVE','INJURED')")
     .all(worldId) as any[];
   const loyalCount = residents.filter((r) => Number(r.loyalty) >= 58 || Number(r.trust) >= 60).length;
-  const guards = residents.filter((r) => r.job_role === 'GUARD');
+  const activeGuards = residents.filter((r) => r.job_role === 'GUARD' && r.status === 'ACTIVE');
+  const loyalGuards = activeGuards.filter((g) => Number(g.loyalty ?? 50) >= 60);
+  const disloyalGuards = activeGuards.filter((g) => Number(g.loyalty ?? 50) < 60);
   const guardAvgLoyalty =
-    guards.length > 0 ? Math.round(guards.reduce((s, g) => s + Number(g.loyalty ?? 50), 0) / guards.length) : 0;
-  const guardForce = bonuses.assignedGuardCount * 22 + Math.floor(res.defense * 0.5);
-  const crackdownLikelySuccess = bonuses.assignedGuardCount >= 1 && guardAvgLoyalty >= 40 && guardForce >= 35;
+    activeGuards.length > 0 ? Math.round(activeGuards.reduce((s, g) => s + Number(g.loyalty ?? 50), 0) / activeGuards.length) : 0;
+
+  const scavs = db.db
+    .prepare("SELECT id, name, status, hp, morale FROM scavengers WHERE world_id=? AND status NOT IN ('DEAD','DISCHARGED')")
+    .all(worldId) as any[];
+  const idleScavGuards = scavs.filter((s) => s.status === 'IDLE' && Number(s.hp ?? 0) > 0 && Number(s.morale ?? 50) >= 55);
+  const awayScavCount = scavs.filter((s) => s.status !== 'IDLE').length;
+
+  const dissatisfiedPool = residents.filter(
+    (r) => !(r.job_role === 'GUARD' && r.status === 'ACTIVE' && Number(r.loyalty ?? 50) >= 60) && (Number(r.trust ?? 50) < 62 || Number(r.loyalty ?? 50) < 60),
+  );
+  const dissatisfiedCount = Math.max(1, dissatisfiedPool.length || Math.max(1, residents.length - loyalGuards.length));
+
+  const defenseScore = Number(res.defense ?? 0);
+  const guardForce = loyalGuards.length * 24 + idleScavGuards.length * 18 + Math.floor(defenseScore * 0.5);
+  const requiredForce = Math.max(35, dissatisfiedCount * 12);
+  const crackdownLikelySuccess = loyalGuards.length + idleScavGuards.length >= 1 && guardForce >= requiredForce;
 
   const canPayResources = res.water >= 6 || res.food >= 6;
   const haveWaterItem = getInventoryQty(db, worldId, 'clean_water');
   const haveFoodItem = getInventoryQty(db, worldId, 'canned_food');
+
+  const crackdownForces = {
+    loyal_guards: loyalGuards.length,
+    disloyal_guards: disloyalGuards.length,
+    idle_scavenger_guards: idleScavGuards.length,
+    away_scavengers: awayScavCount,
+    defense: defenseScore,
+    dissatisfied_residents: dissatisfiedCount,
+    crackdown_force: guardForce,
+    required_force: requiredForce,
+    likely_success: crackdownLikelySuccess,
+  };
 
   return {
     loyal_count: loyalCount,
     assigned_guards: bonuses.assignedGuardCount,
     guard_avg_loyalty: guardAvgLoyalty,
     guard_force: guardForce,
-    crackdown_risk_label: crackdownLikelySuccess ? 'Đủ lực lượng nhưng có nguy cơ đổ máu' : 'NGUY CƠ PHẢN THÙNG / ĐẢO CHÍNH CAO',
+    crackdown_forces: crackdownForces,
+    crackdown_risk_label: crackdownLikelySuccess ? 'Đủ sức áp đảo (nhưng có thương vong)' : 'NGUY CƠ PHẢN THÙNG / ĐẢO CHÍNH CAO',
     options: [
       {
         id: 'CONCEDE' as UltimatumOptionId,
@@ -99,14 +128,15 @@ export function getUltimatumOptionsPreview(db: GameDatabase, worldId: string) {
       },
       {
         id: 'CRACKDOWN' as UltimatumOptionId,
-        label: 'Điều Bảo vệ Đàn áp vũ lực',
-        summary: `Bảo vệ: ${bonuses.assignedGuardCount} người (Trung thành TB ${guardAvgLoyalty}%, Thủ ${res.defense}). ${
+        label: 'Đàn áp vũ lực tại Trạm',
+        summary: `Tại Trạm: ${loyalGuards.length} Bảo vệ trung thành${disloyalGuards.length > 0 ? ` (${disloyalGuards.length} từ chối)` : ''} + ${idleScavGuards.length} Scavenger cận vệ · Thủ ${defenseScore} vs ${dissatisfiedCount} người bất mãn — ${
           crackdownLikelySuccess
-            ? 'Thành công: -32% Bất mãn nhưng gây thương vong dân cư & tăng sợ hãi/oán hận.'
-            : 'CẢNH BÁO: Bảo vệ quá mỏng hoặc bất mãn — đàn áp thất bại sẽ nổ ĐẢO CHÍNH NGAY!'
+            ? 'Đủ sức áp đảo (-32% Bất mãn nhưng gây thương vong & tăng oán hận).'
+            : 'Nguy cơ phản thùng Đảo chính!'
         }`,
         expected_unrest_delta: -32,
         high_coup_risk: !crackdownLikelySuccess,
+        crackdown_forces: crackdownForces,
       },
     ],
   };
@@ -346,7 +376,7 @@ export function resolveUltimatum(
     } else {
       // CRACKDOWN
       tags = ['RUTHLESS'];
-      const guardStrong = preview.assigned_guards >= 1 && preview.guard_avg_loyalty >= 40 && preview.guard_force >= 35;
+      const guardStrong = Boolean(preview.crackdown_forces?.likely_success);
       if (!guardStrong) {
         fallen = true;
         summary = 'Đàn áp vũ lực THẤT BẠI! Lực lượng Bảo vệ quá mỏng hoặc bất mãn đã quay lưng — Đảo chính nổ ra ngay lập tức!';

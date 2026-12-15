@@ -1062,7 +1062,7 @@ export function deliverBabyF2(
   const gender: 'female' | 'male' = rng.int(0, 1, 'f2_gender', `${mother.id}:${survivalDay}`, seq) === 0 ? 'female' : 'male';
   const namePool = gender === 'female' ? F2_BABY_FEMALE : F2_BABY_MALE;
   const babyName = `${rng.pick(namePool, 'f2_name', `${mother.id}:${survivalDay}`, seq)} #${seq}`;
-  const portraitKey = 'child_infant';
+  const portraitKey = pickAgeGenderPortrait(gender, 18, 'ADULT', null, `res-f2-${seq}`);
   const babyId = `res-f2-${rng.uint32('f2_id', `${mother.id}:${nowUtcMs}`, seq).toString(16)}`;
   const fatherId = mother.pregnancy_partner_id ? String(mother.pregnancy_partner_id) : null;
   const parentIds = [mother.id, ...(fatherId ? [fatherId] : [])];
@@ -1446,6 +1446,8 @@ export function getCommunityState(db: GameDatabase, worldId: string, simNow: num
     const detainedUntilDay = r.detained_until_day !== null && r.detained_until_day !== undefined ? Number(r.detained_until_day) : null;
     const detainedDaysRemaining =
       r.status === 'DETAINED' && detainedUntilDay !== null ? Math.max(0, detainedUntilDay - survivalDay) : null;
+    const lastChatEffectDay =
+      r.last_chat_effect_day !== null && r.last_chat_effect_day !== undefined ? Number(r.last_chat_effect_day) : null;
     return {
       ...r,
       age,
@@ -1454,6 +1456,8 @@ export function getCommunityState(db: GameDatabase, worldId: string, simNow: num
       portrait_key: portraitKey,
       detained_until_day: detainedUntilDay,
       detained_days_remaining: detainedDaysRemaining,
+      last_chat_effect_day: lastChatEffectDay,
+      chatted_today: lastChatEffectDay === survivalDay,
       health: Number(r.health ?? 100),
       illness_state: r.illness_state || 'NONE',
       is_pregnant: Boolean(r.is_pregnant),
@@ -1514,8 +1518,79 @@ export function getCommunityState(db: GameDatabase, worldId: string, simNow: num
 
   const cap = getResidentCapacity(db, worldId);
   const bonuses = getResidentRoleBonuses(db, worldId);
+  const worldRow = db.db
+    .prepare('SELECT unrest, world_seed, last_bunker_broadcast_day, last_bunker_broadcast_json FROM worlds WHERE id=?')
+    .get(worldId) as any;
+  const worldUnrest = Number(worldRow?.unrest ?? 0);
+  const openCases = db.db
+    .prepare("SELECT id, title, case_facts_json FROM crime_cases WHERE world_id=? AND status='OPEN'")
+    .all(worldId) as any[];
+  const caseWitnessMap = new Map<string, string>();
+  for (const c of openCases) {
+    const facts = jsonParse<any>(c.case_facts_json, null);
+    for (const wk of facts?.witness_knowledge ?? []) {
+      if (wk?.resident_id && !caseWitnessMap.has(wk.resident_id)) {
+        caseWitnessMap.set(String(wk.resident_id), String(c.title || 'vụ án đang mở'));
+      }
+    }
+  }
+
+  // M17.2: Select 2–3 residents per survival day who genuinely want to meet the Commander
+  const candidates = residents
+    .filter((r) => r.status !== 'DETAINED')
+    .map((r) => {
+      let priority = 0;
+      let topic = 'Đề xuất cải thiện ca trực & đời sống boong-ke';
+      let promptHint = 'Bạn đang muốn trao đổi điều gì về công việc và đời sống trong hầm?';
+      if (r.illness_state === 'CRITICAL' || r.illness_state === 'SICK') {
+        priority = 100;
+        topic = r.illness_state === 'CRITICAL' ? 'Cần thuốc gấp & báo cáo tình trạng nguy kịch' : 'Lo lắng sức khỏe & thuốc men trong hầm';
+        promptHint = 'Sức khỏe của bạn hiện tại sao rồi? Trạm cần hỗ trợ thêm thuốc men gì không?';
+      } else if (caseWitnessMap.has(r.id)) {
+        priority = 90;
+        topic = `Có manh mối cần trình báo về ${caseWitnessMap.get(r.id)}`;
+        promptHint = 'Bạn nghe thấy hay nhìn thấy điều gì đáng ngờ liên quan vụ án đang mở?';
+      } else if (Number(r.trust) <= 48 || Number(r.loyalty) <= 48 || worldUnrest >= 40) {
+        priority = 75;
+        topic = 'Bày tỏ bức xúc về khẩu phần & cách điều hành';
+        promptHint = 'Tôi nghe nói bạn đang có điều không hài lòng — hãy nói thẳng để cùng tháo gỡ.';
+      } else if (Number(r.needs?.rest ?? 80) < 62 || Number(r.needs?.safety ?? 75) < 62 || Number(r.needs?.supply ?? 80) < 62) {
+        priority = 60;
+        topic = 'Phản ánh khó khăn sinh hoạt & thiếu thốn trong khoang';
+        promptHint = 'Trong khoang hầm dạo này đang thiếu thứ gì khiến mọi người vất vả nhất?';
+      } else {
+        // Deterministic daily rotation score so 2-3 residents rotate daily
+        const rng = new DeterministicRng(String(worldRow?.world_seed ?? 'seed'));
+        priority = 10 + rng.int(0, 40, 'want_meeting', `${survivalDay}:${r.id}`, 0);
+      }
+      return { id: r.id, priority, topic, promptHint };
+    })
+    .sort((a, b) => b.priority - a.priority);
+
+  const meetingQuota = Math.min(3, Math.max(2, candidates.length >= 6 ? 3 : 2));
+  const meetingById = new Map<string, { topic: string; promptHint: string }>();
+  for (const c of candidates.slice(0, meetingQuota)) {
+    meetingById.set(c.id, { topic: c.topic, promptHint: c.promptHint });
+  }
+
+  const residentsWithMeeting = residents.map((r) => {
+    const m = meetingById.get(r.id);
+    return {
+      ...r,
+      wants_meeting: Boolean(m),
+      meeting_topic: m?.topic ?? null,
+      meeting_prompt: m?.promptHint ?? null,
+    };
+  });
+
+  const lastBroadcastDay =
+    worldRow?.last_bunker_broadcast_day !== null && worldRow?.last_bunker_broadcast_day !== undefined
+      ? Number(worldRow.last_bunker_broadcast_day)
+      : null;
+
   return {
-    residents,
+    survival_day: survivalDay,
+    residents: residentsWithMeeting,
     departed_residents,
     ill_residents,
     relationships,
@@ -1531,5 +1606,10 @@ export function getCommunityState(db: GameDatabase, worldId: string, simNow: num
     role_bonuses: bonuses,
     wanderer_arrivals: pendingWanderers,
     roles_catalog: residentsCfg.roles,
+    bunker_broadcast: {
+      can_broadcast_today: lastBroadcastDay !== survivalDay,
+      last_broadcast_day: lastBroadcastDay,
+      last_result: jsonParse<any>(worldRow?.last_bunker_broadcast_json, null),
+    },
   };
 }

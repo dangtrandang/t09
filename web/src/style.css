@@ -7426,6 +7426,108 @@ pre {
   border-left: 3px solid var(--steel, #3A5463);
 }
 
+/* M17.2: Bunker Intercom Broadcast, Meeting Badges, NPC Negotiated Deal Bar & Streaming Bubble */
+.bunker-broadcast-form {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: #F6EFE0;
+  border: 1px dashed var(--rule-strong, #C8BAA0);
+  border-left: 3px solid var(--steel, #3A5463);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bunker-broadcast-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.bunker-broadcast-row .field-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.bunker-broadcast-result {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: rgba(58, 84, 99, 0.06);
+  border: 1px solid rgba(58, 84, 99, 0.25);
+  border-left: 3px solid var(--steel, #3A5463);
+  border-radius: 3px;
+}
+
+.broadcast-reaction-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink, #231C15);
+}
+
+.resident-card.is-wants-meeting {
+  border-left: 3px solid var(--amber, #B5651D);
+  background: #FDF8EC;
+}
+
+.resident-meeting-topic {
+  margin: 4px 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--amber, #9A4E10);
+}
+
+.offer-nego-note {
+  color: var(--olive, #3E6234);
+  font-weight: 600;
+  margin: 2px 0 6px;
+}
+
+.dialogue-offer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  margin: 0 14px 8px;
+  background: #F5EFE0;
+  border: 1px solid var(--rule-strong, #C8BAA0);
+  border-left: 3px solid var(--steel, #3A5463);
+  border-radius: 3px;
+}
+
+.dialogue-offer-bar.is-negotiated {
+  background: rgba(62, 98, 52, 0.08);
+  border-left-color: var(--olive, #3E6234);
+}
+
+.dialogue-offer-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dialogue-effect-card {
+  margin: 0 14px 8px;
+  padding: 7px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--olive, #3E6234);
+  background: rgba(62, 98, 52, 0.08);
+  border: 1px solid rgba(62, 98, 52, 0.28);
+  border-radius: 3px;
+}
+
+.dialogue-bubble.is-streaming p::after {
+  content: '▍';
+  display: inline-block;
+  margin-left: 2px;
+  opacity: 0.7;
+}
+
 @media (max-width: 640px) {
   .dialogue-modal {
     width: calc(100vw - 16px);

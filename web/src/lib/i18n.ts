@@ -341,10 +341,15 @@ export const RECIPE_LABELS: Record<string, string> = {
 };
 
 export const ITEM_FALLBACK_LABELS: Record<string, string> = {
+  water: 'Nước',
+  food: 'Lương thực',
+  power: 'Điện năng',
+  defense: 'Phòng thủ',
   clean_water: 'Nước sạch đóng chai',
   canned_food: 'Đồ hộp dự trữ',
   herbal_medkit: 'Bộ sơ cứu thảo dược',
   rad_away: 'Thuốc giải xạ',
+  rad_detox: 'Thuốc giải xạ',
   stim_coffee: 'Cà phê đặc dã chiến',
   scrap_metal: 'Phế liệu kim loại',
   cloth: 'Vải bạt & Băng gạc',
@@ -361,6 +366,11 @@ export const ITEM_FALLBACK_LABELS: Record<string, string> = {
   mutant_herb: 'Thảo dược đột biến',
   mutant_crystal: 'Tinh thạch dị biến',
 };
+
+export function localizeItemOrResource(id: string, itemCatalog?: Record<string, any>): string {
+  if (!id) return '';
+  return itemCatalog?.[id]?.name || ITEM_FALLBACK_LABELS[id] || id;
+}
 
 export const SCAVENGER_RARITY_LABELS: Record<string, string> = {
   R: 'R',

@@ -98,6 +98,8 @@ export function ActivityDossier({
   const [confirmCoreUpgrade, setConfirmCoreUpgrade] = useState(false);
   const [scrollToSupply, setScrollToSupply] = useState(false);
   const [manualResupplyOpen, setManualResupplyOpen] = useState(false);
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
+  const [broadcastText, setBroadcastText] = useState('');
 
   useEffect(() => {
     if (!scrollToSupply || activeTab !== 'world') return;
@@ -325,20 +327,26 @@ export function ActivityDossier({
                 <span className="muted">({TRAIT_AUTONOMY_HINT[trait]})</span>
               )}
               {onOpenDialogue && s.status !== 'DEAD' && s.status !== 'DISCHARGED' && (
-                <button
-                  type="button"
-                  className="btn btn-sm scav-chat-btn"
-                  onClick={() =>
-                    onOpenDialogue({
-                      sessionType: 'SCAVENGER_CHAT',
-                      targetId: s.id,
-                      portraitKey: s.portrait_key || s.id,
-                      subtitle: `Scavenger · ${bg?.name || s.background_id}`,
-                    })
-                  }
-                >
-                  Trò chuyện
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-sm scav-chat-btn"
+                    title="Động viên hồi +4..6 Tinh thần và nhận manh mối thực địa (1 lần/ngày)"
+                    onClick={() =>
+                      onOpenDialogue({
+                        sessionType: 'SCAVENGER_CHAT',
+                        targetId: s.id,
+                        portraitKey: s.portrait_key || s.id,
+                        subtitle: `Scavenger · ${bg?.name || s.background_id} · +4..6 Tinh thần & Manh mối (1 lần/ngày)`,
+                      })
+                    }
+                  >
+                    Trò chuyện (+Tinh thần &amp; Manh mối)
+                  </button>
+                  {s.chatted_today && (
+                    <span className="status-tag is-ok chatted-today-tag">Đã tiếp chuyện hôm nay</span>
+                  )}
+                </>
               )}
             </div>
 
@@ -1473,6 +1481,12 @@ export function ActivityDossier({
               const medkitHave = inventoryMap.get('herbal_medkit') ?? 0;
               const detoxHave = inventoryMap.get('rad_detox') ?? 0;
               const worldUnrest = Number(data.world?.unrest ?? 0);
+              const broadcastState = community.bunker_broadcast ?? { can_broadcast_today: true, last_broadcast_day: null, last_result: null };
+              const lastBroadcast = broadcastState.last_result;
+              const sortedResidents = [...residentsList].sort((a: any, b: any) => {
+                if (Boolean(b.wants_meeting) !== Boolean(a.wants_meeting)) return b.wants_meeting ? 1 : -1;
+                return 0;
+              });
               return (
                 <section className="residents-section" aria-label="Cư dân boong-ke Trạm 09">
                   <div className="residents-summary dossier-sheet">
@@ -1483,10 +1497,85 @@ export function ActivityDossier({
                           Sĩ số: <strong>{community.living_count}/{community.capacity}</strong> chỗ ở · Bảo vệ thủ Trạm: <strong>{community.assigned_guard_count}</strong>
                         </p>
                       </div>
-                      <span className={`status-tag ${worldUnrest >= 70 ? 'is-danger' : worldUnrest >= 35 ? 'is-warn' : 'is-ok'}`}>
-                        {worldUnrest >= 70 ? `Báo động · Bất mãn ${worldUnrest}%` : worldUnrest >= 35 ? `Bất ổn · Bất mãn ${worldUnrest}%` : `Ổn định · Bất mãn ${worldUnrest}%`}
-                      </span>
+                      <div className="inline-actions">
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm bunker-broadcast-toggle"
+                          disabled={!broadcastState.can_broadcast_today}
+                          onClick={() => setBroadcastOpen((v) => !v)}
+                        >
+                          {broadcastState.can_broadcast_today
+                            ? (broadcastOpen ? 'Ẩn Loa Boong-ke' : 'Phát biểu qua Loa Boong-ke')
+                            : `Đã phát biểu Ngày #${broadcastState.last_broadcast_day ?? community.survival_day}`}
+                        </button>
+                        <span className={`status-tag ${worldUnrest >= 70 ? 'is-danger' : worldUnrest >= 35 ? 'is-warn' : 'is-ok'}`}>
+                          {worldUnrest >= 70 ? `Báo động · Bất mãn ${worldUnrest}%` : worldUnrest >= 35 ? `Bất ổn · Bất mãn ${worldUnrest}%` : `Ổn định · Bất mãn ${worldUnrest}%`}
+                        </span>
+                      </div>
                     </div>
+
+                    {broadcastOpen && broadcastState.can_broadcast_today && (
+                      <form
+                        className="bunker-broadcast-form"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const clean = broadcastText.trim();
+                          if (clean.length < 4) return;
+                          void onAction(
+                            'bunker-broadcast',
+                            '/api/actions/bunker/broadcast',
+                            { message: clean },
+                            'Đã phát biểu qua Loa Boong-ke tới toàn thể cư dân Trạm 09.',
+                          ).then(() => {
+                            setBroadcastText('');
+                            setBroadcastOpen(false);
+                          });
+                        }}
+                      >
+                        <label className="meta-line" htmlFor="bunker-broadcast-input">
+                          <strong>Loa Boong-ke toàn Trạm (1 lần/ngày sinh tồn):</strong> Gửi 1 thông điệp trấn an, công bố khẩu phần hoặc siết kỷ luật — phản ứng của dân sẽ phụ thuộc trực tiếp vào Uy tín Chỉ huy.
+                        </label>
+                        <div className="bunker-broadcast-row">
+                          <input
+                            id="bunker-broadcast-input"
+                            type="text"
+                            className="field-input"
+                            maxLength={320}
+                            placeholder="VD: Anh chị em yên tâm, tôi cam kết chia khẩu phần công bằng và bảo vệ boong-ke..."
+                            value={broadcastText}
+                            onChange={(e) => setBroadcastText(e.target.value)}
+                            disabled={busyKey === 'bunker-broadcast'}
+                          />
+                          <button
+                            type="submit"
+                            className="btn btn-primary btn-sm"
+                            disabled={busyKey === 'bunker-broadcast' || broadcastText.trim().length < 4}
+                          >
+                            {busyKey === 'bunker-broadcast' ? 'Đang phát...' : 'Phát loa'}
+                          </button>
+                        </div>
+                      </form>
+                    )}
+
+                    {lastBroadcast && (
+                      <div className="bunker-broadcast-result">
+                        <div className="card-head">
+                          <strong>Phản hồi Loa Boong-ke (Ngày #{lastBroadcast.survival_day})</strong>
+                          <span className="status-tag is-steel">
+                            Tin cậy {lastBroadcast.trust_delta >= 0 ? `+${lastBroadcast.trust_delta}` : lastBroadcast.trust_delta} · Trung thành {lastBroadcast.loyalty_delta >= 0 ? `+${lastBroadcast.loyalty_delta}` : lastBroadcast.loyalty_delta} · Bất mãn {lastBroadcast.unrest_delta >= 0 ? `+${lastBroadcast.unrest_delta}` : lastBroadcast.unrest_delta}%
+                          </span>
+                        </div>
+                        <p className="meta-line">“{lastBroadcast.message}”</p>
+                        <ul className="broadcast-reaction-list">
+                          {(lastBroadcast.reactions ?? []).map((rx: any, idx: number) => (
+                            <li key={idx}>
+                              <strong>{rx.group}:</strong> {rx.response}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
                     <div className="residents-bonus-chips">
                       <span className="bonus-chip">Điện +{bonuses.maintenancePowerBonus ?? 0}/ngày</span>
                       <span className="bonus-chip">Nước +{(bonuses.farmWaterBonus ?? 0) + (bonuses.logisticsWaterSave ?? 0)}/ngày</span>
@@ -1500,7 +1589,7 @@ export function ActivityDossier({
                   </div>
 
                   <div className="residents-grid">
-                    {residentsList.map((r: any) => {
+                    {sortedResidents.map((r: any) => {
                       const myRels = rels
                         .filter((rel: any) => rel.resident_a_id === r.id || rel.resident_b_id === r.id)
                         .slice(0, 3)
@@ -1515,19 +1604,16 @@ export function ActivityDossier({
                         });
                       const busyId = `assign-res-${r.id}`;
                       const isDetained = r.status === 'DETAINED';
-                      const isInfant = r.life_stage === 'INFANT' || Number(r.age ?? 30) < 5;
-                      const isChild = r.life_stage === 'INFANT' || r.life_stage === 'CHILD';
                       const isSick = r.illness_state === 'SICK' || r.illness_state === 'CRITICAL';
-                      const isBunkerBorn = Array.isArray(r.birth_traits) && r.birth_traits.includes('bunker_born');
                       return (
-                        <article className={`resident-card dossier-sheet ${r.illness_state === 'CRITICAL' ? 'is-critical-ill' : ''}`} key={r.id}>
+                        <article className={`resident-card dossier-sheet ${r.illness_state === 'CRITICAL' ? 'is-critical-ill' : ''} ${r.wants_meeting ? 'is-wants-meeting' : ''}`.trim()} key={r.id}>
                           <div className="resident-card-top">
                             <SketchFrame
                               category="scavengers"
                               id={r.portrait_key || 'mechanic'}
                               fallbackId="mechanic"
                               title={r.name}
-                              subtitle={isChild ? 'Thế hệ F2' : (rolesCat[r.job_role]?.name || r.job_role)}
+                              subtitle={rolesCat[r.job_role]?.name || r.job_role}
                               compact
                             />
                             <div className="resident-card-meta">
@@ -1542,17 +1628,23 @@ export function ActivityDossier({
                                       ? 'NGUY KỊCH'
                                       : r.illness_state === 'SICK'
                                         ? 'LÂM BỆNH'
-                                        : isChild
-                                          ? 'THẾ HỆ F2'
-                                          : r.status === 'ACTIVE'
-                                            ? 'HOẠT ĐỘNG'
-                                            : 'BỊ THƯƠNG'}
+                                        : r.status === 'ACTIVE'
+                                          ? 'HOẠT ĐỘNG'
+                                          : 'BỊ THƯƠNG'}
                                 </span>
                               </div>
                               <p className="meta-line">
                                 Sức khỏe: <strong>{r.health ?? 100}/100</strong> · Tính cách: <strong>{personalityLabels[r.personality] || r.personality}</strong> · Tin cậy <strong>{r.trust}</strong> · Trung thành <strong>{r.loyalty}</strong>
                               </p>
                               <div className="resident-lifecycle-tags">
+                                {r.wants_meeting && (
+                                  <span className="status-tag is-warn resident-meeting-badge" title={r.meeting_topic || 'Có việc cần trao đổi với Chỉ huy'}>
+                                    Muốn gặp Chỉ huy
+                                  </span>
+                                )}
+                                {r.chatted_today && (
+                                  <span className="status-tag is-ok chatted-today-tag">Đã tiếp chuyện hôm nay</span>
+                                )}
                                 {isDetained && (
                                   <span className="status-tag is-danger resident-detain-tag">
                                     {r.detained_until_day
@@ -1561,6 +1653,9 @@ export function ActivityDossier({
                                   </span>
                                 )}
                               </div>
+                              {r.wants_meeting && r.meeting_topic && (
+                                <p className="resident-meeting-topic">Chủ đề: {r.meeting_topic}</p>
+                              )}
                               <p className="resident-origin">{r.origin}</p>
                             </div>
                           </div>
@@ -1631,12 +1726,6 @@ export function ActivityDossier({
                                   {busyKey === `pardon-${r.id}` ? 'Đang thả...' : 'Ân xá / Phóng thích sớm'}
                                 </button>
                               </>
-                            ) : isChild ? (
-                              <small className="meta-line">
-                                {isInfant
-                                  ? `Trẻ nhỏ chưa thể lao động hay đối thoại — lớn lên vào Ngày #${r.child_matures_at_day ?? '?'}.`
-                                  : `Trẻ F2 chưa thể phân công lao động — trưởng thành vào Ngày #${r.child_matures_at_day ?? '?'}.`}
-                              </small>
                             ) : r.status === 'INJURED' || r.illness_state === 'CRITICAL' ? (
                               <small className="action-lock-reason">Đang điều dưỡng — tạm dừng phân công công việc cho tới khi hồi phục.</small>
                             ) : (
@@ -1669,20 +1758,22 @@ export function ActivityDossier({
                                 <small className="meta-line">{rolesCat[r.job_role]?.summary || ''}</small>
                               </>
                             )}
-                            {onOpenDialogue && !isInfant && (
+                            {onOpenDialogue && (
                               <button
                                 type="button"
-                                className="btn btn-sm resident-chat-btn"
+                                className={`btn btn-sm resident-chat-btn ${r.wants_meeting ? 'btn-primary' : ''}`.trim()}
                                 onClick={() =>
                                   onOpenDialogue({
                                     sessionType: 'RESIDENT_CHAT',
                                     targetId: r.id,
                                     portraitKey: r.portrait_key || 'mechanic',
-                                    subtitle: `${r.name} · ${isChild ? 'Thế hệ F2' : (rolesCat[r.job_role]?.name || r.job_role)}`,
+                                    subtitle: r.meeting_topic
+                                      ? `${r.name} · ${r.meeting_topic}`
+                                      : `${r.name} · ${rolesCat[r.job_role]?.name || r.job_role}`,
                                   })
                                 }
                               >
-                                Trò chuyện
+                                {r.wants_meeting ? 'Tiếp chuyện (Có việc cần gặp)' : r.chatted_today ? 'Trò chuyện lại' : 'Trò chuyện'}
                               </button>
                             )}
                           </div>

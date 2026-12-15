@@ -324,3 +324,225 @@ export async function callLlmJson<T>(
   const result = await callLlmJsonDetailed(systemPrompt, userPrompt, schema, opts);
   return result.data;
 }
+
+export interface LlmStreamResult {
+  text: string;
+  error: string | null;
+  provider: LlmProvider;
+  baseUrl: string;
+  model: string;
+}
+
+export function extractSseDeltaFromLine(provider: LlmProvider, line: string): string {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith('data:')) return '';
+  const payload = trimmed.slice(5).trim();
+  if (!payload || payload === '[DONE]') return '';
+  try {
+    const obj = JSON.parse(payload);
+    if (provider === 'gemini') {
+      const parts = obj?.candidates?.[0]?.content?.parts;
+      if (Array.isArray(parts)) {
+        return parts.map((p: any) => String(p?.text ?? '')).join('');
+      }
+      return '';
+    }
+    const deltaContent = obj?.choices?.[0]?.delta?.content;
+    if (Array.isArray(deltaContent)) return deltaContent.map((p: any) => String(p?.text ?? '')).join('');
+    if (typeof deltaContent === 'string') return deltaContent;
+    const msgContent = obj?.choices?.[0]?.message?.content;
+    if (typeof msgContent === 'string') return msgContent;
+    if (typeof obj?.choices?.[0]?.text === 'string') return obj.choices[0].text;
+    if (typeof obj?.output_text === 'string') return obj.output_text;
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * M17.2: Real SSE streaming client for both OpenAI/9Router (`stream: true`) and Gemini (`:streamGenerateContent?alt=sse`).
+ * Does NOT send `response_format: json_object` to avoid 400/422 retries on OpenAI-compatible proxies.
+ */
+export async function streamLlmText(
+  systemPrompt: string,
+  userPrompt: string,
+  onDelta: (chunk: string) => void,
+  opts?: { config?: Partial<LlmConfig>; fetchFn?: FetchLike; maxTokens?: number; temperature?: number }
+): Promise<LlmStreamResult> {
+  const cfg = readLlmConfigFromEnv(opts?.config);
+  const baseUrl = resolveLlmBaseUrl(cfg.provider, cfg.baseUrl);
+  const model = cfg.model || DEFAULT_LLM_MODELS[cfg.provider];
+  const fetchFn: FetchLike = opts?.fetchFn ?? (globalThis.fetch as FetchLike);
+
+  if (typeof fetchFn !== 'function') {
+    return { text: '', error: 'Fetch runtime không khả dụng.', provider: cfg.provider, baseUrl, model };
+  }
+  if (!baseUrl) {
+    return { text: '', error: 'Chưa cấu hình Base URL cho OpenAI-Compatible.', provider: cfg.provider, baseUrl, model };
+  }
+  if (cfg.provider !== 'openai_compatible' && !cfg.apiKey) {
+    return { text: '', error: 'Chưa có API Key.', provider: cfg.provider, baseUrl, model };
+  }
+  if (!model) {
+    return { text: '', error: 'Chưa chọn Model LLM.', provider: cfg.provider, baseUrl, model };
+  }
+
+  try {
+    const signal = AbortSignal.timeout(cfg.timeoutMs ?? 20_000);
+    let res: Response;
+
+    if (cfg.provider === 'gemini') {
+      const cleanModel = normalizeGeminiModelId(model);
+      const url = `${baseUrl}/models/${encodeURIComponent(cleanModel)}:streamGenerateContent?alt=sse`;
+      const headers: Record<string, string> = { 'content-type': 'application/json' };
+      if (cfg.apiKey) headers['x-goog-api-key'] = cfg.apiKey;
+      res = await fetchFn(url, {
+        method: 'POST',
+        headers,
+        signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          generationConfig: {
+            temperature: opts?.temperature ?? 0.72,
+            maxOutputTokens: opts?.maxTokens ?? 260,
+          },
+        }),
+      });
+    } else {
+      const url = `${baseUrl}/chat/completions`;
+      const headers: Record<string, string> = { 'content-type': 'application/json' };
+      if (cfg.apiKey) headers.authorization = `Bearer ${cfg.apiKey}`;
+      res = await fetchFn(url, {
+        method: 'POST',
+        headers,
+        signal,
+        body: JSON.stringify({
+          model,
+          stream: true,
+          temperature: opts?.temperature ?? 0.72,
+          max_tokens: opts?.maxTokens ?? 260,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+        }),
+      });
+    }
+
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      return {
+        text: '',
+        error: redactSecret(`Provider Stream HTTP ${res.status}${detail ? `: ${detail}` : ''}`, cfg.apiKey),
+        provider: cfg.provider,
+        baseUrl,
+        model,
+      };
+    }
+
+    let fullText = '';
+    const reader = res.body && typeof res.body.getReader === 'function' ? res.body.getReader() : null;
+
+    if (reader) {
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+      let sawSse = false;
+      let rawAccum = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const decoded = decoder.decode(value, { stream: true });
+        rawAccum += decoded;
+        buffer += decoded;
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() ?? '';
+        for (const line of lines) {
+          if (line.trim().startsWith('data:')) {
+            sawSse = true;
+            const piece = extractSseDeltaFromLine(cfg.provider, line);
+            if (piece) {
+              fullText += piece;
+              onDelta(piece);
+            }
+          }
+        }
+      }
+
+      if (buffer.trim().startsWith('data:')) {
+        sawSse = true;
+        const piece = extractSseDeltaFromLine(cfg.provider, buffer);
+        if (piece) {
+          fullText += piece;
+          onDelta(piece);
+        }
+      }
+
+      // If proxy ignored stream:true and returned a plain JSON body
+      if (!sawSse && rawAccum.trim()) {
+        if (cfg.provider === 'gemini') {
+          try {
+            const parsed = JSON.parse(rawAccum);
+            const txt = String(parsed?.candidates?.[0]?.content?.parts?.[0]?.text ?? '');
+            if (txt) {
+              fullText = txt;
+              onDelta(txt);
+            }
+          } catch {
+            // ignore
+          }
+        } else {
+          try {
+            const txt = parseOpenAiLikeResponse(rawAccum).content;
+            if (txt) {
+              fullText = txt;
+              onDelta(txt);
+            }
+          } catch {
+            // ignore
+          }
+        }
+      }
+    } else {
+      const rawText = await res.text();
+      if (rawText.includes('data:')) {
+        for (const line of rawText.split(/\r?\n/)) {
+          const piece = extractSseDeltaFromLine(cfg.provider, line);
+          if (piece) {
+            fullText += piece;
+            onDelta(piece);
+          }
+        }
+      } else if (cfg.provider === 'gemini') {
+        const parsed = JSON.parse(rawText);
+        const txt = String(parsed?.candidates?.[0]?.content?.parts?.[0]?.text ?? '');
+        if (txt) {
+          fullText = txt;
+          onDelta(txt);
+        }
+      } else {
+        const txt = parseOpenAiLikeResponse(rawText).content;
+        if (txt) {
+          fullText = txt;
+          onDelta(txt);
+        }
+      }
+    }
+
+    fullText = fullText.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+    if (!fullText) {
+      return { text: '', error: 'Provider stream trả phản hồi rỗng.', provider: cfg.provider, baseUrl, model };
+    }
+    return { text: fullText, error: null, provider: cfg.provider, baseUrl, model };
+  } catch (error: any) {
+    return {
+      text: '',
+      error: redactSecret(String(error?.message || error), cfg.apiKey),
+      provider: cfg.provider,
+      baseUrl,
+      model,
+    };
+  }
+}
