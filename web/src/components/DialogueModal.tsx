@@ -211,8 +211,14 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
   };
 
   const handleDismiss = () => {
-    if (session && !isClosed && turnsUsed > 0 && !closing) {
-      // Auto-summarize into memory silently when closing an active conversation
+    const keepOpenOnDismiss =
+      session?.session_type === 'NPC_NEGOTIATION' ||
+      session?.session_type === 'ULTIMATUM_NEGOTIATION' ||
+      session?.session_type === 'CONFLICT_NEGOTIATION' ||
+      session?.session_type === 'CASE_INTERROGATION';
+
+    if (session && !isClosed && turnsUsed > 0 && !closing && !keepOpenOnDismiss) {
+      // Auto-summarize casual resident/scavenger chat into memory when closing
       void apiRequest(`/api/actions/dialogue/${session.id}/close`, {
         method: 'POST',
         body: {},
@@ -221,6 +227,9 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
         .catch(() => {
           /* ignore background close failure */
         });
+    } else if (session && (turnsUsed > 0 || session?.active_offer?.negotiated)) {
+      // Keep active negotiation/interrogation session OPEN so reopening resumes it, and sync outer PriorityDesk state
+      void onRefresh(true);
     }
     onClose();
   };

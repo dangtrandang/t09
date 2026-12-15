@@ -156,9 +156,9 @@ function detectNpcWalkout(userMessage: string): boolean {
   return /đuổi đi|đuổi thẳng|cút đi|cút khỏi|biến đi|không mua|không đổi|không giao dịch|hủy kèo|bỏ kèo|dẹp đi|đóng sóng|khỏi đổi/.test(msg);
 }
 
-function detectNpcApologyOrGoodwill(userMessage: string): boolean {
+function detectNpcApology(userMessage: string): boolean {
   const msg = userMessage.toLowerCase();
-  return /xin lỗi|làm hòa|bỏ qua|hiểu lầm|hợp tác lại|sòng phẳng|giữ lời|cảm ơn|thông cảm|tử tế|nhận lỗi/.test(msg);
+  return /xin lỗi|làm hòa|nhận lỗi|bỏ qua cho|hiểu lầm/.test(msg);
 }
 
 export type DialogueSessionType =
@@ -932,7 +932,7 @@ function precomputeNpcBargain(
   const offerDef = npcDef?.offers?.find((o: any) => o.id === row.offer_id);
   if (!offerDef?.give || !offerDef?.receive) return empty;
 
-  const msg = userMessage.toLowerCase();
+  const msg = userMessage.toLowerCase().replace(/trạm\s*0?9/g, '');
   const origGive = { ...(offerDef.give as Record<string, number>) };
   const origReceive = { ...(offerDef.receive as Record<string, number>) };
   const origEntries = Object.entries(origGive).filter(([, q]) => Number(q) > 0);
@@ -940,17 +940,18 @@ function precomputeNpcBargain(
   const origKeys = new Set(origEntries.map(([k]) => k));
   const totalOrigQty = origEntries.reduce((s, [, q]) => s + Number(q), 0);
 
-  // Detect if player is demanding MORE received items (e.g. "không, phải 3 cell", "thêm 1", "tăng lên 3")
+  const wantsDiscount = /bớt|giảm|hạ giá|rẻ hơn|đắt|mắc|ít hơn|1 món|ưu đãi/.test(msg);
+  const wantsSwap = /đổi bằng|thay bằng|trả bằng|không có|hết|thay thế|món khác|vật tư khác|tương đương/.test(msg);
+
+  // Only detect demanding MORE received items when player is NOT asking for a discount
   const primaryRecv = origRecvEntries[0];
-  const requestedNumMatch = msg.match(/\b(\d+)\b/);
+  const requestedNumMatch = msg.match(/(?:phải|đủ|lên|thêm)\s*(\d+)\b/);
   const requestedNum = requestedNumMatch ? Number(requestedNumMatch[1]) : null;
   const wantsMoreReceive =
+    !wantsDiscount &&
     Boolean(primaryRecv) &&
-    ((requestedNum !== null && requestedNum > Number(primaryRecv[1]) && /cell|pin|linh kiện|thép|thuốc|bản đồ|băng|nước|đồ hộp|cà phê|thảo dược|phải|thêm|lên|đủ/.test(msg)) ||
+    ((requestedNum !== null && requestedNum > Number(primaryRecv[1])) ||
       /thêm 1|tăng thêm|giao thêm|nhận thêm|nhiều hơn/.test(msg));
-
-  const wantsDiscount = /bớt|giảm|hạ|rẻ|đắt|mắc|chút|ít hơn|1 món|ưu đãi|sòng phẳng|hợp tác|giữ lời|nể/.test(msg);
-  const wantsSwap = /đổi bằng|thay bằng|trả bằng|không có|hết|thay thế|món khác|vật tư khác|tương đương/.test(msg);
   if (!wantsMoreReceive && !wantsDiscount && !wantsSwap && currentPersuasion < 10) {
     return empty;
   }
@@ -1188,7 +1189,11 @@ function commitDialogueTurn(
       nextEffectApplied = 1;
     } else if (fresh.session_type === 'NPC_NEGOTIATION') {
       const isWalkout = detectNpcWalkout(cleanMsg) || nextPersuasion <= -12;
-      const isApology = !isWalkout && detectNpcApologyOrGoodwill(cleanMsg);
+      const npcStateBefore = db.db
+        .prepare('SELECT trust_score, attitude FROM external_npcs WHERE npc_id=? AND world_id=?')
+        .get(fresh.target_id, worldId) as any;
+      const isCurrentlyHostile = Number(npcStateBefore?.trust_score ?? 0) <= -25 || npcStateBefore?.attitude === 'HOSTILE';
+      const isHostileApology = !isWalkout && isCurrentlyHostile && detectNpcApology(cleanMsg);
 
       if (isWalkout) {
         const activeOfferRow = resolveNpcOfferRow(db, worldId, fresh.target_id, fresh.context_ref_id ?? null);
@@ -1253,6 +1258,7 @@ function commitDialogueTurn(
             );
           bargainApplied = true;
           bargainNote = bargain.note;
+          effectSummary = `Kèo mới đã lưu: ${bargain.note} (Tin cậy sẽ cộng khi hoàn tất giao dịch)`;
           addExternalNpcMemory(
             db,
             worldId,
@@ -1262,29 +1268,24 @@ function commitDialogueTurn(
           );
           db.db
             .prepare("INSERT INTO dialogue_messages(session_id, world_id, sender, content, created_at_utc_ms) VALUES(?,?,'SYSTEM',?,?)")
-            .run(sessionId, worldId, `Kèo đã được cập nhật: ${bargain.note}. Bạn có thể bấm "Chốt kèo mới" ngay bên dưới!`, nowUtcMs + 2);
+            .run(sessionId, worldId, `Kèo đã được cập nhật: ${bargain.note}. Bạn có thể bấm "Chốt kèo mới" ngay bên dưới hoặc chốt ngoài Khay Việc Cần Ký.`, nowUtcMs + 2);
         }
-        if (!nextEffectApplied && (isApology || Math.abs(nextPersuasion) >= 10 || bargain.applied)) {
-          const npcDelta = isApology ? 5 : nextPersuasion >= 0 || bargain.applied ? 3 : -3;
+        // Only grant dialogue trust on explicit apology when NPC is currently HOSTILE (no free trust before trade completes!)
+        if (!nextEffectApplied && isHostileApology) {
+          const npcDelta = 5;
           db.db
             .prepare("UPDATE external_npcs SET trust_score=MAX(-100, MIN(100, trust_score+?)), attitude=CASE WHEN trust_score+? <= -25 THEN 'HOSTILE' WHEN trust_score+? >= 25 THEN 'FRIENDLY' ELSE 'NEUTRAL' END, updated_at_utc_ms=? WHERE npc_id=? AND world_id=?")
             .run(npcDelta, npcDelta, npcDelta, nowUtcMs, fresh.target_id, worldId);
-          if (isApology) {
-            addExternalNpcMemory(
-              db,
-              worldId,
-              fresh.target_id,
-              `Ngày #${survivalDay}: Trạm trưởng chủ động thiện chí / xin lỗi, quan hệ dịu lại (+${npcDelta} Tin cậy).`,
-              nowUtcMs,
-            );
-          }
+          addExternalNpcMemory(
+            db,
+            worldId,
+            fresh.target_id,
+            `Ngày #${survivalDay}: Trạm trưởng chủ động xin lỗi, quan hệ dịu lại (+${npcDelta} Tin cậy).`,
+            nowUtcMs,
+          );
           statEffectApplied = true;
           appliedDelta = npcDelta;
-          effectSummary = bargain.applied
-            ? `${bargain.note} · Tin cậy NPC ${npcDelta > 0 ? `+${npcDelta}` : npcDelta}`
-            : isApology
-              ? `Hàn gắn quan hệ: Tin cậy NPC +${npcDelta}`
-              : `Tin cậy NPC ${npcDelta > 0 ? `+${npcDelta}` : npcDelta}`;
+          effectSummary = `Hàn gắn quan hệ: Tin cậy NPC +${npcDelta}`;
           nextEffectApplied = 1;
         }
       }
