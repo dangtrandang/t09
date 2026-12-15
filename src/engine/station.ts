@@ -288,6 +288,80 @@ export function normalizeGearSlot(slot:string):'weapon'|'helmet'|'armor'|'boots'
 }
 export function equipGear(db:GameDatabase,worldId:string,scavengerId:string,gearId:string,nowUtcMs:number){return db.transaction(()=>{const g=db.db.prepare('SELECT * FROM gear_items WHERE id=? AND world_id=?').get(gearId,worldId) as any;if(!g||g.durability<=0)throw new Error('Gear unavailable or broken');const normSlot=normalizeGearSlot(g.slot);if(g.slot!==normSlot)db.db.prepare('UPDATE gear_items SET slot=? WHERE id=?').run(normSlot,gearId);db.db.prepare("UPDATE gear_items SET is_equipped_by=NULL WHERE world_id=? AND is_equipped_by=? AND (LOWER(slot)=? OR (?='accessory' AND LOWER(slot)='utility'))").run(worldId,scavengerId,normSlot,normSlot);db.db.prepare('UPDATE gear_items SET is_equipped_by=?, slot=? WHERE id=?').run(scavengerId,normSlot,gearId);log(db,worldId,'GEAR_EQUIPPED',nowUtcMs,`Equipped ${gearId}`,{scavengerId,gearId,slot:normSlot});return {gearId,slot:normSlot};});}
 export function unequipGear(db:GameDatabase,worldId:string,scavengerId:string,gearId:string,nowUtcMs:number){return db.transaction(()=>{const res=db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE id=? AND world_id=? AND is_equipped_by=?').run(gearId,worldId,scavengerId);if(!res.changes)throw new Error('Gear is not equipped by this Scavenger');log(db,worldId,'GEAR_UNEQUIPPED',nowUtcMs,`Unequipped ${gearId}`,{scavengerId,gearId});return {gearId,equipped:false};});}
+const GEAR_RARITY_SCORE:Record<string,number>={LEGENDARY:40,EPIC:28,RARE:18,UNCOMMON:10,COMMON:0};
+function scoreGearForQuickEquip(g:any):number{
+ const dur=Number(g?.durability??0);
+ if(dur<=0)return -1;
+ const maxDur=Math.max(1,Number(g?.max_durability??dur));
+ let aff:Record<string,unknown>={};
+ try{aff=typeof g.affixes_json==='string'?JSON.parse(g.affixes_json||'{}'):(g.affixes_json||{});}catch{aff={};}
+ let statScore=0;
+ for(const [k,v] of Object.entries(aff)){
+  const n=Number(v??0);
+  if(!Number.isFinite(n))continue;
+  if(k==='combat_power')statScore+=n*3;
+  else if(k==='evasion'||k==='rad_resist')statScore+=n*2;
+  else if(k==='hp_bonus'||k==='stamina_bonus')statScore+=n*0.5;
+  else statScore+=n*1.5;
+ }
+ const rarScore=GEAR_RARITY_SCORE[String(g?.rarity||'COMMON').toUpperCase()]??0;
+ return statScore+rarScore+(dur/maxDur)*4;
+}
+export function quickEquipBestGear(db:GameDatabase,worldId:string,scavengerId:string,nowUtcMs:number){
+ return db.transaction(()=>{
+  const scav=db.db.prepare('SELECT id,name,status,hp FROM scavengers WHERE id=? AND world_id=?').get(scavengerId,worldId) as any;
+  if(!scav)throw new Error('Unknown Scavenger');
+  if(scav.status!=='IDLE'||Number(scav.hp)<=0)throw new Error('Scavenger must be IDLE to equip gear');
+  const equippedRows=db.db.prepare('SELECT * FROM gear_items WHERE world_id=? AND is_equipped_by=?').all(worldId,scavengerId) as any[];
+  const warehouseRows=db.db.prepare('SELECT * FROM gear_items WHERE world_id=? AND is_equipped_by IS NULL AND durability>0').all(worldId) as any[];
+  const bySlotCur=new Map<string,any>();
+  for(const g of equippedRows)bySlotCur.set(normalizeGearSlot(g.slot),g);
+  const bySlotPool=new Map<string,any[]>();
+  for(const g of warehouseRows){
+   const slot=normalizeGearSlot(g.slot);
+   const list=bySlotPool.get(slot)??[];
+   list.push(g);
+   bySlotPool.set(slot,list);
+  }
+  const slots:Array<'weapon'|'helmet'|'armor'|'boots'|'accessory'>=['weapon','helmet','armor','boots','accessory'];
+  const equipped:Array<{slot:string;gearId:string;name:string;replacedId:string|null}>=[];
+  for(const slot of slots){
+   const pool=bySlotPool.get(slot);
+   if(!pool||pool.length===0)continue;
+   pool.sort((a,b)=>scoreGearForQuickEquip(b)-scoreGearForQuickEquip(a));
+   const best=pool[0];
+   const cur=bySlotCur.get(slot)??null;
+   const bestScore=scoreGearForQuickEquip(best);
+   const curScore=cur?scoreGearForQuickEquip(cur):-1;
+   if(!cur||Number(cur.durability)<=0||bestScore>curScore){
+    if(cur)db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE id=? AND world_id=?').run(cur.id,worldId);
+    db.db.prepare('UPDATE gear_items SET is_equipped_by=?, slot=? WHERE id=? AND world_id=?').run(scavengerId,slot,best.id,worldId);
+    equipped.push({slot,gearId:best.id,name:best.name,replacedId:cur?.id??null});
+   }
+  }
+  if(equipped.length===0){
+   return {scavengerId,equippedCount:0,equipped:[],banner_message:`${scav.name} đã mang bộ trang bị tốt nhất hiện có trong kho.`};
+  }
+  const msg=`Đã mặc nhanh ${equipped.length} trang bị tốt nhất cho ${scav.name}.`;
+  log(db,worldId,'GEAR_QUICK_EQUIPPED',nowUtcMs,msg,{scavengerId,equippedCount:equipped.length,equipped},{equippedCount:equipped.length,telegraph_esp32:msg});
+  return {scavengerId,equippedCount:equipped.length,equipped,banner_message:msg};
+ });
+}
+export function unequipAllGear(db:GameDatabase,worldId:string,scavengerId:string,nowUtcMs:number){
+ return db.transaction(()=>{
+  const scav=db.db.prepare('SELECT id,name,status,hp FROM scavengers WHERE id=? AND world_id=?').get(scavengerId,worldId) as any;
+  if(!scav)throw new Error('Unknown Scavenger');
+  if(scav.status!=='IDLE'||Number(scav.hp)<=0)throw new Error('Scavenger must be IDLE to unequip gear');
+  const equippedRows=db.db.prepare('SELECT id,name FROM gear_items WHERE world_id=? AND is_equipped_by=?').all(worldId,scavengerId) as any[];
+  if(equippedRows.length===0){
+   return {scavengerId,unequippedCount:0,banner_message:`${scav.name} hiện không mang trang bị nào.`};
+  }
+  db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE world_id=? AND is_equipped_by=?').run(worldId,scavengerId);
+  const msg=`Đã tháo nhanh ${equippedRows.length} trang bị của ${scav.name} về kho Trạm 09.`;
+  log(db,worldId,'GEAR_UNEQUIPPED_ALL',nowUtcMs,msg,{scavengerId,unequippedCount:equippedRows.length,gearIds:equippedRows.map(g=>g.id)},{unequippedCount:equippedRows.length,telegraph_esp32:msg});
+  return {scavengerId,unequippedCount:equippedRows.length,banner_message:msg};
+ });
+}
 export function healScavenger(db:GameDatabase,worldId:string,scavengerId:string,itemId:string,nowUtcMs:number){
  const item=itemConfig[itemId];const eff=item?.effects;
  if(!eff||(eff.hp===undefined&&eff.stamina===undefined&&eff.radiation===undefined&&eff.morale===undefined))throw new Error('Item has no recovery effects');

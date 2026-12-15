@@ -29,13 +29,13 @@ describe('M11 UX, WebP assets, HTTP compression/cache, solar_grid defense_max & 
     db = undefined as any;
   });
 
-  it('stores all 74 sketches as WebP under 5.0 MB and eliminates 404 cascade in resolver', () => {
+  it('stores all 76 sketches (74 WebP + 2 tactical maps) under 7.5 MB and eliminates 404 cascade in resolver', () => {
     const dir = path.resolve('web/public/assets/sketches');
     const images = walkFiles(dir).filter(f => !f.endsWith('.gitkeep'));
-    expect(images.length).toBe(74);
-    expect(images.every(f => f.endsWith('.webp'))).toBe(true);
+    expect(images.length).toBe(76);
+    expect(images.every(f => f.endsWith('.webp') || f.endsWith('.jpg'))).toBe(true);
     const totalBytes = images.reduce((sum, f) => sum + fs.statSync(f).size, 0);
-    expect(totalBytes).toBeLessThan(5.0 * 1024 * 1024);
+    expect(totalBytes).toBeLessThan(7.5 * 1024 * 1024);
 
     expect(getSketchCandidates('residents', 'elder_male')).toEqual(['/assets/sketches/residents/elder_male.webp']);
     expect(getSketchCandidates('residents', 'elder_female')).toEqual(['/assets/sketches/residents/elder_female.webp']);

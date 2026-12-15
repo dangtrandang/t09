@@ -46,14 +46,6 @@ const GROUP_META: Record<PerceptionGroupId, { name: string; subtitle: string }> 
 };
 
 export const ALLOWED_COMMANDER_PORTRAITS = [
-  'command_desk',
-  'scav-cautious',
-  'scav-pragmatic',
-  'mechanic',
-  'night_guard',
-  'electrician',
-  'field_medic',
-  'courier',
   'diverse_01',
   'diverse_02',
   'diverse_03',
@@ -64,7 +56,49 @@ export const ALLOWED_COMMANDER_PORTRAITS = [
   'diverse_08',
   'diverse_09',
   'diverse_10',
+  'scav-cautious',
+  'scav-pragmatic',
+  'mechanic',
+  'night_guard',
+  'electrician',
+  'field_medic',
+  'courier',
 ] as const;
+
+const COMMANDER_SURNAMES = ['Trần', 'Nguyễn', 'Lê', 'Phạm', 'Hoàng', 'Vũ', 'Đặng', 'Bùi', 'Đỗ', 'Phan', 'Ngô', 'Trương', 'Hồ', 'Lý'];
+const COMMANDER_MIDDLES = ['Hải', 'Minh', 'Quốc', 'Thùy', 'Gia', 'Hoàng', 'Lan', 'Nhật', 'Khánh', 'Đức', 'Quang', 'Thảo', 'Thành', 'Thanh'];
+const COMMANDER_GIVENS = ['Đăng', 'Khuê', 'Bảo', 'Dương', 'Huy', 'Nam', 'Anh', 'Minh', 'Linh', 'Khải', 'Vy', 'Đạt', 'Châu', 'Kiên', 'Phương', 'Tuấn'];
+
+function hashStr(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+export function generateRandomCommanderName(seed: string): string {
+  const h1 = hashStr(`${seed}:s`);
+  const h2 = hashStr(`${seed}:m`);
+  const h3 = hashStr(`${seed}:g`);
+  const sur = COMMANDER_SURNAMES[h1 % COMMANDER_SURNAMES.length];
+  const mid = COMMANDER_MIDDLES[h2 % COMMANDER_MIDDLES.length];
+  let giv = COMMANDER_GIVENS[h3 % COMMANDER_GIVENS.length];
+  if (giv === mid) giv = COMMANDER_GIVENS[(h3 + 1) % COMMANDER_GIVENS.length];
+  return `${sur} ${mid} ${giv}`;
+}
+
+export function pickDefaultCommanderPortrait(seed: string): string {
+  const h = hashStr(`${seed}:portrait`);
+  return ALLOWED_COMMANDER_PORTRAITS[h % ALLOWED_COMMANDER_PORTRAITS.length];
+}
+
+function isPlaceholderCommanderName(name: string): boolean {
+  const clean = name.trim();
+  if (!clean) return true;
+  return /^(Chỉ huy Trạm 09|Trạm trưởng Trạm 09|Trạm trưởng Kế nhiệm #\d+)$/i.test(clean);
+}
 
 function clamp(n: number, min = 0, max = 100): number {
   return Math.max(min, Math.min(max, Math.round(n)));
@@ -759,13 +793,33 @@ export function getSurvivalDay(db: GameDatabase, worldId: string, simNowUtcMs: n
 
 export function getCommanderIdentity(db: GameDatabase, worldId: string, simNowUtcMs: number): CommanderIdentity {
   const row = db.db
-    .prepare('SELECT commander_name, commander_portrait_key, dynasty_number, started_at_utc_ms, station_status, unrest FROM worlds WHERE id=?')
+    .prepare('SELECT world_seed, commander_name, commander_portrait_key, dynasty_number, started_at_utc_ms, station_status, unrest FROM worlds WHERE id=?')
     .get(worldId) as any;
   const { startedAtUtcMs, survivalDay } = getSurvivalDay(db, worldId, simNowUtcMs);
+  const dynastyNumber = Math.max(1, Number(row?.dynasty_number ?? 1));
+  const seedKey = `${row?.world_seed || worldId}:d${dynastyNumber}`;
+  let commanderName = String(row?.commander_name || '').trim();
+  let portraitKey = String(row?.commander_portrait_key || '').trim();
+  let dirty = false;
+
+  if (isPlaceholderCommanderName(commanderName)) {
+    commanderName = generateRandomCommanderName(seedKey);
+    dirty = true;
+  }
+  if (!portraitKey || !(ALLOWED_COMMANDER_PORTRAITS as readonly string[]).includes(portraitKey)) {
+    portraitKey = pickDefaultCommanderPortrait(seedKey);
+    dirty = true;
+  }
+  if (dirty && row) {
+    db.db
+      .prepare('UPDATE worlds SET commander_name=?, commander_portrait_key=? WHERE id=?')
+      .run(commanderName, portraitKey, worldId);
+  }
+
   return {
-    commander_name: String(row?.commander_name || 'Chỉ huy Trạm 09'),
-    commander_portrait_key: String(row?.commander_portrait_key || 'command_desk'),
-    dynasty_number: Math.max(1, Number(row?.dynasty_number ?? 1)),
+    commander_name: commanderName,
+    commander_portrait_key: portraitKey,
+    dynasty_number: dynastyNumber,
     started_at_utc_ms: startedAtUtcMs,
     survival_day: survivalDay,
     station_status: row?.station_status === 'FALLEN' ? 'FALLEN' : 'ACTIVE',
@@ -779,18 +833,24 @@ export function updateCommanderIdentity(
   input: { commander_name?: string; commander_portrait_key?: string },
 ): CommanderIdentity {
   const current = db.db
-    .prepare('SELECT commander_name, commander_portrait_key, last_advanced_at_utc_ms FROM worlds WHERE id=?')
+    .prepare('SELECT world_seed, dynasty_number, commander_name, commander_portrait_key, last_advanced_at_utc_ms FROM worlds WHERE id=?')
     .get(worldId) as any;
   if (!current) throw new Error(`Unknown world ${worldId}`);
+  const seedKey = `${current.world_seed || worldId}:d${Math.max(1, Number(current.dynasty_number ?? 1))}`;
+  const fallbackName = generateRandomCommanderName(seedKey);
+  const fallbackPortrait = pickDefaultCommanderPortrait(seedKey);
   const nextName =
     input.commander_name !== undefined
-      ? String(input.commander_name).trim().slice(0, 48) || 'Chỉ huy Trạm 09'
-      : String(current.commander_name || 'Chỉ huy Trạm 09');
+      ? String(input.commander_name).trim().slice(0, 48) || fallbackName
+      : String(current.commander_name || fallbackName);
+  const curPortrait = (ALLOWED_COMMANDER_PORTRAITS as readonly string[]).includes(String(current.commander_portrait_key || ''))
+    ? String(current.commander_portrait_key)
+    : fallbackPortrait;
   const nextPortrait =
     input.commander_portrait_key !== undefined &&
     (ALLOWED_COMMANDER_PORTRAITS as readonly string[]).includes(input.commander_portrait_key)
       ? input.commander_portrait_key
-      : String(current.commander_portrait_key || 'command_desk');
+      : curPortrait;
   db.db
     .prepare('UPDATE worlds SET commander_name=?, commander_portrait_key=? WHERE id=?')
     .run(nextName, nextPortrait, worldId);

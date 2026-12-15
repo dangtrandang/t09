@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { SketchFrame } from './SketchFrame';
+import { resolvePortraitUrl } from '../assets/resolver';
 import { LEADERSHIP_LABELS, formatDayClock } from '../lib/i18n';
 
 interface ChroniclePanelProps {
@@ -29,14 +30,6 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 const PORTRAIT_LABELS: Record<string, string> = {
-  command_desk: 'Bàn Chỉ Huy (Mặc định)',
-  'scav-cautious': 'Mai An',
-  'scav-pragmatic': 'Trọng',
-  mechanic: 'Thợ máy',
-  night_guard: 'Bảo vệ đêm',
-  electrician: 'Thợ điện',
-  field_medic: 'Y tá dã chiến',
-  courier: 'Giao liên',
   diverse_01: 'Chân dung 01',
   diverse_02: 'Chân dung 02',
   diverse_03: 'Chân dung 03',
@@ -47,7 +40,26 @@ const PORTRAIT_LABELS: Record<string, string> = {
   diverse_08: 'Chân dung 08',
   diverse_09: 'Chân dung 09',
   diverse_10: 'Chân dung 10',
+  'scav-cautious': 'Mai An',
+  'scav-pragmatic': 'Trọng',
+  mechanic: 'Thợ máy',
+  night_guard: 'Bảo vệ đêm',
+  electrician: 'Thợ điện',
+  field_medic: 'Y tá dã chiến',
+  courier: 'Giao liên',
 };
+
+const RANDOM_SURNAMES = ['Trần', 'Nguyễn', 'Lê', 'Phạm', 'Hoàng', 'Vũ', 'Đặng', 'Bùi', 'Đỗ', 'Phan', 'Ngô', 'Trương', 'Hồ', 'Lý'];
+const RANDOM_MIDDLES = ['Hải', 'Minh', 'Quốc', 'Thùy', 'Gia', 'Hoàng', 'Lan', 'Nhật', 'Khánh', 'Đức', 'Quang', 'Thảo', 'Thành', 'Thanh'];
+const RANDOM_GIVENS = ['Đăng', 'Khuê', 'Bảo', 'Dương', 'Huy', 'Nam', 'Anh', 'Minh', 'Linh', 'Khải', 'Vy', 'Đạt', 'Châu', 'Kiên', 'Phương', 'Tuấn'];
+
+function rollRandomCommanderName(): string {
+  const s = RANDOM_SURNAMES[Math.floor(Math.random() * RANDOM_SURNAMES.length)];
+  const m = RANDOM_MIDDLES[Math.floor(Math.random() * RANDOM_MIDDLES.length)];
+  let g = RANDOM_GIVENS[Math.floor(Math.random() * RANDOM_GIVENS.length)];
+  if (g === m) g = RANDOM_GIVENS[(RANDOM_GIVENS.indexOf(g) + 1) % RANDOM_GIVENS.length];
+  return `${s} ${m} ${g}`;
+}
 
 export function ChroniclePanel({ data, busyKey, onAction }: ChroniclePanelProps) {
   const identity = data.commander_identity ?? {
@@ -60,11 +72,16 @@ export function ChroniclePanel({ data, busyKey, onAction }: ChroniclePanelProps)
   const perceptions: any[] = data.commander_perceptions ?? [];
   const chronicle = data.captain_chronicle ?? { entries: [], stats: {} };
   const stats = chronicle.stats ?? {};
-  const portraits: string[] = data.commander_portraits ?? Object.keys(PORTRAIT_LABELS);
+  const rawPortraits: string[] = data.commander_portraits ?? Object.keys(PORTRAIT_LABELS);
+  const portraits: string[] = rawPortraits.filter((pk) => pk && pk !== 'command_desk');
+  const defaultPortrait = portraits[0] || 'diverse_01';
 
   const [editingProfile, setEditingProfile] = useState(false);
-  const [nameInput, setNameInput] = useState(String(identity.commander_name || 'Chỉ huy Trạm 09'));
-  const [portraitInput, setPortraitInput] = useState(String(identity.commander_portrait_key || 'command_desk'));
+  const [nameInput, setNameInput] = useState(String(identity.commander_name || ''));
+  const [portraitInput, setPortraitInput] = useState(() => {
+    const k = String(identity.commander_portrait_key || '');
+    return portraits.includes(k) ? k : defaultPortrait;
+  });
   const [catFilter, setCatFilter] = useState<string>('ALL');
   const [toggledDays, setToggledDays] = useState<Record<number, boolean>>({});
 
@@ -94,8 +111,8 @@ export function ChroniclePanel({ data, busyKey, onAction }: ChroniclePanelProps)
     setToggledDays((prev) => ({ ...prev, [day]: !currentlyExpanded }));
   };
 
-  const portraitKey = String(identity.commander_portrait_key || 'command_desk');
-  const portraitCategory = portraitKey === 'command_desk' ? 'station' : 'scavengers';
+  const rawPortraitKey = String(identity.commander_portrait_key || '');
+  const portraitKey = portraits.includes(rawPortraitKey) ? rawPortraitKey : defaultPortrait;
 
   const saveIdentity = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,11 +133,11 @@ export function ChroniclePanel({ data, busyKey, onAction }: ChroniclePanelProps)
         <div className="chronicle-hero-top">
           <div className="chronicle-commander-media">
             <SketchFrame
-              category={portraitCategory}
-              id={portraitKey}
-              label={identity.commander_name}
+              category="scavengers"
+              id={editingProfile ? portraitInput : portraitKey}
+              title={identity.commander_name}
               className="chronicle-portrait-frame"
-              eager
+              compact
             />
           </div>
           <div className="chronicle-commander-info">
@@ -148,8 +165,8 @@ export function ChroniclePanel({ data, busyKey, onAction }: ChroniclePanelProps)
                 type="button"
                 className="btn btn-sm"
                 onClick={() => {
-                  setNameInput(String(identity.commander_name || 'Chỉ huy Trạm 09'));
-                  setPortraitInput(String(identity.commander_portrait_key || 'command_desk'));
+                  setNameInput(String(identity.commander_name || rollRandomCommanderName()));
+                  setPortraitInput(portraitKey);
                   setEditingProfile((v) => !v);
                 }}
               >
@@ -161,9 +178,11 @@ export function ChroniclePanel({ data, busyKey, onAction }: ChroniclePanelProps)
 
         {editingProfile && (
           <form className="commander-edit-form" onSubmit={(e) => void saveIdentity(e)}>
-            <div className="commander-edit-row">
+            <div className="commander-name-field">
               <label className="field-label" htmlFor="commander-name-input">
                 Danh xưng Trạm trưởng
+              </label>
+              <div className="commander-name-input-row">
                 <input
                   id="commander-name-input"
                   className="field-input"
@@ -173,24 +192,55 @@ export function ChroniclePanel({ data, busyKey, onAction }: ChroniclePanelProps)
                   placeholder="Nhập tên Trạm trưởng..."
                   required
                 />
-              </label>
-              <label className="field-label" htmlFor="commander-portrait-select">
-                Chân dung lưu trữ
-                <select
-                  id="commander-portrait-select"
-                  className="field-select"
-                  value={portraitInput}
-                  onChange={(e) => setPortraitInput(e.target.value)}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  title="Tạo ngẫu nhiên một tên Trạm trưởng mới"
+                  onClick={() => setNameInput(rollRandomCommanderName())}
                 >
-                  {portraits.map((pk) => (
-                    <option key={pk} value={pk}>
-                      {PORTRAIT_LABELS[pk] || pk}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  🎲 Tên ngẫu nhiên
+                </button>
+              </div>
             </div>
-            <div className="inline-actions">
+
+            <div className="commander-portrait-field">
+              <div className="commander-portrait-head">
+                <span className="field-label">Chọn chân dung Trạm trưởng ({portraits.length})</span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    const others = portraits.filter((p) => p !== portraitInput);
+                    const pool = others.length > 0 ? others : portraits;
+                    setPortraitInput(pool[Math.floor(Math.random() * pool.length)] || defaultPortrait);
+                  }}
+                >
+                  🎲 Ảnh ngẫu nhiên
+                </button>
+              </div>
+              <div className="commander-portrait-grid" role="radiogroup" aria-label="Danh sách chân dung Trạm trưởng">
+                {portraits.map((pk) => {
+                  const selected = portraitInput === pk;
+                  const label = PORTRAIT_LABELS[pk] || pk;
+                  return (
+                    <button
+                      key={pk}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      className={`commander-portrait-option ${selected ? 'is-selected' : ''}`}
+                      title={label}
+                      onClick={() => setPortraitInput(pk)}
+                    >
+                      <img src={resolvePortraitUrl(pk)} alt={label} loading="lazy" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="inline-actions commander-edit-actions">
               <button type="submit" className="btn btn-primary btn-sm" disabled={busyKey === 'commander-identity'}>
                 {busyKey === 'commander-identity' ? 'Đang lưu...' : 'Lưu hồ sơ Trạm trưởng'}
               </button>

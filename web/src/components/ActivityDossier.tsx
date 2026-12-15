@@ -50,15 +50,65 @@ interface ActivityDossierProps {
 }
 
 const ZONE_MAP_COORDS: Record<string, { x: number; y: number }> = {
-  old_tenement: { x: 22, y: 30 },
-  abandoned_market: { x: 45, y: 24 },
-  field_hospital: { x: 30, y: 55 },
+  old_tenement: { x: 19, y: 27 },
+  abandoned_market: { x: 44, y: 31 },
+  field_hospital: { x: 33, y: 53 },
   power_substation: { x: 64, y: 38 },
-  flooded_metro: { x: 48, y: 70 },
-  container_port: { x: 78, y: 58 },
-  research_lab: { x: 18, y: 78 },
-  broadcast_tower: { x: 80, y: 22 },
+  flooded_metro: { x: 50, y: 73 },
+  container_port: { x: 80, y: 60 },
+  research_lab: { x: 16, y: 78 },
+  broadcast_tower: { x: 79, y: 18 },
 };
+
+const STATION_ROOM_PINS: Array<{
+  id: string;
+  shortLabel: string;
+  x: number;
+  y: number;
+}> = [
+  { id: 'bunker_fortification', shortLabel: 'Cửa Hầm', x: 18, y: 27 },
+  { id: 'solar_grid', shortLabel: 'Lưới Pin', x: 47, y: 27 },
+  { id: 'radio_station', shortLabel: 'Đài Radio', x: 84, y: 27 },
+  { id: 'workbench', shortLabel: 'Bàn Chế Tạo', x: 18, y: 55 },
+  { id: 'command_core', shortLabel: 'Chỉ Huy', x: 39, y: 55 },
+  { id: 'medical_bay', shortLabel: 'Trạm Xá', x: 61, y: 55 },
+  { id: 'living_quarters', shortLabel: 'Khu Dân Cư', x: 82, y: 55 },
+  { id: 'water_purifier', shortLabel: 'Lọc Nước', x: 18, y: 81 },
+  { id: 'hydroponic_garden', shortLabel: 'Thủy Canh', x: 39, y: 81 },
+  { id: 'storage_depot', shortLabel: 'Kho Dự Trữ', x: 61, y: 81 },
+  { id: 'barracks', shortLabel: 'Doanh Trại', x: 82, y: 81 },
+];
+
+const GEAR_RARITY_SCORE_CLIENT: Record<string, number> = {
+  LEGENDARY: 40,
+  EPIC: 28,
+  RARE: 18,
+  UNCOMMON: 10,
+  COMMON: 0,
+};
+
+function scoreGearClient(g: any): number {
+  const dur = Number(g?.durability ?? 0);
+  if (dur <= 0) return -1;
+  const maxDur = Math.max(1, Number(g?.max_durability ?? dur));
+  let aff: Record<string, unknown> = {};
+  try {
+    aff = typeof g.affixes_json === 'string' ? JSON.parse(g.affixes_json || '{}') : (g.affixes_json || {});
+  } catch {
+    aff = {};
+  }
+  let statScore = 0;
+  for (const [k, v] of Object.entries(aff)) {
+    const n = Number(v ?? 0);
+    if (!Number.isFinite(n)) continue;
+    if (k === 'combat_power') statScore += n * 3;
+    else if (k === 'evasion' || k === 'rad_resist') statScore += n * 2;
+    else if (k === 'hp_bonus' || k === 'stamina_bonus') statScore += n * 0.5;
+    else statScore += n * 1.5;
+  }
+  const rarScore = GEAR_RARITY_SCORE_CLIENT[String(g?.rarity || 'COMMON').toUpperCase()] ?? 0;
+  return statScore + rarScore + (dur / maxDur) * 4;
+}
 
 export function ActivityDossier({
   data,
@@ -87,7 +137,16 @@ export function ActivityDossier({
   const [selectedScavId, setSelectedScavId] = useState<string>(scavengers[0]?.id ?? '');
   const [selectedZoneId, setSelectedZoneId] = useState<string>(zones[0]?.id ?? '');
   const [dispatchScavId, setDispatchScavId] = useState<string>(idleScavengers[0]?.id ?? '');
-  const [zoneView, setZoneView] = useState<'list' | 'map'>('list');
+  const [zoneView, setZoneView] = useState<'list' | 'map'>(() =>
+    typeof window === 'undefined' || window.innerWidth >= 640 ? 'map' : 'list'
+  );
+  const [stationMapOpen, setStationMapOpen] = useState<boolean>(() =>
+    typeof window === 'undefined' || window.innerWidth >= 640
+  );
+  const [buildingsListOpen, setBuildingsListOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640
+  );
+  const [highlightedBuildingId, setHighlightedBuildingId] = useState<string | null>(null);
   const [dispatchOpen, setDispatchOpen] = useState(false);
   const [riskPreview, setRiskPreview] = useState<any | null>(null);
   const [riskError, setRiskError] = useState<string>('');
@@ -377,7 +436,7 @@ export function ActivityDossier({
                         sessionType: 'SCAVENGER_CHAT',
                         targetId: s.id,
                         portraitKey: s.portrait_key || s.id,
-                        subtitle: `Scavenger · ${bg?.name || s.background_id} · +4..6 Tinh thần & Manh mối (1 lần/ngày)`,
+                        subtitle: `Scavenger · ${bgName} · +4..6 Tinh thần & Manh mối (1 lần/ngày)`,
                       })
                     }
                   >
@@ -578,11 +637,74 @@ export function ActivityDossier({
                   { key: 'accessory', label: 'Phụ kiện' },
                 ];
 
+                let quickEquipUpgrades = 0;
+                for (const { key } of GEAR_ROWS) {
+                  const pool = availableGear
+                    .filter((x) => normalizeSlotKey(x.slot) === key)
+                    .sort((a, b) => scoreGearClient(b) - scoreGearClient(a));
+                  if (pool.length === 0) continue;
+                  const cur = bySlot.get(key) ?? null;
+                  if (!cur || Number(cur.durability) <= 0 || scoreGearClient(pool[0]) > scoreGearClient(cur)) {
+                    quickEquipUpgrades += 1;
+                  }
+                }
+                const quickEquipKey = `quick-equip-${s.id}`;
+                const unequipAllKey = `unequip-all-${s.id}`;
+
                 return (
                   <>
                     <div className="card-head gear-ledger-head">
                       <div className="sub-label">Trang bị mang theo ({filledCount}/5)</div>
-                      {isAway && <span className="meta-note">Ngoài hiện trường</span>}
+                      {isAway ? (
+                        <span className="meta-note">Ngoài hiện trường</span>
+                      ) : (
+                        <div className="gear-quick-actions">
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            disabled={quickEquipUpgrades === 0 || busyKey === quickEquipKey}
+                            title={
+                              quickEquipUpgrades > 0
+                                ? `Tự động mặc ${quickEquipUpgrades} món tốt nhất còn độ bền từ kho vào các ô trống hoặc nâng cấp đồ yếu hơn.`
+                                : 'Đã mang trang bị tốt nhất hiện có trong kho.'
+                            }
+                            onClick={async () => {
+                              await onAction(
+                                quickEquipKey,
+                                '/api/actions/station/quick-equip',
+                                { scavengerId: s.id },
+                                `Đã mặc nhanh trang bị tốt nhất cho ${s.name}.`
+                              );
+                              setEquipSlotPicker(null);
+                            }}
+                          >
+                            {busyKey === quickEquipKey
+                              ? 'Đang mặc...'
+                              : quickEquipUpgrades > 0
+                                ? `Mặc nhanh (+${quickEquipUpgrades})`
+                                : 'Mặc nhanh'}
+                          </button>
+                          {filledCount > 0 && (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              disabled={busyKey === unequipAllKey}
+                              title="Tháo toàn bộ trang bị đang mang trả về kho Trạm 09"
+                              onClick={async () => {
+                                await onAction(
+                                  unequipAllKey,
+                                  '/api/actions/station/unequip-all',
+                                  { scavengerId: s.id },
+                                  `Đã tháo toàn bộ trang bị của ${s.name} về kho.`
+                                );
+                                setEquipSlotPicker(null);
+                              }}
+                            >
+                              {busyKey === unequipAllKey ? 'Đang tháo...' : 'Tháo hết'}
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <div className="gear-ledger-list">
                       {GEAR_ROWS.map(({ key, label }) => {
@@ -778,41 +900,64 @@ export function ActivityDossier({
                 </div>
               )}
 
-              <div className="scav-care-footer">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={isAway || Boolean(res.water_stasis) || busyKey === 'rest'}
-                  onClick={() =>
-                    onAction(
-                      'rest',
-                      '/api/actions/station/rest',
-                      { scavengerId: s.id },
-                      `${s.name} đã nghỉ ngơi (+30 thể lực, tốn ${restWaterCost} Nước & 2 Lương thực).`
-                    )
-                  }
-                >
-                  {res.water_stasis ? 'Khóa (Tê liệt Nước)' : `Nghỉ ngơi (-${restWaterCost} Nước / -2 Lương)`}
-                </button>
+              {(() => {
+                const staminaCap = res.food_stasis ? Math.min(70, maxStamina) : maxStamina;
+                const staminaGain = Math.max(0, Math.min(30, staminaCap - staminaVal));
+                const staminaFull = staminaVal >= staminaCap;
+                return (
+                  <>
+                    <p className="scav-rest-hint">
+                      <strong>Nghỉ ngơi:</strong> hồi <strong>tức thì +30 Thể lực</strong> (không tốn thời gian chờ, vẫn sẵn sàng xuất phát ngay · tốn {restWaterCost} Nước &amp; 2 Lương{res.food_stasis ? ' · trần tạm thời 70 TL do Tê liệt Lương' : ''}).
+                    </p>
+                    <div className="scav-care-footer">
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={isAway || Boolean(res.water_stasis) || staminaFull || busyKey === 'rest'}
+                        title={
+                          res.water_stasis
+                            ? 'Tê liệt Nước đang khóa hành động hồi phục.'
+                            : staminaFull
+                              ? `Thể lực đã đạt trần (${staminaVal}/${staminaCap}).`
+                              : `Hồi tức thì +${staminaGain} Thể lực (tối đa +30 TL), không mất thời gian chờ.`
+                        }
+                        onClick={() =>
+                          onAction(
+                            'rest',
+                            '/api/actions/station/rest',
+                            { scavengerId: s.id },
+                            `${s.name} đã nghỉ ngơi tức thì (+${staminaGain} thể lực, tốn ${restWaterCost} Nước & 2 Lương thực).`
+                          )
+                        }
+                      >
+                        {res.water_stasis
+                          ? 'Khóa (Tê liệt Nước)'
+                          : staminaFull
+                            ? `Thể lực đã đầy (${staminaVal}/${staminaCap})`
+                            : `Nghỉ ngơi tức thì (+${staminaGain} TL · -${restWaterCost} Nước / -2 Lương)`}
+                      </button>
 
-                {dischargeConfirmId !== s.id && (
-                  <button
-                    type="button"
-                    className="btn btn-danger btn-sm"
-                    disabled={s.status !== 'IDLE' || livingScavengers.length <= 1 || busyKey === `discharge-${s.id}`}
-                    title={
-                      s.status !== 'IDLE'
-                        ? 'Chỉ giải ngũ được nhân sự đang ở Trạm.'
-                        : livingScavengers.length <= 1
-                          ? 'Phải giữ lại tối thiểu một nhân sự còn sống.'
-                          : 'Giải ngũ nhân sự này khỏi Trạm 09'
-                    }
-                    onClick={() => setDischargeConfirmId(s.id)}
-                  >
-                    Cho rời trạm
-                  </button>
-                )}
-              </div>
+                      {dischargeConfirmId !== s.id && (
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          disabled={s.status !== 'IDLE' || livingScavengers.length <= 1 || busyKey === `discharge-${s.id}`}
+                          title={
+                            s.status !== 'IDLE'
+                              ? 'Chỉ giải ngũ được nhân sự đang ở Trạm.'
+                              : livingScavengers.length <= 1
+                                ? 'Phải giữ lại tối thiểu một nhân sự còn sống.'
+                                : 'Giải ngũ nhân sự này khỏi Trạm 09'
+                          }
+                          onClick={() => setDischargeConfirmId(s.id)}
+                        >
+                          Cho rời trạm
+                        </button>
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
 
               {dischargeConfirmId === s.id && (
                 <div className="discharge-controls is-confirming">
@@ -947,14 +1092,74 @@ export function ActivityDossier({
               })
               .join(' · ') || 'Không có hiệu quả tăng thêm';
 
+          const buildingById = new Map<string, any>(allBuildings.map((b: any) => [b.building_id, b]));
+          const jumpToBuilding = (buildingId: string) => {
+            setHighlightedBuildingId(buildingId);
+            if (typeof window !== 'undefined') {
+              window.requestAnimationFrame(() => {
+                const el = document.getElementById(`bldg-${buildingId}`);
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              });
+            }
+          };
+
           return (
           <div className="tab-section">
-            <SketchFrame
-              category="station"
-              id="command_desk"
-              title="Bàn chỉ huy Trạm 09"
-              subtitle="Không gian hầm sinh tồn trung tâm"
-            />
+            <div className="section-toolbar">
+              <h2>Sơ đồ phòng ban Trạm 09 ({builtCount}/{totalBuildings} đang vận hành)</h2>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setStationMapOpen(v => !v)}
+              >
+                {stationMapOpen ? 'Ẩn sơ đồ boong-ke' : 'Hiện sơ đồ boong-ke'}
+              </button>
+            </div>
+
+            {stationMapOpen && (
+              <div className="survey-map bunker-map" role="region" aria-label="Sơ đồ mặt cắt 11 phòng ban Trạm 09">
+                <div className="survey-map-grid bunker-map-grid">
+                  <img
+                    src="/assets/sketches/station/bunker_cutaway_map.jpg"
+                    alt="Mặt cắt kiến trúc boong-ke Trạm 09 gồm 3 tầng và 11 phòng ban"
+                    className="survey-map-bg"
+                    draggable={false}
+                  />
+                  <div className="bunker-map-vignette" aria-hidden="true" />
+                  {STATION_ROOM_PINS.map((room) => {
+                    const b = buildingById.get(room.id);
+                    const lv = Number(b?.level ?? 0);
+                    const isUnbuilt = lv <= 0;
+                    const isUpgrading = activeUpgrade?.target_id === room.id;
+                    const cond = String(b?.condition ?? 'INTACT');
+                    const isAlert = !isUnbuilt && (cond === 'DAMAGED' || cond === 'CONTAMINATED');
+                    const fullName = buildingCat[room.id]?.name || room.shortLabel;
+                    const isHighlighted = highlightedBuildingId === room.id;
+                    return (
+                      <button
+                        key={room.id}
+                        type="button"
+                        className={`bunker-room-pin ${isUnbuilt ? 'is-unbuilt' : ''} ${isUpgrading ? 'is-upgrading' : ''} ${isAlert ? 'is-alert' : ''} ${isHighlighted ? 'is-selected' : ''}`}
+                        style={{ left: `${room.x}%`, top: `${room.y}%` }}
+                        title={`${fullName} · ${isUnbuilt ? 'Chưa xây' : `Cấp ${lv}/${maxBuildingLevel}`}${isUpgrading ? ' · Đang thi công' : ''}${isAlert ? ` · ${CONDITION_LABELS[cond] || cond}` : ''} — Bấm để xem & thao tác`}
+                        onClick={() => jumpToBuilding(room.id)}
+                      >
+                        <span className="bunker-room-lv">{isUnbuilt ? '—' : `C${lv}`}</span>
+                        <span className="bunker-room-name">
+                          {room.shortLabel}
+                          {isUpgrading ? ' ⚒' : isAlert ? ' ⚠' : ''}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="survey-map-legend">
+                  <span><strong>Mặt đất</strong> · Tầng hầm B1 · Tầng hầm B2</span>
+                  <span><span className="legend-dot" /> Bấm vào phòng để đi tới thẻ xây / nâng cấp</span>
+                  <span><strong className="legend-lock">Viền đỏ</strong> Hư hại / Nhiễm xạ</span>
+                </div>
+              </div>
+            )}
 
             {coreBuilding && (() => {
               const coreDef = buildingCat['command_core'];
@@ -985,7 +1190,11 @@ export function ActivityDossier({
               const nextLootBonus = Number(coreBuilding.next_effects?.loot_quality_bonus_pct?.to ?? worldTierEffects.loot_quality_bonus_pct);
 
               return (
-                <article className="folio-entry command-core-card" key="command_core">
+                <article
+                  id="bldg-command_core"
+                  className={`folio-entry command-core-card ${highlightedBuildingId === 'command_core' ? 'is-room-highlighted' : ''}`}
+                  key="command_core"
+                >
                   <div className="command-core-top">
                     <SketchFrame category="buildings" id="command_core" title={coreName} compact />
                     <div className="command-core-head">
@@ -1085,6 +1294,24 @@ export function ActivityDossier({
 
             <div className="section-toolbar">
               <h2>Công trình Trạm 09 ({builtCount}/{totalBuildings} đang vận hành · Trần hiện tại Cấp {worldTier}/{maxBuildingLevel})</h2>
+              <div className="inline-actions">
+                {!buildingsListOpen && highlightedBuildingId && highlightedBuildingId !== 'command_core' && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setHighlightedBuildingId(null)}
+                  >
+                    Bỏ chọn phòng
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setBuildingsListOpen(v => !v)}
+                >
+                  {buildingsListOpen ? 'Thu gọn danh sách' : `Mở toàn bộ (${otherBuildings.length})`}
+                </button>
+              </div>
             </div>
 
             {Boolean(res.power_stasis) && (
@@ -1094,8 +1321,25 @@ export function ActivityDossier({
               </div>
             )}
 
+            {(() => {
+              const visibleBuildings = buildingsListOpen
+                ? otherBuildings
+                : otherBuildings.filter(
+                    (b: any) =>
+                      b.building_id === highlightedBuildingId ||
+                      activeUpgrade?.target_id === b.building_id ||
+                      (Number(b.level) > 0 && b.condition && b.condition !== 'INTACT')
+                  );
+              if (visibleBuildings.length === 0) {
+                return (
+                  <p className="muted" style={{ margin: '6px 0 14px' }}>
+                    Danh sách {otherBuildings.length} công trình đang thu gọn — bấm trực tiếp vào từng phòng trên <strong>Sơ đồ phòng ban Trạm 09</strong> phía trên để mở thao tác nhanh, hoặc bấm <strong>Mở toàn bộ ({otherBuildings.length})</strong>.
+                  </p>
+                );
+              }
+              return (
             <div className="cards-grid">
-              {otherBuildings.map((b: any) => {
+              {visibleBuildings.map((b: any) => {
                 const def = buildingCat[b.building_id];
                 const name = def?.name || 'Công trình';
                 const upgradeKey = `upgrade-${b.building_id}`;
@@ -1117,7 +1361,11 @@ export function ActivityDossier({
                 const repairReason=repairShortages.length?`Thiếu ${repairShortages.map(x=>`${itemName(x.id)} ×${x.qty-x.have}`).join(', ')}.`:Number(res.power)<repairPower?`Thiếu Điện: cần ${repairPower}, hiện có ${res.power}.`:null;
                 const effectText=formatEffectText(b.next_effects);
                 return (
-                  <article className={`folio-entry building-card ${isNotBuilt ? 'is-unbuilt' : ''}`} key={b.building_id}>
+                  <article
+                    id={`bldg-${b.building_id}`}
+                    className={`folio-entry building-card ${isNotBuilt ? 'is-unbuilt' : ''} ${highlightedBuildingId === b.building_id ? 'is-room-highlighted' : ''}`}
+                    key={b.building_id}
+                  >
                     <SketchFrame category="buildings" id={b.building_id} title={name} compact />
                     <div className="building-body">
                       <div className="card-head">
@@ -1177,6 +1425,8 @@ export function ActivityDossier({
                 );
               })}
             </div>
+              );
+            })()}
           </div>
           );
         })()}
@@ -2006,7 +2256,7 @@ export function ActivityDossier({
                 className="btn"
                 onClick={() => setZoneView(v => (v === 'list' ? 'map' : 'list'))}
               >
-                {zoneView === 'list' ? 'Xem bản đồ địa hình' : 'Xem danh sách'}
+                {zoneView === 'list' ? 'Hiện bản đồ địa hình' : 'Ẩn bản đồ địa hình'}
               </button>
             </div>
 
@@ -2031,29 +2281,47 @@ export function ActivityDossier({
             )}
 
             {zoneView === 'map' && (
-              <div className="survey-map" role="region" aria-label="Sơ đồ vị trí 8 khu vực">
+              <div className="survey-map" role="region" aria-label="Bản đồ thực địa 8 khu vực quanh Trạm 09">
                 <div className="survey-map-grid">
+                  <img
+                    src="/assets/sketches/zones/tactical_field_map.jpg"
+                    alt="Bản đồ địa hình thực địa Thành phố Cảng"
+                    className="survey-map-bg"
+                    draggable={false}
+                  />
+                  <div className="survey-map-vignette" aria-hidden="true" />
+                  <div className="map-station-marker" style={{ left: '50%', top: '50%' }} title="Căn cứ boong-ke Trạm 09">
+                    <span className="map-station-dot" aria-hidden="true">★</span>
+                    <span>Trạm 09</span>
+                  </div>
                   {zones.map(z => {
                     const pos = ZONE_MAP_COORDS[z.id] ?? { x: 50, y: 50 };
                     const hasBeacon = beacons.some(b => b.zone_id === z.id);
                     const unlockReasons=zoneUnlockReasons(z);const stasisLocked=Boolean(res.food_stasis)&&z.tier>=3;const locked=unlockReasons.length>0||stasisLocked;
                     const active = selectedZone?.id === z.id;
+                    const activeTeamCount = activeExpeditions.filter(e => e.zone_id === z.id).length;
                     return (
-                                                              <button
+                      <button
                         key={z.id}
                         type="button"
-                        className={`map-pin ${active ? 'is-selected' : ''} ${locked ? 'is-locked' : ''}`}
+                        className={`map-pin ${active ? 'is-selected' : ''} ${locked ? 'is-locked' : ''} ${activeTeamCount > 0 ? 'has-expedition' : ''}`}
                         style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
                         onClick={() => {setSelectedZoneId(z.id);setDispatchOpen(true)}}
                       >
                         <span className="pin-dot">{z.tier}</span>
                         <span className="pin-label">
                           {z.name}
+                          {activeTeamCount > 0 ? ` · ${activeTeamCount} đội` : ''}
                           {hasBeacon ? ' ✕' : ''}
                         </span>
                       </button>
                     );
                   })}
+                </div>
+                <div className="survey-map-legend">
+                  <span><strong className="legend-star">★</strong> Căn cứ Trạm 09</span>
+                  <span><span className="legend-dot" /> Bấm vào địa điểm để lập lệnh xuất phát</span>
+                  <span><strong className="legend-lock">Viền đỏ</strong> Chưa mở khóa / Tê liệt</span>
                 </div>
               </div>
             )}

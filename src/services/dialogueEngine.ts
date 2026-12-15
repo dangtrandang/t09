@@ -229,6 +229,7 @@ const DialogueLlmSchema = z.object({
   reply: z.string().trim().min(4).max(480),
   sentiment_delta: z.number().int().min(CHAT_STAT_MIN).max(CHAT_STAT_MAX).optional().default(0),
   persuasion_delta: z.number().int().min(-15).max(20).optional().default(0),
+  suggested_prompts: z.array(z.string().trim().min(4).max(120)).max(3).optional(),
 });
 
 const MemorySummarySchema = z.object({
@@ -400,45 +401,104 @@ function buildActiveNpcOfferView(
   };
 }
 
+function normalizePromptKey(text: string): string {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
 function buildSuggestedPrompts(
   db: GameDatabase,
   worldId: string,
   sessionType: DialogueSessionType,
   targetId: string,
   contextRefId: string | null,
+  messages: Array<{ sender: string; content: string }> = [],
+  turnCount = 0,
+  maxTurns = DEFAULT_MAX_TURNS,
+  llmSuggestions?: string[] | null,
 ): string[] {
+  const askedKeys = new Set(
+    messages
+      .filter((m) => m.sender === 'COMMANDER')
+      .map((m) => normalizePromptKey(m.content))
+      .filter(Boolean),
+  );
+  const lastCharMsg =
+    [...messages]
+      .reverse()
+      .find((m) => m.sender === 'CHARACTER')
+      ?.content?.toLowerCase() ?? '';
+  const turnsRemaining = Math.max(0, maxTurns - turnCount);
+
+  const dynamicPool: string[] = [];
+  const basePool: string[] = [];
+
   if (sessionType === 'CASE_INTERROGATION' && contextRefId) {
     const caseRow = db.db
       .prepare('SELECT case_facts_json, revealed_evidence_ids_json FROM crime_cases WHERE id=? AND world_id=?')
       .get(contextRefId, worldId) as any;
     const facts = safeJson<CaseFacts>(caseRow?.case_facts_json, null as any);
     const revealed = new Set(safeJson<string[]>(caseRow?.revealed_evidence_ids_json, []));
-    const prompts: string[] = ['Lúc sự việc xảy ra anh/chị chính xác đang ở đâu?'];
+
+    if (/nghe tiếng|hành lang|đổi ca|khoang|mượn|kiểm tra/.test(lastCharMsg)) {
+      dynamicPool.push('Ai có thể xác nhận anh/chị đã ở đúng vị trí đó vào giờ đổi ca?');
+      dynamicPool.push('Lúc nghe tiếng động ngoài hành lang, anh/chị có thấy bóng người hay ánh đèn nào không?');
+    }
+    if (/đổ lỗi|quy chụp|không phải tôi|oan|vô tội/.test(lastCharMsg)) {
+      dynamicPool.push('Nếu anh/chị vô tội, tại sao lời khai lại khớp đúng khung giờ xảy ra vụ việc?');
+      dynamicPool.push('Vậy theo anh/chị ai mới có động cơ và tiếp cận được hiện trường?');
+    }
     for (const ev of facts?.evidence ?? []) {
       if (revealed.has(ev.id)) {
-        prompts.push(`Giải thích thế nào về vật chứng "${ev.title}"?`);
+        basePool.push(`Giải thích thế nào về vật chứng "${ev.title}"?`);
       }
     }
-    if (prompts.length < 3) {
-      prompts.push('Anh/chị có thấy ai khả nghi quanh hiện trường không?');
+    basePool.push(
+      'Lúc sự việc xảy ra anh/chị chính xác đang ở đâu?',
+      'Anh/chị có thấy ai khả nghi quanh hiện trường không?',
+      'Trước khi sự việc xảy ra, anh/chị có xảy ra mâu thuẫn với ai trong hầm không?',
+      'Còn chi tiết nào anh/chị đang giấu để bao che cho người khác không?',
+    );
+    if (turnsRemaining <= 2) {
+      dynamicPool.push('Đây là cơ hội cuối để nói thật — anh/chị có muốn bổ sung lời khai trước khi tôi ra phán quyết không?');
     }
-    return prompts.slice(0, 3);
-  }
-  if (sessionType === 'ULTIMATUM_NEGOTIATION') {
-    return [
+  } else if (sessionType === 'ULTIMATUM_NEGOTIATION') {
+    if (/nước|lương|khẩu phần|đói|khát/.test(lastCharMsg)) {
+      dynamicPool.push('Tôi sẽ ưu tiên cử đội thực địa đi gom nước và lương ngay hôm nay — mọi người cần bao nhiêu để yên tâm?');
+    }
+    if (/tin|thất hứa|oán|bất công|áp đặt/.test(lastCharMsg)) {
+      dynamicPool.push('Tôi nhận trách nhiệm về những quyết định vừa qua — hãy cho tôi thấy điều gì sẽ khôi phục lòng tin.');
+    }
+    basePool.push(
       'Tôi cam kết chia lại khẩu phần minh bạch ngay hôm nay — hãy cho tôi thời gian.',
       'Chúng ta đều muốn giữ Trạm 09 sống sót, đừng để nội bộ tự hủy diệt.',
       'Các anh chị cần điều kiện cụ thể nào để hạ vũ khí quay về ca trực?',
-    ];
-  }
-  if (sessionType === 'CONFLICT_NEGOTIATION') {
-    return [
+      'Nếu tôi lập hội đồng giám sát phân phối vật tư cùng cư dân, mọi người có đồng ý đình chiến không?',
+      'Vây hãm bên ngoài đang mạnh lên — lúc này chia rẽ thì tất cả cùng chết.',
+    );
+    if (turnsRemaining <= 2) {
+      dynamicPool.push('Chốt lại: tôi cam kết điều chỉnh theo đề nghị hợp lý nhất — các anh chị đồng ý giải tán nhé?');
+    }
+  } else if (sessionType === 'CONFLICT_NEGOTIATION') {
+    if (/ca trực|mệt|quá tải|công bằng/.test(lastCharMsg)) {
+      dynamicPool.push('Tôi sẽ luân phiên ca trực nặng nhẹ đều nhau ngay từ ngày mai — hai bên đồng ý chứ?');
+    }
+    if (/kho|vật tư|giấu|lấy|khẩu phần/.test(lastCharMsg)) {
+      dynamicPool.push('Tôi sẽ công khai sổ kiểm kê kho để cả hai bên cùng đối chiếu, không ai chịu thiệt.');
+    }
+    basePool.push(
       'Cả hai bên bình tĩnh trình bày điểm bất mãn lớn nhất đi.',
       'Nếu tôi điều chỉnh lại ca trực công bằng hơn, hai người có đồng ý bắt tay không?',
       'Boong-ke đang căng thẳng, tôi cần hai người đặt an toàn Trạm lên trước.',
-    ];
-  }
-  if (sessionType === 'NPC_NEGOTIATION') {
+      'Mỗi bên nhượng bộ một bước để giữ kỷ luật chung — các anh chị đề xuất phương án nào?',
+      'Nếu tiếp tục xô xát, tôi buộc phải áp dụng kỷ luật Trạm — hai người có muốn giải quyết êm đẹp không?',
+    );
+    if (turnsRemaining <= 2) {
+      dynamicPool.push('Thống nhất phương án hòa giải này nhé, cả hai quay lại vị trí trực ngay bây giờ.');
+    }
+  } else if (sessionType === 'NPC_NEGOTIATION') {
     const npcRow = db.db
       .prepare('SELECT trust_score, attitude FROM external_npcs WHERE world_id=? AND npc_id=?')
       .get(worldId, targetId) as any;
@@ -446,31 +506,110 @@ function buildSuggestedPrompts(
     const offerView = buildActiveNpcOfferView(db, worldId, targetId, contextRefId);
     const giveSummary = offerView ? offerView.give_text : 'vật tư đề nghị';
     if (isHostile) {
-      return [
+      basePool.push(
         'Lần trước tôi hơi nóng nảy — cho tôi xin lỗi, Trạm 09 muốn làm hòa và làm ăn sòng phẳng lại.',
         `Tôi đồng ý chốt đúng giá (${giveSummary}) để chứng minh thiện chí của Trạm 09.`,
         'Nếu không hợp nhau thì thôi, tôi hủy kèo này và đóng sóng.',
-      ];
+        'Trạm 09 cần đối tác lâu dài ngoài cảng — có cách nào để hai bên gỡ hiểu lầm không?',
+      );
+    } else {
+      if (offerView?.negotiated) {
+        dynamicPool.push('Cảm ơn đã nới kèo — ngoài vùng cảng dạo này có tin tức hay mối nguy nào đáng chú ý không?');
+        dynamicPool.push('Lần giao dịch sau Trạm 09 nên tích trữ mặt hàng nào để dễ trao đổi với bạn nhất?');
+      } else if (/giá|lỗ|không hạ|khó|thiếu/.test(lastCharMsg)) {
+        dynamicPool.push('Tôi hiểu hàng hiếm — vậy nếu tôi đổi sang một món tương đương đang sẵn trong kho thì sao?');
+        dynamicPool.push('Trạm 09 đang mở rộng tuyến thực địa, nếu giữ mối lâu dài bạn có thể nới nhẹ 1 chút không?');
+      }
+      basePool.push(
+        `Trạm 09 luôn giữ lời với đối tác sòng phẳng — có thể bớt nhẹ 1 món từ kèo (${giveSummary}) không?`,
+        'Kho Trạm đang thiếu đúng món này, tôi có thể đổi bằng vật tư tương đương khác trong kho không?',
+        'Ngoài vùng cảng dạo này phe phái hay quái vật biến dị có động tĩnh gì mới không?',
+        'Nếu không thống nhất được thì thôi, tôi hủy kèo này.',
+      );
     }
-    return [
-      `Trạm 09 luôn giữ lời với đối tác sòng phẳng — có thể bớt nhẹ 1 món từ kèo (${giveSummary}) không?`,
-      'Kho Trạm đang thiếu đúng món này, tôi có thể đổi bằng vật tư tương đương khác trong kho không?',
-      'Nếu không thống nhất được thì thôi, tôi hủy kèo này.',
-    ];
-  }
-  if (sessionType === 'SCAVENGER_CHAT') {
-    return [
+  } else if (sessionType === 'SCAVENGER_CHAT') {
+    const scav = db.db
+      .prepare('SELECT hp, max_hp, stamina, max_stamina, radiation, morale, status FROM scavengers WHERE id=? AND world_id=?')
+      .get(targetId, worldId) as any;
+    if (/quạ đỏ|phiến quân|quái|biến dị|áp lực|nguy hiểm|vành đai/.test(lastCharMsg)) {
+      dynamicPool.push('Theo kinh nghiệm của bạn, ra khu đó nên mang theo đối sách hay trang bị nào để an toàn nhất?');
+    }
+    if (/mệt|thương|xạ|nước|lương|áp lực/.test(lastCharMsg) || (scav && (Number(scav.hp) < Number(scav.max_hp) * 0.7 || Number(scav.radiation) >= 25))) {
+      dynamicPool.push('Bạn cứ ưu tiên hồi phục ở Trạm trước — hiện tại cần thêm thuốc hay trang bị gì nhất?');
+    }
+    if (/cảm ơn|ổn|bám trụ|sẵn sàng|chỉ huy/.test(lastCharMsg)) {
+      dynamicPool.push('Tốt lắm — theo bạn chuyến thám hiểm tiếp theo nên nhắm khu vực nào lời nhất?');
+    }
+    basePool.push(
       'Ngoài vùng đổ nát dạo này có dấu hiệu gì bất thường không?',
       'Thể lực và tinh thần của bạn hiện tại thế nào?',
       'Anh em trong đội thực địa đang đánh giá cách chỉ huy của tôi ra sao?',
-    ];
+      'Bộ trang bị bạn đang mang có món nào cần nâng cấp hay sửa gấp không?',
+      'Bạn thấy kho vật tư của Trạm hiện tại đang thiếu thứ gì nhất cho các chuyến đi xa?',
+    );
+    if (turnsRemaining <= 2) {
+      dynamicPool.push('Cảm ơn những thông tin đó — giữ sức khỏe nhé, chuẩn bị cho chuyến xuất phát tới.');
+    }
+  } else {
+    // RESIDENT_CHAT
+    if (/nước|lương|điện|thiếu|kho|khẩu phần/.test(lastCharMsg)) {
+      dynamicPool.push('Tôi đang cân đối lại kho vật tư — khu vực của bạn đang thiếu thứ gì gấp nhất?');
+    }
+    if (/bàn tán|lo|sợ|căng thẳng|bất mãn|công bằng/.test(lastCharMsg)) {
+      dynamicPool.push('Mọi người lo nhất chuyện gì? Nói thẳng để tôi xử lý trước khi tình hình căng lên.');
+    }
+    if (/ốm|bệnh|mệt|ca trực|nghỉ/.test(lastCharMsg)) {
+      dynamicPool.push('Nếu quá tải cứ báo tôi điều chỉnh ca trực hoặc cấp thêm y tế ngay nhé.');
+    }
+    basePool.push(
+      'Dạo này công việc và sức khỏe của bạn trong hầm ổn chứ?',
+      'Mọi người trong boong-ke đang bàn tán điều gì nhất?',
+      'Bạn có đề xuất gì để Trạm 09 vận hành tốt hơn không?',
+      'Không khí giữa các cư dân ở khu làm việc của bạn dạo này ra sao?',
+      'Cảm ơn bạn đã chia sẻ thẳng thắn — có việc gì cần tôi ưu tiên giải quyết hôm nay không?',
+    );
+    if (turnsRemaining <= 2) {
+      dynamicPool.push('Cảm ơn bạn đã góp ý, giữ gìn sức khỏe trong ca trực tiếp theo nhé.');
+    }
   }
-  // RESIDENT_CHAT
-  return [
-    'Dạo này công việc và sức khỏe của bạn trong hầm ổn chứ?',
-    'Mọi người trong boong-ke đang bàn tán điều gì nhất?',
-    'Bạn có đề xuất gì để Trạm 09 vận hành tốt hơn không?',
-  ];
+
+  const picked: string[] = [];
+  const seen = new Set<string>();
+  const tryAdd = (raw: string) => {
+    const clean = String(raw || '').replace(/^["'•\-\d.)\s]+|["'\s]+$/g, '').trim();
+    if (clean.length < 6 || clean.length > 120) return;
+    const key = normalizePromptKey(clean);
+    if (!key || seen.has(key) || askedKeys.has(key)) return;
+    seen.add(key);
+    picked.push(clean);
+  };
+
+  for (const s of llmSuggestions ?? []) {
+    if (picked.length >= 3) break;
+    tryAdd(s);
+  }
+  for (const s of dynamicPool) {
+    if (picked.length >= 3) break;
+    tryAdd(s);
+  }
+  for (const s of basePool) {
+    if (picked.length >= 3) break;
+    tryAdd(s);
+  }
+  // If almost everything was asked in a long chat, allow unused base fallback without askedKeys restriction
+  if (picked.length < 3) {
+    for (const s of [...dynamicPool, ...basePool]) {
+      if (picked.length >= 3) break;
+      const clean = String(s || '').trim();
+      const key = normalizePromptKey(clean);
+      if (clean && key && !seen.has(key)) {
+        seen.add(key);
+        picked.push(clean);
+      }
+    }
+  }
+
+  return picked.slice(0, 3);
 }
 
 export function getDialogueSessionView(db: GameDatabase, worldId: string, sessionId: string): DialogueSessionView | null {
@@ -495,6 +634,14 @@ export function getDialogueSessionView(db: GameDatabase, worldId: string, sessio
       ? buildActiveNpcOfferView(db, worldId, sess.target_id, sess.context_ref_id ?? null)
       : null;
 
+  const storedSuggestions = safeJson<string[] | null>(sess.suggested_prompts_json, null);
+  const turnCount = Number(sess.turn_count ?? 0);
+  const maxTurns = Number(sess.max_turns ?? DEFAULT_MAX_TURNS);
+  const suggestedPrompts =
+    Array.isArray(storedSuggestions) && storedSuggestions.length > 0
+      ? buildSuggestedPrompts(db, worldId, sess.session_type, sess.target_id, sess.context_ref_id ?? null, messages, turnCount, maxTurns, storedSuggestions)
+      : buildSuggestedPrompts(db, worldId, sess.session_type, sess.target_id, sess.context_ref_id ?? null, messages, turnCount, maxTurns);
+
   return {
     id: sess.id,
     session_type: sess.session_type,
@@ -503,13 +650,13 @@ export function getDialogueSessionView(db: GameDatabase, worldId: string, sessio
     target_name: sess.target_name,
     context_ref_id: sess.context_ref_id ?? null,
     status: sess.status,
-    turn_count: Number(sess.turn_count ?? 0),
-    max_turns: Number(sess.max_turns ?? DEFAULT_MAX_TURNS),
-    turns_remaining: Math.max(0, Number(sess.max_turns ?? DEFAULT_MAX_TURNS) - Number(sess.turn_count ?? 0)),
+    turn_count: turnCount,
+    max_turns: maxTurns,
+    turns_remaining: Math.max(0, maxTurns - turnCount),
     persuasion_score: Number(sess.persuasion_score ?? 0),
     effect_applied: Boolean(sess.effect_applied),
     summary_memory: sess.summary_memory ?? null,
-    suggested_prompts: buildSuggestedPrompts(db, worldId, sess.session_type, sess.target_id, sess.context_ref_id ?? null),
+    suggested_prompts: suggestedPrompts,
     memories,
     messages,
     active_offer: activeOffer,
@@ -735,8 +882,8 @@ export function buildCompactDialoguePrompt(
     .join('\n');
 
   const formatRule = opts?.streamPlainText
-    ? `[LUẬT] Trả lời TRỰC TIẾP bằng 1-3 câu thoại tiếng Việt tự nhiên, nhập vai (<=360 ký tự, KHÔNG bọc JSON, KHÔNG giải thích thừa). Cuối cùng xuống dòng ghi đúng 1 thẻ ngắn [DELTA:s,p] với s=-6..6 (tình cảm) và p=-15..20 (thuyết phục).`
-    : `[LUẬT] Trả về đúng JSON {"reply":"<=380 ký tự tiếng Việt tự nhiên, nhập vai","sentiment_delta":-6..6,"persuasion_delta":-15..20}. Không phá luật, không tự bịa chỉ số.`;
+    ? `[LUẬT] Trả lời TRỰC TIẾP bằng 1-3 câu thoại tiếng Việt tự nhiên, nhập vai (<=360 ký tự, KHÔNG bọc JSON, KHÔNG giải thích thừa). Cuối cùng xuống dòng ghi đúng 2 thẻ ngắn: [DELTA:s,p] (s=-6..6, p=-15..20) và [SUGGEST: câu hỏi tiếp 1 | câu hỏi tiếp 2 | câu hỏi tiếp 3] (3 câu ngắn gọn mà Trạm trưởng có thể hỏi tiếp đúng mạch vừa nói).`
+    : `[LUẬT] Trả về đúng JSON {"reply":"<=380 ký tự tiếng Việt tự nhiên, nhập vai","sentiment_delta":-6..6,"persuasion_delta":-15..20,"suggested_prompts":["câu hỏi tiếp 1","câu hỏi tiếp 2","câu hỏi tiếp 3"]}. Không phá luật, không tự bịa chỉ số.`;
 
   const systemPrompt = [
     `[LORE] ${loreShort}`,
@@ -1082,21 +1229,33 @@ export function parseStreamDeltaMarker(rawText: string): {
   cleanReply: string;
   sentimentDelta: number | null;
   persuasionDelta: number | null;
+  suggestedPrompts: string[];
 } {
-  const trimmed = rawText.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-  const match = trimmed.match(/\[DELTA:\s*(-?\d+)\s*,\s*(-?\d+)\s*\]\s*$/i);
-  if (!match) {
-    return {
-      cleanReply: trimmed.slice(0, 460),
-      sentimentDelta: null,
-      persuasionDelta: null,
-    };
+  let working = rawText.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  let suggestedPrompts: string[] = [];
+  const suggestMatch = working.match(/\[SUGGEST:\s*([^\]]+)\]/i);
+  if (suggestMatch) {
+    suggestedPrompts = suggestMatch[1]
+      .split('|')
+      .map((s) => s.replace(/^["'•\-\d.)\s]+|["'\s]+$/g, '').trim())
+      .filter((s) => s.length >= 6 && s.length <= 120)
+      .slice(0, 3);
+    working = working.replace(suggestMatch[0], '').trim();
   }
-  const cleanReply = trimmed.slice(0, match.index).trim().slice(0, 460);
+  let sentimentDelta: number | null = null;
+  let persuasionDelta: number | null = null;
+  const deltaMatch = working.match(/\[DELTA:\s*(-?\d+)\s*,\s*(-?\d+)\s*\]/i);
+  if (deltaMatch) {
+    sentimentDelta = clamp(Number(deltaMatch[1]), CHAT_STAT_MIN, CHAT_STAT_MAX);
+    persuasionDelta = clamp(Number(deltaMatch[2]), -15, 20);
+    working = working.replace(deltaMatch[0], '').trim();
+  }
+  const cleanReply = working.slice(0, 460) || rawText.trim().slice(0, 460);
   return {
-    cleanReply: cleanReply || trimmed.slice(0, 460),
-    sentimentDelta: clamp(Number(match[1]), CHAT_STAT_MIN, CHAT_STAT_MAX),
-    persuasionDelta: clamp(Number(match[2]), -15, 20),
+    cleanReply,
+    sentimentDelta,
+    persuasionDelta,
+    suggestedPrompts,
   };
 }
 
@@ -1126,6 +1285,7 @@ function commitDialogueTurn(
   promptChars: number,
   nowUtcMs: number,
   preBargain?: PrecomputedNpcBargain | null,
+  llmSuggestedPrompts?: string[] | null,
 ): DialogueTurnCommitResult {
   let statEffectApplied = false;
   let appliedDelta = 0;
@@ -1298,9 +1458,24 @@ function commitDialogueTurn(
       }
     }
 
+    const allMsgs = db.db
+      .prepare("SELECT sender, content FROM dialogue_messages WHERE session_id=? AND sender IN ('COMMANDER','CHARACTER') ORDER BY id ASC")
+      .all(sessionId) as Array<{ sender: string; content: string }>;
+    const nextSuggestions = buildSuggestedPrompts(
+      db,
+      worldId,
+      fresh.session_type,
+      fresh.target_id,
+      fresh.context_ref_id ?? null,
+      allMsgs,
+      nextTurns,
+      Number(fresh.max_turns ?? DEFAULT_MAX_TURNS),
+      llmSuggestedPrompts,
+    );
+
     db.db
-      .prepare('UPDATE dialogue_sessions SET turn_count=?, persuasion_score=?, effect_applied=?, updated_at_utc_ms=? WHERE id=?')
-      .run(nextTurns, nextPersuasion, nextEffectApplied, nowUtcMs, sessionId);
+      .prepare('UPDATE dialogue_sessions SET turn_count=?, persuasion_score=?, effect_applied=?, suggested_prompts_json=?, updated_at_utc_ms=? WHERE id=?')
+      .run(nextTurns, nextPersuasion, nextEffectApplied, JSON.stringify(nextSuggestions), nowUtcMs, sessionId);
 
     reachedMaxTurns = reachedMaxTurns || nextTurns >= Number(fresh.max_turns);
 
@@ -1391,6 +1566,7 @@ export async function sendDialogueMessage(
   let replyText: string;
   let sentimentDelta = 0;
   let persuasionDelta = 0;
+  let llmSuggestedPrompts: string[] = [];
   let source: 'LLM' | 'FALLBACK' = 'FALLBACK';
 
   if (settings.llm_enabled) {
@@ -1402,6 +1578,7 @@ export async function sendDialogueMessage(
       replyText = llmRes.data.reply;
       sentimentDelta = clamp(llmRes.data.sentiment_delta ?? 0, CHAT_STAT_MIN, CHAT_STAT_MAX);
       persuasionDelta = clamp(llmRes.data.persuasion_delta ?? 0, -15, 20);
+      llmSuggestedPrompts = llmRes.data.suggested_prompts ?? [];
       source = 'LLM';
     } else {
       const fb = buildOfflineFallbackReply(db, worldId, sess, cleanMsg, nowUtcMs);
@@ -1428,6 +1605,7 @@ export async function sendDialogueMessage(
     prompt.totalChars,
     nowUtcMs,
     preBargain,
+    llmSuggestedPrompts,
   );
 }
 
@@ -1474,6 +1652,7 @@ export async function streamDialogueMessage(
   let replyText = fallbackText;
   let sentimentDelta = fb.sentiment_delta;
   let persuasionDelta = fb.persuasion_delta;
+  let llmSuggestedPrompts: string[] = [];
   let source: 'LLM' | 'FALLBACK' = 'FALLBACK';
 
   if (settings.llm_enabled) {
@@ -1484,7 +1663,7 @@ export async function streamDialogueMessage(
       prompt.userPrompt,
       (piece) => {
         holdBuf += piece;
-        // Hold back if we see the start of [DELTA: so raw marker never flashes in UI
+        // Hold back if we see the start of [DELTA: or [SUGGEST: so raw markers never flash in UI
         const bracketIdx = holdBuf.indexOf('[');
         if (bracketIdx >= 0) {
           const safePart = holdBuf.slice(0, bracketIdx);
@@ -1493,8 +1672,8 @@ export async function streamDialogueMessage(
             onDelta(safePart);
           }
           holdBuf = holdBuf.slice(bracketIdx);
-          // If it's clearly NOT a [DELTA marker (e.g. > 20 chars without DELTA), flush it
-          if (holdBuf.length > 20 && !/^\[DELTA:/i.test(holdBuf)) {
+          // If it's clearly NOT a [DELTA or [SUGGEST marker, flush it
+          if (holdBuf.length > 20 && !/^\[(DELTA|SUGGEST):/i.test(holdBuf)) {
             emitted += holdBuf;
             onDelta(holdBuf);
             holdBuf = '';
@@ -1508,7 +1687,7 @@ export async function streamDialogueMessage(
       {
         config: opts?.llmConfig ?? llmConfigFromSettings(settings),
         fetchFn: opts?.fetchFn,
-        maxTokens: 240,
+        maxTokens: 340,
       },
     );
 
@@ -1522,6 +1701,7 @@ export async function streamDialogueMessage(
       }
       sentimentDelta = parsed.sentimentDelta ?? fb.sentiment_delta;
       persuasionDelta = parsed.persuasionDelta ?? fb.persuasion_delta;
+      llmSuggestedPrompts = parsed.suggestedPrompts;
       source = 'LLM';
     } else {
       onDelta(fallbackText);
@@ -1542,6 +1722,7 @@ export async function streamDialogueMessage(
     prompt.totalChars,
     nowUtcMs,
     preBargain,
+    llmSuggestedPrompts,
   );
 }
 

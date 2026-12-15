@@ -336,7 +336,11 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
           {sending && (
             <div className="dialogue-bubble is-character is-streaming">
               <span className="dialogue-sender">{session?.target_name || 'Đang hồi âm'}</span>
-              <p>{streamingReply || 'Đang truyền sóng...'}</p>
+              <p>
+                {streamingReply
+                  .replace(/\[(DELTA|SUGGEST):[\s\S]*$/i, '')
+                  .trim() || 'Đang truyền sóng...'}
+              </p>
             </div>
           )}
         </div>
@@ -473,18 +477,23 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
         ) : (
           <div className="dialogue-composer">
             {(session?.suggested_prompts ?? []).length > 0 && (
-              <div className="dialogue-quick-pills" aria-label="Gợi ý câu hỏi nhanh">
-                {session.suggested_prompts.map((prompt: string, i: number) => (
-                  <button
-                    key={i}
-                    type="button"
-                    className="btn btn-sm dialogue-quick-btn"
-                    disabled={sending}
-                    onClick={() => void handleSend(prompt)}
-                  >
-                    {prompt}
-                  </button>
-                ))}
+              <div className={`dialogue-quick-wrap ${sending ? 'is-loading' : ''}`}>
+                <span className="dialogue-quick-label">
+                  {turnsUsed > 0 ? 'Gợi ý hỏi tiếp theo ngữ cảnh:' : 'Gợi ý mở lời:'}
+                </span>
+                <div className="dialogue-quick-pills" aria-label="Gợi ý câu hỏi nhanh">
+                  {session.suggested_prompts.slice(0, 3).map((prompt: string, i: number) => (
+                    <button
+                      key={`${turnsUsed}-${i}-${prompt.slice(0, 16)}`}
+                      type="button"
+                      className="btn btn-sm dialogue-quick-btn"
+                      disabled={sending}
+                      onClick={() => void handleSend(prompt)}
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             <form

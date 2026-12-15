@@ -4,6 +4,26 @@ Tất cả các thay đổi đáng chú ý qua từng phiên bản / cột mốc
 
 ---
 
+## [M18 — Tactical Maps, Quick-Equip, Contextual Chat & Commander UX] — 2026-12-15
+### Tính năng mới & Cải thiện UX
+- **Bản đồ địa hình thực địa & Sơ đồ mặt cắt boong-ke Trạm 09 (`web/src/components/ActivityDossier.tsx`, `web/src/style.css`, `web/public/assets/sketches/`):**
+  - Tạo 2 bản vẽ mực nước Sepia độ phân giải cao không chữ: **Bản đồ địa hình thực địa Thành phố Cảng** (`zones/tactical_field_map.jpg`) gắn 8 ghim khu vực + mốc **★ Trạm 09** và **Sơ đồ mặt cắt 3 tầng boong-ke Trạm 09** (`station/bunker_cutaway_map.jpg`) gắn 11 ghim phòng ban (`Mặt đất · B1 · B2`) hiển thị cấp độ, trạng thái thi công (`⚒`) và cảnh báo hư hại/nhiễm xạ (`⚠`).
+  - Tự động mở sẵn cả 2 bản đồ trên **Desktop & Tablet (`>= 640px`)**; thu gọn mặc định danh sách 10 công trình phía dưới trên Desktop/Tablet (bấm trực tiếp vào phòng trên sơ đồ để mở nhanh thẻ thao tác của phòng đó, hoặc bấm `Mở toàn bộ`).
+- **Mặc nhanh & Tháo hết trang bị cho Scavenger (`src/engine/station.ts`, `src/api/app.ts`, `web/src/components/ActivityDossier.tsx`):**
+  - Thêm `quickEquipBestGear()` (`POST /api/actions/station/quick-equip`) tự động chấm điểm & mặc trang bị còn độ bền tốt nhất từ kho vào ô trống/thay đồ hỏng/nâng cấp đồ yếu hơn cho cả 5 ô, và `unequipAllGear()` (`POST /api/actions/station/unequip-all`) tháo toàn bộ về kho trong 1 chạm.
+- **Gợi ý 3 câu hỏi tiếp theo theo ngữ cảnh cho mọi chatbox (`src/services/dialogueEngine.ts`, `src/db/migrations/031_m18_dialogue_suggested_prompts.sql`, `web/src/components/DialogueModal.tsx`):**
+  - Khi bật LLM (stream SSE & JSON), tách thẻ `[SUGGEST: ... | ... | ...]` / `suggested_prompts` ngay trong cùng 1 lượt gọi (0 độ trễ thêm) và ẩn sạch khỏi bóng chat khi streaming.
+  - Khi tắt LLM (fallback), tự lọc câu đã hỏi và sinh 3 gợi ý bám theo từ khóa câu trả lời gần nhất, trạng thái thực tế & số lượt còn lại trên cả 6 loại phòng đối thoại.
+- **Làm rõ cơ chế Nghỉ ngơi & Sửa lỗi Trò chuyện Scavenger (`web/src/components/ActivityDossier.tsx`):**
+  - Sửa lỗi `ReferenceError` (`bg?.name` → `bgName`) khiến nút **Trò chuyện (+Tinh thần & Manh mối)** trên Scavenger không mở được hộp thoại.
+  - Ghi rõ nút **Nghỉ ngơi tức thì (+X TL · -Nước / -2 Lương)** kèm dòng giải thích không tốn thời gian chờ và tự khóa khi thể lực đã đầy.
+- **Hồ sơ Trạm trưởng sạch hơn & Tự sinh tên/chân dung (`src/engine/perception.ts`, `web/src/components/ChroniclePanel.tsx`, `web/src/style.css`):**
+  - Gỡ `command_desk` khỏi danh sách chân dung Trạm trưởng; thay dropdown chữ bằng **lưới chọn ảnh chân dung trực quan**, thêm nút **🎲 Tên ngẫu nhiên** / **🎲 Ảnh ngẫu nhiên** và tự sinh tên thuần Việt cho save mặc định.
+  - Đổi `.perception-grid` sang `repeat(auto-fit, minmax(230px, 1fr))` tránh tràn/cắt chữ cạnh phải, đồng thời cải thiện log khởi động/lỗi cổng trong `src/index.ts`.
+- Kiểm thử: `typecheck` + `build` + **43/43 test files (`157/157 tests`) PASS**.
+
+---
+
 ## [M17.7 — Perf P2] — 2026-12-15
 ### Tối ưu hiệu năng (P2 — GPU Compositor, Fonts & Code-Splitting)
 - **Giảm tải GPU/Compositor lớp thời tiết (`web/src/style.css`, `web/src/components/WeatherAtmosphereLayer.tsx`):**
