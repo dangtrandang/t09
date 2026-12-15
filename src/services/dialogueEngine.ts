@@ -8,6 +8,7 @@ import { llmConfigFromSettings, readIngestSettings } from './ingestSettings.js';
 import { getWorldLoreBase } from './narrativeEngine.js';
 import { getCommanderIdentity, getCommanderPerceptions, getSurvivalDay } from '../engine/perception.js';
 import { adjustUnrest } from '../engine/unrest.js';
+import { addThreatPressure } from '../engine/crisis.js';
 import { getEffectiveNpcOfferTerms } from '../engine/world.js';
 import {
   addCharacterMemory,
@@ -90,6 +91,74 @@ function formatItemRecordVi(rec: Record<string, number>): string {
     .filter(([, q]) => Number(q) > 0)
     .map(([id, q]) => `${labelItem(id)} ×${q}`)
     .join(', ');
+}
+
+const MAX_EXTERNAL_NPC_MEMORIES = 8;
+
+export function getExternalNpcMemories(db: GameDatabase, worldId: string, npcId: string): CharacterMemoryEntry[] {
+  const row = db.db
+    .prepare('SELECT memory_summary_json, updated_at_utc_ms FROM external_npcs WHERE world_id=? AND npc_id=?')
+    .get(worldId, npcId) as { memory_summary_json?: string; updated_at_utc_ms?: number } | undefined;
+  const rawList = safeJson<any[]>(row?.memory_summary_json, []);
+  return rawList
+    .slice(-MAX_EXTERNAL_NPC_MEMORIES)
+    .map((entry, idx) => {
+      if (typeof entry === 'string') {
+        const dayMatch = entry.match(/Ngày #?(\d+)/i);
+        return {
+          id: `ext-mem-${idx}`,
+          text: entry,
+          core: /đuổi|hủy kèo|thù địch|xin lỗi|làm hòa/i.test(entry),
+          tag: 'npc_memory',
+          day: dayMatch ? Number(dayMatch[1]) : 1,
+          created_at_utc_ms: Number(row?.updated_at_utc_ms ?? 0),
+        };
+      }
+      return {
+        id: String(entry?.id || `ext-mem-${idx}`),
+        text: String(entry?.text || ''),
+        core: Boolean(entry?.core),
+        tag: String(entry?.tag || 'npc_memory'),
+        day: Number(entry?.day ?? 1),
+        created_at_utc_ms: Number(entry?.created_at_utc_ms ?? row?.updated_at_utc_ms ?? 0),
+      };
+    })
+    .filter((m) => m.text.length > 0);
+}
+
+export function addExternalNpcMemory(
+  db: GameDatabase,
+  worldId: string,
+  npcId: string,
+  text: string,
+  nowUtcMs: number,
+): void {
+  const clean = truncateMemoryText(text);
+  if (!clean) return;
+  const row = db.db
+    .prepare('SELECT memory_summary_json FROM external_npcs WHERE world_id=? AND npc_id=?')
+    .get(worldId, npcId) as { memory_summary_json?: string } | undefined;
+  if (!row) return;
+  const list = safeJson<string[]>(row.memory_summary_json, []).map((x) =>
+    typeof x === 'string' ? x : String((x as any)?.text ?? ''),
+  ).filter(Boolean);
+  if (list[list.length - 1] !== clean) {
+    list.push(clean);
+  }
+  const trimmed = list.slice(-MAX_EXTERNAL_NPC_MEMORIES);
+  db.db
+    .prepare('UPDATE external_npcs SET memory_summary_json=?, updated_at_utc_ms=? WHERE world_id=? AND npc_id=?')
+    .run(JSON.stringify(trimmed), nowUtcMs, worldId, npcId);
+}
+
+function detectNpcWalkout(userMessage: string): boolean {
+  const msg = userMessage.toLowerCase();
+  return /đuổi đi|đuổi thẳng|cút đi|cút khỏi|biến đi|không mua|không đổi|không giao dịch|hủy kèo|bỏ kèo|dẹp đi|đóng sóng|khỏi đổi/.test(msg);
+}
+
+function detectNpcApologyOrGoodwill(userMessage: string): boolean {
+  const msg = userMessage.toLowerCase();
+  return /xin lỗi|làm hòa|bỏ qua|hiểu lầm|hợp tác lại|sòng phẳng|giữ lời|cảm ơn|thông cảm|tử tế|nhận lỗi/.test(msg);
 }
 
 export type DialogueSessionType =
@@ -363,12 +432,23 @@ function buildSuggestedPrompts(
     ];
   }
   if (sessionType === 'NPC_NEGOTIATION') {
+    const npcRow = db.db
+      .prepare('SELECT trust_score, attitude FROM external_npcs WHERE world_id=? AND npc_id=?')
+      .get(worldId, targetId) as any;
+    const isHostile = Number(npcRow?.trust_score ?? 0) <= -25 || npcRow?.attitude === 'HOSTILE';
     const offerView = buildActiveNpcOfferView(db, worldId, targetId, contextRefId);
     const giveSummary = offerView ? offerView.give_text : 'vật tư đề nghị';
+    if (isHostile) {
+      return [
+        'Lần trước tôi hơi nóng nảy — cho tôi xin lỗi, Trạm 09 muốn làm hòa và làm ăn sòng phẳng lại.',
+        `Tôi đồng ý chốt đúng giá (${giveSummary}) để chứng minh thiện chí của Trạm 09.`,
+        'Nếu không hợp nhau thì thôi, tôi hủy kèo này và đóng sóng.',
+      ];
+    }
     return [
       `Trạm 09 luôn giữ lời với đối tác sòng phẳng — có thể bớt nhẹ 1 món từ kèo (${giveSummary}) không?`,
       'Kho Trạm đang thiếu đúng món này, tôi có thể đổi bằng vật tư tương đương khác trong kho không?',
-      'Nếu hai bên hợp tác lâu dài, Trạm 09 sẽ giữ nguồn trao đổi ổn định cho chuyến sau.',
+      'Nếu không thống nhất được thì thôi, tôi hủy kèo này.',
     ];
   }
   if (sessionType === 'SCAVENGER_CHAT') {
@@ -399,7 +479,9 @@ export function getDialogueSessionView(db: GameDatabase, worldId: string, sessio
   const memories =
     sess.target_type === 'RESIDENT' || sess.target_type === 'SCAVENGER'
       ? getCharacterMemories(db, worldId, sess.target_type, sess.target_id)
-      : [];
+      : sess.target_type === 'EXTERNAL_NPC'
+        ? getExternalNpcMemories(db, worldId, sess.target_id)
+        : [];
 
   const activeOffer =
     sess.session_type === 'NPC_NEGOTIATION'
@@ -608,7 +690,7 @@ export function buildCompactDialoguePrompt(
     contextFacts = `Xung đột nội bộ: ${cf?.title ?? ''} — ${cf?.description ?? ''} (${cf?.cause_summary ?? ''}).`;
   } else if (sess.session_type === 'NPC_NEGOTIATION') {
     const npc = db.db
-      .prepare('SELECT npc_id, trust_score, current_zone_id FROM external_npcs WHERE npc_id=? AND world_id=?')
+      .prepare('SELECT npc_id, trust_score, attitude, current_zone_id FROM external_npcs WHERE npc_id=? AND world_id=?')
       .get(sess.target_id, worldId) as any;
     const npcDef = externalNpcsCfg[sess.target_id];
     const persona = NPC_PERSONAS[sess.target_id];
@@ -617,14 +699,19 @@ export function buildCompactDialoguePrompt(
       .prepare('SELECT item_id, quantity FROM inventory_items WHERE world_id=? AND quantity>0 ORDER BY quantity DESC LIMIT 6')
       .all(worldId) as Array<{ item_id: string; quantity: number }>;
     const invSummary = invRows.map((i) => `${labelItem(i.item_id)} ×${i.quantity}`).join(', ');
-    charProfile = `${npcDef?.name || sess.target_name} (${npcDef?.role || 'Thương nhân ngoài cảng'}, Tin cậy ${npc?.trust_score ?? 0}). Tính cách: ${persona?.tone || 'Thực tế, sòng phẳng.'}`;
+    const npcMems = getExternalNpcMemories(db, worldId, sess.target_id).slice(-5);
+    if (npcMems.length > 0) {
+      memBlock = `Ký ức về Trạm 09 (${npcMems.length}): ${npcMems.map((m) => m.text.slice(0, 95)).join(' ; ')}`;
+    }
+    const attitude = String(npc?.attitude || 'NEUTRAL');
+    charProfile = `${npcDef?.name || sess.target_name} (${npcDef?.role || 'Thương nhân ngoài cảng'}, Tin cậy ${npc?.trust_score ?? 0}, Thái độ ${attitude}). Tính cách: ${persona?.tone || 'Thực tế, sòng phẳng.'}`;
     contextFacts = offerView
-      ? `Kèo hiện tại: Giao ${offerView.give_text} → Nhận ${offerView.receive_text}${offerView.negotiated ? ` (${offerView.negotiation_note})` : ''}. Kho Trạm có: ${invSummary || 'rất ít vật tư'}. Hãy nhập vai đúng tính cách (không gắt vô cớ nếu Trạm trưởng nói chuyện lịch sự/hợp lý).${
+      ? `Kèo hiện tại: Giao ${offerView.give_text} → Nhận ${offerView.receive_text}${offerView.negotiated ? ` (${offerView.negotiation_note})` : ''}. Kho Trạm có: ${invSummary || 'rất ít vật tư'}. Hãy nhớ lịch sử ký ức với Trạm 09: nếu Trạm trưởng từng đuổi đi nhưng nay xin lỗi thiện chí thì dịu giọng dần; nếu đuổi đi/hủy kèo thì rút kèo và dứt khoát đóng sóng.${
           opts?.lockedBargainInstruction
             ? ` ${opts.lockedBargainInstruction}`
             : ' Nếu Trạm trưởng mặc cả hợp lý, phản hồi rõ ràng theo đúng vật tư kèo hiện tại, KHÔNG tự bịa số lượng hay món đồ ngoài kèo.'
         }`
-      : `Đang nối sóng với ${npcDef?.name || sess.target_name} tại ${npc?.current_zone_id ?? 'vùng cảng'}. Nhập vai đúng tính cách và thái độ theo Tin cậy ${npc?.trust_score ?? 0}.`;
+      : `Đang nối sóng với ${npcDef?.name || sess.target_name} tại ${npc?.current_zone_id ?? 'vùng cảng'}. Nhập vai đúng tính cách, ký ức và thái độ ${attitude} (Tin cậy ${npc?.trust_score ?? 0}).`;
   }
 
   // Last 6 messages of this session ONLY
@@ -869,9 +956,12 @@ function precomputeNpcBargain(
   }
 
   const npcRow = db.db
-    .prepare('SELECT trust_score FROM external_npcs WHERE npc_id=? AND world_id=?')
+    .prepare('SELECT trust_score, attitude FROM external_npcs WHERE npc_id=? AND world_id=?')
     .get(npcId, worldId) as any;
   const npcTrust = Number(npcRow?.trust_score ?? 0);
+  if (npcTrust <= -25 || npcRow?.attitude === 'HOSTILE' || detectNpcWalkout(userMessage)) {
+    return empty;
+  }
   const extPerc = getCommanderPerceptions(db, worldId, nowUtcMs).find((p) => p.group_id === 'EXTERNAL');
   const extTrust = Number(extPerc?.trust ?? 48);
   const personaBias = NPC_PERSONAS[npcId]?.bargainBias ?? 4;
@@ -1097,44 +1187,106 @@ function commitDialogueTurn(
       effectSummary = 'Hạ nhiệt Tối hậu thư: -4% Bất mãn';
       nextEffectApplied = 1;
     } else if (fresh.session_type === 'NPC_NEGOTIATION') {
-      const bargain =
-        preBargain && preBargain.applied
-          ? preBargain
-          : precomputeNpcBargain(
+      const isWalkout = detectNpcWalkout(cleanMsg) || nextPersuasion <= -12;
+      const isApology = !isWalkout && detectNpcApologyOrGoodwill(cleanMsg);
+
+      if (isWalkout) {
+        const activeOfferRow = resolveNpcOfferRow(db, worldId, fresh.target_id, fresh.context_ref_id ?? null);
+        if (activeOfferRow && activeOfferRow.status === 'ACTIVE') {
+          db.db.prepare("UPDATE npc_offers SET status='DECLINED', negotiation_note=? WHERE id=?").run(
+            'Hai bên bất đồng / Trạm trưởng hủy kèo.',
+            activeOfferRow.id,
+          );
+        }
+        const trustPenalty = -8;
+        db.db
+          .prepare("UPDATE external_npcs SET trust_score=MAX(-100, MIN(100, trust_score+?)), attitude=CASE WHEN trust_score+? <= -25 THEN 'HOSTILE' WHEN trust_score+? >= 25 THEN 'FRIENDLY' ELSE 'NEUTRAL' END, updated_at_utc_ms=? WHERE npc_id=? AND world_id=?")
+          .run(trustPenalty, trustPenalty, trustPenalty, nowUtcMs, fresh.target_id, worldId);
+
+        let extraPressureNote = '';
+        if (fresh.target_id === 'red_crow') {
+          addThreatPressure(db, worldId, 'roaming_raiders', 10, nowUtcMs);
+          extraPressureNote = ' · +10 Áp lực Phiến Quân';
+        }
+
+        addExternalNpcMemory(
+          db,
+          worldId,
+          fresh.target_id,
+          `Ngày #${survivalDay}: Trạm trưởng đuổi đi / hủy kèo giữa chừng (Tin cậy -8).`,
+          nowUtcMs,
+        );
+        db.db
+          .prepare("INSERT INTO dialogue_messages(session_id, world_id, sender, content, created_at_utc_ms) VALUES(?,?,'SYSTEM',?,?)")
+          .run(
+            sessionId,
+            worldId,
+            `${fresh.target_name} đã rút kèo và cắt sóng (Tin cậy -8${extraPressureNote}). Lần sau bạn có thể xin lỗi hoặc chốt kèo sòng phẳng để hàn gắn quan hệ.`,
+            nowUtcMs + 2,
+          );
+        statEffectApplied = true;
+        appliedDelta = trustPenalty;
+        effectSummary = `Đổ vỡ thương lượng: Rút kèo · Tin cậy NPC -8${extraPressureNote}`;
+        nextEffectApplied = 1;
+        reachedMaxTurns = true;
+      } else {
+        const bargain =
+          preBargain && preBargain.applied
+            ? preBargain
+            : precomputeNpcBargain(
+                db,
+                worldId,
+                fresh.target_id,
+                fresh.context_ref_id ?? null,
+                cleanMsg,
+                nextPersuasion,
+                nowUtcMs,
+              );
+        if (bargain.applied && bargain.offerRowId) {
+          db.db
+            .prepare('UPDATE npc_offers SET give_override_json=?, receive_override_json=?, negotiation_note=? WHERE id=?')
+            .run(
+              bargain.newGive ? JSON.stringify(bargain.newGive) : null,
+              bargain.newReceive ? JSON.stringify(bargain.newReceive) : null,
+              bargain.note,
+              bargain.offerRowId,
+            );
+          bargainApplied = true;
+          bargainNote = bargain.note;
+          addExternalNpcMemory(
+            db,
+            worldId,
+            fresh.target_id,
+            `Ngày #${survivalDay}: Đồng ý thương lượng với Trạm 09 (${bargain.note}).`,
+            nowUtcMs,
+          );
+          db.db
+            .prepare("INSERT INTO dialogue_messages(session_id, world_id, sender, content, created_at_utc_ms) VALUES(?,?,'SYSTEM',?,?)")
+            .run(sessionId, worldId, `Kèo đã được cập nhật: ${bargain.note}. Bạn có thể bấm "Chốt kèo mới" ngay bên dưới!`, nowUtcMs + 2);
+        }
+        if (!nextEffectApplied && (isApology || Math.abs(nextPersuasion) >= 10 || bargain.applied)) {
+          const npcDelta = isApology ? 5 : nextPersuasion >= 0 || bargain.applied ? 3 : -3;
+          db.db
+            .prepare("UPDATE external_npcs SET trust_score=MAX(-100, MIN(100, trust_score+?)), attitude=CASE WHEN trust_score+? <= -25 THEN 'HOSTILE' WHEN trust_score+? >= 25 THEN 'FRIENDLY' ELSE 'NEUTRAL' END, updated_at_utc_ms=? WHERE npc_id=? AND world_id=?")
+            .run(npcDelta, npcDelta, npcDelta, nowUtcMs, fresh.target_id, worldId);
+          if (isApology) {
+            addExternalNpcMemory(
               db,
               worldId,
               fresh.target_id,
-              fresh.context_ref_id ?? null,
-              cleanMsg,
-              nextPersuasion,
+              `Ngày #${survivalDay}: Trạm trưởng chủ động thiện chí / xin lỗi, quan hệ dịu lại (+${npcDelta} Tin cậy).`,
               nowUtcMs,
             );
-      if (bargain.applied && bargain.offerRowId) {
-        db.db
-          .prepare('UPDATE npc_offers SET give_override_json=?, receive_override_json=?, negotiation_note=? WHERE id=?')
-          .run(
-            bargain.newGive ? JSON.stringify(bargain.newGive) : null,
-            bargain.newReceive ? JSON.stringify(bargain.newReceive) : null,
-            bargain.note,
-            bargain.offerRowId,
-          );
-        bargainApplied = true;
-        bargainNote = bargain.note;
-        db.db
-          .prepare("INSERT INTO dialogue_messages(session_id, world_id, sender, content, created_at_utc_ms) VALUES(?,?,'SYSTEM',?,?)")
-          .run(sessionId, worldId, `Kèo đã được cập nhật: ${bargain.note}. Bạn có thể bấm "Chốt kèo mới" ngay bên dưới!`, nowUtcMs + 2);
-      }
-      if (!nextEffectApplied && (Math.abs(nextPersuasion) >= 10 || bargain.applied)) {
-        const npcDelta = nextPersuasion >= 0 || bargain.applied ? 3 : -3;
-        db.db
-          .prepare("UPDATE external_npcs SET trust_score=MAX(-100, MIN(100, trust_score+?)), attitude=CASE WHEN trust_score+? <= -25 THEN 'HOSTILE' WHEN trust_score+? >= 25 THEN 'FRIENDLY' ELSE 'NEUTRAL' END WHERE npc_id=? AND world_id=?")
-          .run(npcDelta, npcDelta, npcDelta, fresh.target_id, worldId);
-        statEffectApplied = true;
-        appliedDelta = npcDelta;
-        effectSummary = bargain.applied
-          ? `${bargain.note} · Tin cậy NPC ${npcDelta > 0 ? `+${npcDelta}` : npcDelta}`
-          : `Tin cậy NPC ${npcDelta > 0 ? `+${npcDelta}` : npcDelta}`;
-        nextEffectApplied = 1;
+          }
+          statEffectApplied = true;
+          appliedDelta = npcDelta;
+          effectSummary = bargain.applied
+            ? `${bargain.note} · Tin cậy NPC ${npcDelta > 0 ? `+${npcDelta}` : npcDelta}`
+            : isApology
+              ? `Hàn gắn quan hệ: Tin cậy NPC +${npcDelta}`
+              : `Tin cậy NPC ${npcDelta > 0 ? `+${npcDelta}` : npcDelta}`;
+          nextEffectApplied = 1;
+        }
       }
     }
 
@@ -1142,9 +1294,9 @@ function commitDialogueTurn(
       .prepare('UPDATE dialogue_sessions SET turn_count=?, persuasion_score=?, effect_applied=?, updated_at_utc_ms=? WHERE id=?')
       .run(nextTurns, nextPersuasion, nextEffectApplied, nowUtcMs, sessionId);
 
-    reachedMaxTurns = nextTurns >= Number(fresh.max_turns);
+    reachedMaxTurns = reachedMaxTurns || nextTurns >= Number(fresh.max_turns);
 
-    // M17.2: On final turn, summarize deterministically right away — NEVER block user with a 2nd sequential LLM call!
+    // M17.2: On final turn (or walkout), summarize deterministically right away — NEVER block user with a 2nd sequential LLM call!
     if (reachedMaxTurns) {
       const msgs = db.db
         .prepare("SELECT sender, content FROM dialogue_messages WHERE session_id=? AND sender IN ('COMMANDER','CHARACTER') ORDER BY id ASC")
@@ -1160,6 +1312,8 @@ function commitDialogueTurn(
           tag: String(fresh.session_type).toLowerCase(),
           nowUtcMs,
         });
+      } else if (fresh.target_type === 'EXTERNAL_NPC') {
+        addExternalNpcMemory(db, worldId, fresh.target_id, summary, nowUtcMs);
       }
       new EventLedger(db).append({
         worldId,
@@ -1611,6 +1765,8 @@ export async function closeDialogueSession(
         tag: String(sess.session_type).toLowerCase(),
         nowUtcMs,
       });
+    } else if (sess.target_type === 'EXTERNAL_NPC') {
+      addExternalNpcMemory(db, worldId, sess.target_id, summary, nowUtcMs);
     }
 
     new EventLedger(db).append({

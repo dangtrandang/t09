@@ -896,3 +896,72 @@ export function acknowledgeWorldNewsSignal(db: GameDatabase, worldId: string, si
     return { signalId, acknowledged: true };
   });
 }
+
+/**
+ * M17.4: Deterministic 3 random RSS news ingest slots per simulated day
+ * (Morning 06:00-11:30, Afternoon 12:30-17:30, Evening 18:30-23:00).
+ */
+export function getDailyRssScheduleHours(worldSeed: string, dayKey: string): [number, number, number] {
+  const rng = new DeterministicRng(worldSeed || 'seed');
+  const slot0 = 6 + rng.int(0, 330, 'rss-slot', dayKey, 0) / 60; // 06:00 .. 11:30
+  const slot1 = 12.5 + rng.int(0, 300, 'rss-slot', dayKey, 1) / 60; // 12:30 .. 17:30
+  const slot2 = 18.5 + rng.int(0, 270, 'rss-slot', dayKey, 2) / 60; // 18:30 .. 23:00
+  return [Number(slot0.toFixed(2)), Number(slot1.toFixed(2)), Number(slot2.toFixed(2))];
+}
+
+const inFlightRssAutoKeys = new Set<string>();
+
+/**
+ * M17.4: Auto-triggers RSS news ingest up to 3 random times per simulated day when `rss_enabled` is ON.
+ * Non-blocking (runs async in background) and safe across restarts using `world_news_signals` count for `day_key`.
+ */
+export function scheduleDailyRssNewsIngest(
+  db: GameDatabase,
+  worldId: string,
+  nowUtcMs: number,
+  opts?: { fetchFn?: FetchLike },
+): boolean {
+  const settings = readIngestSettings(db, worldId);
+  if (!settings.rss_enabled) return false;
+
+  const world = db.db.prepare('SELECT world_seed FROM worlds WHERE id=?').get(worldId) as any;
+  if (!world) return false;
+
+  const dayKey = new Date(nowUtcMs + 3_600_000).toISOString().slice(0, 10);
+  const simDate = new Date(nowUtcMs);
+  const simHour = simDate.getHours() + simDate.getMinutes() / 60;
+
+  const slots = getDailyRssScheduleHours(String(world.world_seed ?? 'seed'), dayKey);
+  const dueCount = slots.filter((h) => simHour >= h).length;
+  if (dueCount <= 0) return false;
+
+  const existingToday = Number(
+    (
+      db.db
+        .prepare('SELECT COUNT(*) AS n FROM world_news_signals WHERE world_id=? AND day_key=?')
+        .get(worldId, dayKey) as any
+    )?.n ?? 0,
+  );
+  if (existingToday >= dueCount || existingToday >= 3) return false;
+
+  // Do not interrupt if a signal is currently executing on a countdown
+  const hasExecuting = Boolean(
+    db.db
+      .prepare("SELECT 1 FROM world_news_signals WHERE world_id=? AND status='ACTIVE' AND resolves_at_utc_ms IS NOT NULL LIMIT 1")
+      .get(worldId),
+  );
+  if (hasExecuting) return false;
+
+  const lockKey = `${worldId}:${dayKey}:${dueCount}`;
+  if (inFlightRssAutoKeys.has(lockKey)) return false;
+  inFlightRssAutoKeys.add(lockKey);
+
+  void ingestNewsRssSignal(db, worldId, nowUtcMs, { force: false, fetchFn: opts?.fetchFn })
+    .catch(() => {
+      // Fallback / network error already isolated
+    })
+    .finally(() => {
+      inFlightRssAutoKeys.delete(lockKey);
+    });
+  return true;
+}
