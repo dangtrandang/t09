@@ -1,14 +1,16 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { apiRequest } from './lib/api';
 import { TopCommandBar } from './components/TopCommandBar';
 import { PriorityDesk } from './components/PriorityDesk';
 import { ActivityDossier, type DossierTab } from './components/ActivityDossier';
-import { AdminConsole } from './components/AdminConsole';
-import { FallenVerdictScreen } from './components/FallenVerdictScreen';
-import { DialogueModal, type DialogueOpenRequest } from './components/DialogueModal';
+import type { DialogueOpenRequest } from './components/DialogueModal';
 import { computeSuggestedResupply } from './lib/resupply';
 import './style.css';
+
+const AdminConsole = lazy(() => import('./components/AdminConsole').then(m => ({ default: m.AdminConsole })));
+const FallenVerdictScreen = lazy(() => import('./components/FallenVerdictScreen').then(m => ({ default: m.FallenVerdictScreen })));
+const DialogueModal = lazy(() => import('./components/DialogueModal').then(m => ({ default: m.DialogueModal })));
 
 type MobileView = 'desk' | DossierTab;
 
@@ -305,15 +307,19 @@ function App() {
       )}
 
       {isAdmin ? (
-        <AdminConsole
-          data={data}
-          token={token}
-          onTokenChange={handleTokenChange}
-          onRefresh={refresh}
-          onFeedback={showFeedback}
-        />
+        <Suspense fallback={<div className="loading-screen"><p>Đang mở Bảng Quản trị Trạm 09...</p></div>}>
+          <AdminConsole
+            data={data}
+            token={token}
+            onTokenChange={handleTokenChange}
+            onRefresh={refresh}
+            onFeedback={showFeedback}
+          />
+        </Suspense>
       ) : data.world?.station_status === 'FALLEN' ? (
-        <FallenVerdictScreen data={data} busyKey={busyKey} onAction={handleAction} />
+        <Suspense fallback={<div className="loading-screen"><p>Đang tải hồ sơ phán quyết...</p></div>}>
+          <FallenVerdictScreen data={data} busyKey={busyKey} onAction={handleAction} />
+        </Suspense>
       ) : (
         <div className={`workspace ${mobileView === 'desk' ? 'm-desk' : 'm-content'}`}>
           <PriorityDesk
@@ -461,12 +467,16 @@ function App() {
         );
       })()}
 
-      <DialogueModal
-        request={dialogueRequest}
-        onClose={() => setDialogueRequest(null)}
-        onRefresh={refresh}
-        onFeedback={showFeedback}
-      />
+      {dialogueRequest && (
+        <Suspense fallback={null}>
+          <DialogueModal
+            request={dialogueRequest}
+            onClose={() => setDialogueRequest(null)}
+            onRefresh={refresh}
+            onFeedback={showFeedback}
+          />
+        </Suspense>
+      )}
     </main>
   );
 }

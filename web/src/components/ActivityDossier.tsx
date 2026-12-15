@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { apiRequest } from '../lib/api';
 import {
@@ -29,9 +29,10 @@ import {
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
 import { CraftOutputIcon, GearSlotIcon } from './CraftOutputIcon';
-import { InvestigationPanel } from './InvestigationPanel';
-import { ChroniclePanel } from './ChroniclePanel';
 import type { DialogueOpenRequest } from './DialogueModal';
+
+const InvestigationPanel = lazy(() => import('./InvestigationPanel').then(m => ({ default: m.InvestigationPanel })));
+const ChroniclePanel = lazy(() => import('./ChroniclePanel').then(m => ({ default: m.ChroniclePanel })));
 import { computeSuggestedResupply } from '../lib/resupply';
 import { computeSimNow, formatCountdown, formatRealRemaining, useDeadlineWatcher } from '../hooks/useLiveSimNow';
 import { LiveCountdown, LiveMinutes, LiveProgress } from './LiveCountdown';
@@ -2248,21 +2249,25 @@ export function ActivityDossier({
         )}
 
         {activeTab === 'justice' && (
-          <InvestigationPanel
-            openCases={data.priority_queue?.crime_cases ?? []}
-            closedCases={data.community?.closed_cases ?? []}
-            residents={data.community?.residents ?? []}
-            simNowMs={simNowMs}
-            syncedAtMs={syncedAtMs}
-            timeScale={timeScale}
-            busyKey={busyKey}
-            onAction={onAction}
-            onOpenDialogue={onOpenDialogue}
-          />
+          <Suspense fallback={<div className="tab-section"><p className="muted">Đang mở hồ sơ Tư pháp...</p></div>}>
+            <InvestigationPanel
+              openCases={data.priority_queue?.crime_cases ?? []}
+              closedCases={data.community?.closed_cases ?? []}
+              residents={data.community?.residents ?? []}
+              simNowMs={simNowMs}
+              syncedAtMs={syncedAtMs}
+              timeScale={timeScale}
+              busyKey={busyKey}
+              onAction={onAction}
+              onOpenDialogue={onOpenDialogue}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'chronicle' && (
-          <ChroniclePanel data={data} busyKey={busyKey} onAction={onAction} />
+          <Suspense fallback={<div className="tab-section"><p className="muted">Đang mở Nhật ký Trạm 09...</p></div>}>
+            <ChroniclePanel data={data} busyKey={busyKey} onAction={onAction} />
+          </Suspense>
         )}
 
         {activeTab === 'world' && (

@@ -97,7 +97,7 @@ const RADIO_WAVES = [
   { top: '42px', delay: '2.1s', duration: '3.4s' },
 ];
 
-export function WeatherAtmosphereLayer({ weatherCode, simNowMs, dayPeriod }: WeatherAtmosphereLayerProps) {
+export const WeatherAtmosphereLayer = React.memo(function WeatherAtmosphereLayer({ weatherCode, simNowMs, dayPeriod }: WeatherAtmosphereLayerProps) {
   const period = resolveDayPeriod(simNowMs, dayPeriod);
   const effect = resolveWeatherEffect(weatherCode);
   const hasRain = effect === 'rain' || effect === 'storm';
@@ -192,4 +192,4 @@ export function WeatherAtmosphereLayer({ weatherCode, simNowMs, dayPeriod }: Wea
       </div>
     </div>
   );
-}
+});

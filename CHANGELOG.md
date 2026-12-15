@@ -4,6 +4,20 @@ Tất cả các thay đổi đáng chú ý qua từng phiên bản / cột mốc
 
 ---
 
+## [M17.7 — Perf P2] — 2026-12-15
+### Tối ưu hiệu năng (P2 — GPU Compositor, Fonts & Code-Splitting)
+- **Giảm tải GPU/Compositor lớp thời tiết (`web/src/style.css`, `web/src/components/WeatherAtmosphereLayer.tsx`):**
+  - Bỏ 3 lớp `filter: blur(12px / 14px / 16px)` trên `.atmo-wash`, `.atmo-desk-lamp`, `.atmo-mist-veil` (nền đã dùng `radial-gradient` mờ sẵn), thêm `contain: layout paint style` cho `.weather-atmosphere-layer`, bọc `React.memo` cho `WeatherAtmosphereLayer`.
+  - Gỡ `will-change: transform, opacity` dư thừa trên 18–26 hạt mưa/tuyết/bụi và giảm 50% số hạt trên màn hình di động (`@media (max-width: 768px)`).
+- **Tải font song song không chặn CSS (`web/index.html`, `web/src/style.css`):**
+  - Chuyển Google Fonts (`Lora`, `JetBrains Mono`) từ `@import` bên trong `style.css` sang `<link rel="stylesheet">` ngay trong `index.html` tận dụng `preconnect`.
+- **Tách chunk JS theo nhu cầu (`web/vite.config.ts`, `web/src/main.tsx`, `web/src/components/ActivityDossier.tsx`):**
+  - Áp dụng `React.lazy` + `Suspense` cho `AdminConsole` (`40.8 KB`), `InvestigationPanel` (`12.5 KB`), `DialogueModal` (`11.0 KB`), `ChroniclePanel` (`9.3 KB`), `FallenVerdictScreen` (`4.4 KB`) và tách `react-vendor` (`12.2 KB`).
+  - Bundle JS khởi đầu giảm từ **`517.9 KB` → `432.8 KB`** (tách `~78 KB` các màn hình phụ chỉ tải khi mở).
+- Kiểm thử: `typecheck` + `build` + **42/42 test files (`154/154 tests`) PASS**.
+
+---
+
 ## [M17.6 — Perf P1] — 2026-12-15
 ### Tối ưu hiệu năng (P1 — Độ trễ bấm lệnh & Băng thông)
 - **Gộp 2 vòng gọi mạng sau mỗi lần bấm lệnh còn 1 vòng (`src/api/app.ts`, `web/src/lib/api.ts`, `web/src/main.tsx`):**
