@@ -1535,13 +1535,67 @@ export function getCommunityState(db: GameDatabase, worldId: string, simNow: num
     }
   }
 
-  // M17.2: Select 2–3 residents per survival day who genuinely want to meet the Commander
+  // M17.2/M17.3: Select 2–3 residents per survival day with DIVERSE, role-specific meeting topics (no duplicate canned lines)
+  const ROLE_UNREST_TOPICS: Record<string, { topic: string; prompt: string }> = {
+    MAINTENANCE: {
+      topic: 'Phản ánh quá tải ca trực lưới điện & thiếu linh kiện sửa hầm',
+      prompt: 'Ca trực kỹ thuật và lưới điện dạo này căng thẳng ở điểm nào nhất?',
+    },
+    FARM_WATER: {
+      topic: 'Lo ngại nguồn nước & luống thủy canh khó gánh nổi khẩu phần',
+      prompt: 'Hệ thống lọc nước và vườn thủy canh đang gặp khó khăn gì cần tôi ưu tiên?',
+    },
+    LOGISTICS: {
+      topic: 'Kiến nghị chia lại khẩu phần kho hậu cần cho minh bạch hơn',
+      prompt: 'Bạn thấy cách phân bổ khẩu phần trong kho hiện tại có điểm nào chưa công bằng?',
+    },
+    MEDICAL: {
+      topic: 'Báo động dự trữ thuốc men mỏng và tâm lý bất an trong khu sinh hoạt',
+      prompt: 'Tình hình sức khỏe và dự trữ thuốc trong trạm xá hiện tại ra sao?',
+    },
+    GUARD: {
+      topic: 'Báo cáo căng thẳng quanh cửa thép và áp lực giữ trật tự hành lang',
+      prompt: 'Tình hình an ninh cửa hầm và tinh thần đội gác hôm nay thế nào?',
+    },
+    RESTING: {
+      topic: 'Muốn xin ý kiến về phân công lại ca trực & chỗ ở trong hầm',
+      prompt: 'Bạn muốn đề xuất điều gì về sinh hoạt và công việc trong Trạm?',
+    },
+  };
+  const ROLE_ROUTINE_TOPICS: Record<string, { topic: string; prompt: string }> = {
+    MAINTENANCE: {
+      topic: 'Đề xuất tối ưu mạch pin & gia cố vách hầm',
+      prompt: 'Bạn có đề xuất kỹ thuật nào để Trạm vận hành bền hơn không?',
+    },
+    FARM_WATER: {
+      topic: 'Chia sẻ ý tưởng tăng sản lượng rau thủy canh & lọc nước',
+      prompt: 'Vườn thủy canh và nguồn nước có thể cải thiện thêm điểm nào?',
+    },
+    LOGISTICS: {
+      topic: 'Báo cáo kiểm kê kho & gợi ý món cần ưu tiên tìm ngoài vùng',
+      prompt: 'Kho Trạm 09 đang cần đội Scavenger ưu tiên mang về món gì nhất?',
+    },
+    MEDICAL: {
+      topic: 'Kiến nghị kiểm tra sức khỏe định kỳ & giải xạ cho đội thực địa',
+      prompt: 'Trạm xá có cần chuẩn bị thêm sơ cứu hay thuốc giải xạ không?',
+    },
+    GUARD: {
+      topic: 'Góp ý phương án trực gác khi áp lực bên ngoài tăng cao',
+      prompt: 'Đội bảo vệ có đề xuất gì để giữ vững vòng ngoài Trạm 09?',
+    },
+    RESTING: {
+      topic: 'Tâm sự về đời sống cộng đồng & gắn kết cư dân trong hầm',
+      prompt: 'Mọi người trong khu sinh hoạt dạo này tâm trạng thế nào?',
+    },
+  };
+  const usedTopics = new Set<string>();
   const candidates = residents
     .filter((r) => r.status !== 'DETAINED')
     .map((r) => {
+      const roleKey = String(r.job_role || 'RESTING');
       let priority = 0;
-      let topic = 'Đề xuất cải thiện ca trực & đời sống boong-ke';
-      let promptHint = 'Bạn đang muốn trao đổi điều gì về công việc và đời sống trong hầm?';
+      let topic = ROLE_ROUTINE_TOPICS[roleKey]?.topic || 'Đề xuất cải thiện ca trực & đời sống boong-ke';
+      let promptHint = ROLE_ROUTINE_TOPICS[roleKey]?.prompt || 'Bạn đang muốn trao đổi điều gì về công việc và đời sống trong hầm?';
       if (r.illness_state === 'CRITICAL' || r.illness_state === 'SICK') {
         priority = 100;
         topic = r.illness_state === 'CRITICAL' ? 'Cần thuốc gấp & báo cáo tình trạng nguy kịch' : 'Lo lắng sức khỏe & thuốc men trong hầm';
@@ -1552,25 +1606,32 @@ export function getCommunityState(db: GameDatabase, worldId: string, simNow: num
         promptHint = 'Bạn nghe thấy hay nhìn thấy điều gì đáng ngờ liên quan vụ án đang mở?';
       } else if (Number(r.trust) <= 48 || Number(r.loyalty) <= 48 || worldUnrest >= 40) {
         priority = 75;
-        topic = 'Bày tỏ bức xúc về khẩu phần & cách điều hành';
-        promptHint = 'Tôi nghe nói bạn đang có điều không hài lòng — hãy nói thẳng để cùng tháo gỡ.';
+        const spec = ROLE_UNREST_TOPICS[roleKey] || ROLE_UNREST_TOPICS.RESTING;
+        topic = spec.topic;
+        promptHint = spec.prompt;
       } else if (Number(r.needs?.rest ?? 80) < 62 || Number(r.needs?.safety ?? 75) < 62 || Number(r.needs?.supply ?? 80) < 62) {
         priority = 60;
         topic = 'Phản ánh khó khăn sinh hoạt & thiếu thốn trong khoang';
         promptHint = 'Trong khoang hầm dạo này đang thiếu thứ gì khiến mọi người vất vả nhất?';
       } else {
-        // Deterministic daily rotation score so 2-3 residents rotate daily
         const rng = new DeterministicRng(String(worldRow?.world_seed ?? 'seed'));
         priority = 10 + rng.int(0, 40, 'want_meeting', `${survivalDay}:${r.id}`, 0);
       }
-      return { id: r.id, priority, topic, promptHint };
+      return { id: r.id, roleKey, priority, topic, promptHint };
     })
     .sort((a, b) => b.priority - a.priority);
 
   const meetingQuota = Math.min(3, Math.max(2, candidates.length >= 6 ? 3 : 2));
   const meetingById = new Map<string, { topic: string; promptHint: string }>();
-  for (const c of candidates.slice(0, meetingQuota)) {
-    meetingById.set(c.id, { topic: c.topic, promptHint: c.promptHint });
+  for (const c of candidates) {
+    if (meetingById.size >= meetingQuota) break;
+    let finalTopic = c.topic;
+    if (usedTopics.has(finalTopic)) {
+      const alt = ROLE_ROUTINE_TOPICS[c.roleKey]?.topic;
+      if (alt && !usedTopics.has(alt)) finalTopic = alt;
+    }
+    usedTopics.add(finalTopic);
+    meetingById.set(c.id, { topic: finalTopic, promptHint: c.promptHint });
   }
 
   const residentsWithMeeting = residents.map((r) => {

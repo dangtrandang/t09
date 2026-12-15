@@ -122,11 +122,15 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
     return parts.join(' · ') || 'An toàn, không tổn thất';
   };
 
-  const hasUrgent =
+  const hasCriticalUrgent =
     ultimatums.length > 0 ||
-    illResidents.length > 0 ||
     crises.length > 0 ||
-    waitingOrders.length > 0 ||
+    crimeCases.length > 0 ||
+    waitingOrders.length > 0;
+
+  const hasUrgent =
+    hasCriticalUrgent ||
+    illResidents.length > 0 ||
     pendingDebriefs.length > 0 ||
     npcOffers.length > 0 ||
     returnReports.length > 0 ||
@@ -134,7 +138,6 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
     worldNewsReports.length > 0 ||
     wandererArrivals.length > 0 ||
     internalConflicts.length > 0 ||
-    crimeCases.length > 0 ||
     socialEvents.length > 0 ||
     foreshadowingAlerts.length > 0;
 
@@ -409,113 +412,124 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
         </section>
       )}
 
-      {returnReports.length > 0 && (
-        <section className="priority-group return-reports">
-          <div className="group-title">Báo cáo chuyến đi vừa về ({returnReports.length})</div>
-          {returnReports.map((r: any) => {
-            const scav =
-              (data.scavengers ?? []).find((s: any) => s.id === r.scavenger_id || s.name === r.scavenger_name) ?? null;
-            const portraitId = scav?.portrait_key || scav?.background_id || 'courier';
-            const logs: any[] = r.journey_logs ?? [];
-            const statChanges = r.stat_changes ?? {};
-            return (
-              <article className="desk-slip return-report-card" key={r.id}>
-                <div className="return-report-top">
-                  <SketchFrame
-                    category="scavengers"
-                    id={portraitId}
-                    fallbackId="courier"
-                    title={r.scavenger_name || 'Scavenger'}
-                    subtitle={r.zone_name}
-                    compact
-                  />
-                  <div className="return-report-summary">
-                    <div className="card-head">
-                      <h3>{r.scavenger_name}</h3>
-                      <span className="status-tag is-ok">Đã về trạm</span>
-                    </div>
-                    <p className="meta-line">
-                      Khu vực: <strong>{r.zone_name}</strong> · {Math.round(Number(r.duration_ms || 0) / 60000)} phút
-                    </p>
-                    <div className="return-stat-strip">
-                      <span className={Number(statChanges.hp || 0) < 0 ? 'is-loss' : ''}>
-                        Máu {Number(statChanges.hp || 0) >= 0 ? '+' : ''}{statChanges.hp ?? 0}
+      {returnReports.length > 0 && (() => {
+        const visibleReports = hasCriticalUrgent && returnReports.length > 1 ? returnReports.slice(0, 1) : returnReports;
+        const foldedReports = hasCriticalUrgent && returnReports.length > 1 ? returnReports.slice(1) : [];
+        const renderReturnReport = (r: any) => {
+          const scav =
+            (data.scavengers ?? []).find((s: any) => s.id === r.scavenger_id || s.name === r.scavenger_name) ?? null;
+          const portraitId = scav?.portrait_key || scav?.background_id || 'courier';
+          const logs: any[] = r.journey_logs ?? [];
+          const statChanges = r.stat_changes ?? {};
+          return (
+            <article className="desk-slip return-report-card" key={r.id}>
+              <div className="return-report-top">
+                <SketchFrame
+                  category="scavengers"
+                  id={portraitId}
+                  fallbackId="courier"
+                  title={r.scavenger_name || 'Scavenger'}
+                  subtitle={r.zone_name}
+                  compact
+                />
+                <div className="return-report-summary">
+                  <div className="card-head">
+                    <h3>{r.scavenger_name}</h3>
+                    <span className="status-tag is-ok">Đã về trạm</span>
+                  </div>
+                  <p className="meta-line">
+                    Khu vực: <strong>{r.zone_name}</strong> · {Math.round(Number(r.duration_ms || 0) / 60000)} phút
+                  </p>
+                  <div className="return-stat-strip">
+                    <span className={Number(statChanges.hp || 0) < 0 ? 'is-loss' : ''}>
+                      Máu {Number(statChanges.hp || 0) >= 0 ? '+' : ''}{statChanges.hp ?? 0}
+                    </span>
+                    <span className={Number(statChanges.stamina || 0) < 0 ? 'is-loss' : ''}>
+                      Thể lực {Number(statChanges.stamina || 0) >= 0 ? '+' : ''}{statChanges.stamina ?? 0}
+                    </span>
+                    {Number(statChanges.morale || 0) !== 0 && (
+                      <span className={Number(statChanges.morale || 0) < 0 ? 'is-loss' : 'is-gain'}>
+                        Tinh thần {Number(statChanges.morale || 0) >= 0 ? '+' : ''}{statChanges.morale}
                       </span>
-                      <span className={Number(statChanges.stamina || 0) < 0 ? 'is-loss' : ''}>
-                        Thể lực {Number(statChanges.stamina || 0) >= 0 ? '+' : ''}{statChanges.stamina ?? 0}
+                    )}
+                    {Number(statChanges.radiation || 0) !== 0 && (
+                      <span className={Number(statChanges.radiation || 0) > 0 ? 'is-loss' : 'is-gain'}>
+                        Nhiễm xạ {Number(statChanges.radiation || 0) >= 0 ? '+' : ''}{statChanges.radiation}
                       </span>
-                      {Number(statChanges.morale || 0) !== 0 && (
-                        <span className={Number(statChanges.morale || 0) < 0 ? 'is-loss' : 'is-gain'}>
-                          Tinh thần {Number(statChanges.morale || 0) >= 0 ? '+' : ''}{statChanges.morale}
-                        </span>
-                      )}
-                      {Number(statChanges.radiation || 0) !== 0 && (
-                        <span className={Number(statChanges.radiation || 0) > 0 ? 'is-loss' : 'is-gain'}>
-                          Nhiễm xạ {Number(statChanges.radiation || 0) >= 0 ? '+' : ''}{statChanges.radiation}
-                        </span>
-                      )}
-                    </div>
+                    )}
                   </div>
                 </div>
+              </div>
 
-                <div className="return-loot-block">
-                  <span className="sub-label">Chiến lợi phẩm</span>
-                  {r.loot_empty || !(r.loot?.length > 0) ? (
-                    <p className="muted">Không thu được vật phẩm nào.</p>
-                  ) : (
-                    <div className="candidate-cost-pills">
-                      {(r.loot ?? []).map((x: any, idx: number) => (
-                        <span key={`${x.item_id}-${idx}`} className="cost-pill has-icon is-gain">
-                          <CraftOutputIcon itemId={x.item_id} label={itemLabel(x.item_id)} size="xs" />
-                          <span>{itemLabel(x.item_id)} ×{x.qty}</span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {r.gained_gear?.length > 0 && (
-                  <div className="recovered-gear">
-                    <strong>Trang bị thu được:</strong> {r.gained_gear.map((g: any) => `${g.name} (${GEAR_RARITY_LABELS[g.rarity] || g.rarity})`).join(', ')}
+              <div className="return-loot-block">
+                <span className="sub-label">Chiến lợi phẩm</span>
+                {r.loot_empty || !(r.loot?.length > 0) ? (
+                  <p className="muted">Không thu được vật phẩm nào.</p>
+                ) : (
+                  <div className="candidate-cost-pills">
+                    {(r.loot ?? []).map((x: any, idx: number) => (
+                      <span key={`${x.item_id}-${idx}`} className="cost-pill has-icon is-gain">
+                        <CraftOutputIcon itemId={x.item_id} label={itemLabel(x.item_id)} size="xs" />
+                        <span>{itemLabel(x.item_id)} ×{x.qty}</span>
+                      </span>
+                    ))}
                   </div>
                 )}
-                {r.recovered_gear?.length > 0 && (
-                  <div className="recovered-gear">
-                    <strong>Di vật đã thu hồi:</strong> {r.recovered_gear.map((g: any) => g.name).join(', ')} (từ tín hiệu của {r.recovered_from})
-                  </div>
-                )}
+              </div>
 
-                {logs.length > 0 && (
-                  <details className="return-log-fold">
-                    <summary>Xem nhật ký hành trình ({logs.length} mốc)</summary>
-                    <ol className="journey-log">
-                      {logs.map((log: any, i: number) => (
-                        <li key={i}>
-                          <time>{new Date(Number(log.at)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>{' '}
-                          {log.text}
-                        </li>
-                      ))}
-                    </ol>
-                  </details>
-                )}
-
-                <div className="return-report-foot">
-                  <button
-                    className="btn btn-sm"
-                    type="button"
-                    disabled={busyKey === `ack-${r.id}`}
-                    onClick={() =>
-                      onAction(`ack-${r.id}`, `/api/actions/expedition-report/${r.id}/ack`, {}, 'Đã lưu báo cáo hành trình vào sổ.')
-                    }
-                  >
-                    Đã xem · Lưu sổ
-                  </button>
+              {r.gained_gear?.length > 0 && (
+                <div className="recovered-gear">
+                  <strong>Trang bị thu được:</strong> {r.gained_gear.map((g: any) => `${g.name} (${GEAR_RARITY_LABELS[g.rarity] || g.rarity})`).join(', ')}
                 </div>
-              </article>
-            );
-          })}
-        </section>
-      )}
+              )}
+              {r.recovered_gear?.length > 0 && (
+                <div className="recovered-gear">
+                  <strong>Di vật đã thu hồi:</strong> {r.recovered_gear.map((g: any) => g.name).join(', ')} (từ tín hiệu của {r.recovered_from})
+                </div>
+              )}
+
+              {logs.length > 0 && (
+                <details className="return-log-fold">
+                  <summary>Xem nhật ký hành trình ({logs.length} mốc)</summary>
+                  <ol className="journey-log">
+                    {logs.map((log: any, i: number) => (
+                      <li key={i}>
+                        <time>{new Date(Number(log.at)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>{' '}
+                        {log.text}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
+
+              <div className="return-report-foot">
+                <button
+                  className="btn btn-sm"
+                  type="button"
+                  disabled={busyKey === `ack-${r.id}`}
+                  onClick={() =>
+                    onAction(`ack-${r.id}`, `/api/actions/expedition-report/${r.id}/ack`, {}, 'Đã lưu báo cáo hành trình vào sổ.')
+                  }
+                >
+                  Đã xem · Lưu sổ
+                </button>
+              </div>
+            </article>
+          );
+        };
+        return (
+          <section className="priority-group return-reports">
+            <div className="group-title">Báo cáo chuyến đi vừa về ({returnReports.length})</div>
+            {visibleReports.map(renderReturnReport)}
+            {foldedReports.length > 0 && (
+              <details className="offer-fold">
+                <summary>Xem thêm {foldedReports.length} báo cáo chuyến đi khác</summary>
+                {foldedReports.map(renderReturnReport)}
+              </details>
+            )}
+          </section>
+        );
+      })()}
 
       {!hasUrgent && (
         <div className="empty-desk">
@@ -1483,12 +1497,19 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                     const reqKey = `order-${e.id}-${act}`;
                     const actPreview = enc?.actions?.[act] ?? null;
                     const disabled = busyKey === reqKey || (actPreview ? !actPreview.available : false);
+                    const threatStateRow = (data.threats ?? []).find((t: any) => t.threat_system === threatId);
+                    const curPressure = threatStateRow ? Number(threatStateRow.pressure ?? 0) : null;
+                    const maxPressure = threatStateRow ? Number(threatStateRow.max_pressure ?? 150) : 150;
+                    const pressureDropHint =
+                      curPressure !== null
+                        ? `-10 Áp lực ${threatName || 'đe dọa'} (${curPressure} → ${Math.max(0, curPressure - 10)}/${maxPressure})`
+                        : `-10 Áp lực ${threatName || 'đe dọa'} lên Trạm`;
                     const summaryLine =
                       act === 'FIGHT'
                         ? 'Giữ 100% balo + Thưởng độc quyền · Rủi ro HP & hao trang bị cao.'
                         : act === 'COUNTERMEASURE'
                           ? canUseBaloCountermeasure
-                            ? 'Bỏ lại ~35% balo làm mồi nhử · Qua an toàn, giữ ~65% balo, -10 Đe dọa.'
+                            ? `Bỏ lại ~35% balo làm mồi nhử · Qua an toàn, giữ ~65% balo, ${pressureDropHint}.`
                             : 'Balo đang trống, cần ít nhất 1 món trong balo làm mồi nhử.'
                           : act === 'RETREAT'
                             ? 'Bỏ lại toàn bộ 100% balo để bảo toàn tính mạng & trang bị (-10 Thể lực).'
@@ -1710,14 +1731,15 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
             </article>
           );
         };
+        const visibleOfferCount = hasCriticalUrgent ? 1 : 2;
         return (
           <section className="priority-group">
             <div className="group-title">5. Đề nghị từ NPC bên ngoài ({npcOffers.length})</div>
-            {npcOffers.slice(0, 2).map(renderOfferCard)}
-            {npcOffers.length > 2 && (
+            {npcOffers.slice(0, visibleOfferCount).map(renderOfferCard)}
+            {npcOffers.length > visibleOfferCount && (
               <details className="offer-fold">
-                <summary>Xem thêm {npcOffers.length - 2} đề nghị khác</summary>
-                {npcOffers.slice(2).map(renderOfferCard)}
+                <summary>Xem thêm {npcOffers.length - visibleOfferCount} đề nghị khác</summary>
+                {npcOffers.slice(visibleOfferCount).map(renderOfferCard)}
               </details>
             )}
           </section>

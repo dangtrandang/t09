@@ -374,6 +374,53 @@ export function TopCommandBar({
         })}
       </div>
 
+      {Array.isArray(data.threats) && data.threats.length > 0 && (() => {
+        const threatOrder = [
+          { id: 'mutant_beast', fallbackName: 'Thú Biến Dị' },
+          { id: 'mutant_flora', fallbackName: 'Thực Vật Đột Biến' },
+          { id: 'roaming_raiders', fallbackName: 'Phiến Quân' },
+        ];
+        const threatList = threatOrder.map((t) => {
+          const found = (data.threats ?? []).find((x: any) => x.threat_system === t.id);
+          const pressure = Number(found?.pressure ?? 0);
+          const maxPressure = Math.max(1, Number(found?.max_pressure ?? 150));
+          const pct = Math.min(100, Math.max(0, Math.round((pressure / maxPressure) * 100)));
+          const levelCls = pressure >= 125 ? 'is-danger' : pressure >= 90 ? 'is-warn' : 'is-calm';
+          return {
+            id: t.id,
+            name: found?.name || t.fallbackName,
+            pressure,
+            maxPressure,
+            pct,
+            levelCls,
+            isCritical: pressure >= 125,
+          };
+        });
+        return (
+          <div className="threat-pressure-strip" aria-label="Áp lực vây hãm Trạm 09 (0 đến 150)">
+            <div className="threat-pressure-grid">
+              {threatList.map((t) => (
+                <div key={t.id} className={`threat-pressure-item ${t.levelCls}`}>
+                  <div className="threat-pressure-head">
+                    <span className="threat-pressure-name">{t.name}</span>
+                    <span className="threat-pressure-val">
+                      <strong>{t.pressure}</strong>/{t.maxPressure}
+                      {t.isCritical && <span className="threat-imminent-tag">Sắp tập kích!</span>}
+                    </span>
+                  </div>
+                  <div className="threat-pressure-track" aria-hidden="true">
+                    <span className={`threat-pressure-fill ${t.levelCls}`} style={{ width: `${t.pct}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="threat-pressure-hint">
+              Chạm 150 sẽ nổ Khủng hoảng vây Trạm · Tăng khi Giao tranh/Rút lui &amp; qua ngày · Giảm khi Dùng đối sách, Thương lượng hoặc gác Cửa Hầm.
+            </p>
+          </div>
+        );
+      })()}
+
       {!isAdmin && onAction && (
         <div className={`station-control-panel unified-ops-bar ${anyStasis ? 'is-urgent' : ''} ${opsOpen ? 'is-expanded' : 'is-collapsed'}`} role="region" aria-label="Điều phối nhanh 4 tài nguyên Trạm 09">
           <button

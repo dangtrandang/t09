@@ -12,6 +12,7 @@ import {
 import { extractSseDeltaFromLine, streamLlmText } from '../src/services/llmClient.js';
 import { getUltimatumOptionsPreview } from '../src/engine/unrest.js';
 import { getCommunityState } from '../src/engine/residents.js';
+import { calcScavengerProfile, getRadiationStatus, previewExpedition } from '../src/engine/expedition.js';
 import { GEAR_RARITY_LABELS, ITEM_FALLBACK_LABELS, localizeItemOrResource } from '../web/src/lib/i18n.js';
 
 describe('M17.2: Real NPC Bargaining, Bunker Broadcast, Crackdown Forces, SSE Stream & i18n', () => {
@@ -205,5 +206,49 @@ describe('M17.2: Real NPC Bargaining, Bunker Broadcast, Crackdown Forces, SSE St
     expect(ITEM_FALLBACK_LABELS.food).toBe('Lương thực');
     expect(GEAR_RARITY_LABELS.COMMON).toBe('Phổ thông');
     expect(GEAR_RARITY_LABELS.RARE).toBe('Hiếm');
+  });
+
+  it('6. M17.3: Radiation applies 4-tier penalties (30/60/90+) and blocks expedition at >=90; NPC +1 receive bargain syncs reply & offer', async () => {
+    expect(getRadiationStatus(10).tier).toBe('SAFE');
+    expect(getRadiationStatus(45).powerPenaltyPct).toBe(15);
+    expect(getRadiationStatus(70).powerPenaltyPct).toBe(30);
+    expect(getRadiationStatus(92).blocksExpedition).toBe(true);
+
+    const db = new GameDatabase(':memory:');
+    const now = Date.UTC(2026, 11, 15, 10, 0, 0);
+    const worldId = bootstrapWorld(db, now);
+    advanceExternalWorld(db, worldId, now);
+
+    const scav = db.db.prepare('SELECT * FROM scavengers WHERE world_id=? LIMIT 1').get(worldId) as any;
+    const baseProf = calcScavengerProfile(db, worldId, { ...scav, radiation: 0 });
+    const mildProf = calcScavengerProfile(db, worldId, { ...scav, radiation: 45 });
+    expect(mildProf.combatPower).toBeLessThan(baseProf.combatPower);
+
+    db.db.prepare('UPDATE scavengers SET radiation=95 WHERE id=?').run(scav.id);
+    const prev = previewExpedition(db, worldId, scav.id, 'old_tenement');
+    expect(prev.blocked).toBe(true);
+    expect(prev.blockReasons.some((r) => r.includes('Nguy kịch phóng xạ'))).toBe(true);
+
+    // NPC +1 receive bargain ("không, phải 3 cell" on crow_cell: 3 canned_food -> 2 battery_cell)
+    const crowRowId = 'red_crow:crow_cell:test';
+    db.db
+      .prepare("INSERT OR REPLACE INTO npc_offers(id, world_id, npc_id, offer_id, expires_at_utc_ms, status, created_at_utc_ms) VALUES(?,?,?,?,?,'ACTIVE',?)")
+      .run(crowRowId, worldId, 'red_crow', 'crow_cell', now + 12 * 3_600_000, now);
+    db.db.prepare("UPDATE external_npcs SET trust_score=10 WHERE world_id=? AND npc_id='red_crow'").run(worldId);
+
+    const sess = openOrGetDialogueSession(db, worldId, { sessionType: 'NPC_NEGOTIATION', targetId: 'red_crow', contextRefId: crowRowId }, now);
+    const turn = await sendDialogueMessage(db, worldId, sess.id, 'không, phải 3 cell pin mới đổi', now + 1000);
+    expect(turn.bargain_applied).toBe(true);
+    expect(turn.session.active_offer?.effective_receive.battery_cell).toBe(3);
+    expect(turn.session.active_offer?.effective_give.canned_food).toBe(4);
+    expect(turn.reply).toContain('3');
+
+    // Diverse resident meeting topics even under high unrest
+    db.db.prepare('UPDATE worlds SET unrest=50 WHERE id=?').run(worldId);
+    const comm = getCommunityState(db, worldId, now);
+    const topics = comm.residents.filter((r: any) => r.wants_meeting).map((r: any) => r.meeting_topic);
+    expect(topics.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(topics).size).toBe(topics.length);
+    db.close();
   });
 });

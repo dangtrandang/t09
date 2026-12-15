@@ -124,6 +124,62 @@ function getWeatherModifiers(weatherCode?: string) {
   return weatherCodes[weatherCode || 'CLEAR_SIGNAL']?.modifiers ?? weatherCodes.CLEAR_SIGNAL.modifiers;
 }
 
+export interface RadiationStatusInfo {
+  tier: 'SAFE' | 'MILD' | 'SEVERE' | 'CRITICAL';
+  label: string;
+  powerPenaltyPct: number;
+  hpCapPenaltyPct: number;
+  staminaRecoveryPenaltyPct: number;
+  blocksExpedition: boolean;
+  summary: string;
+}
+
+export function getRadiationStatus(radiation: number): RadiationStatusInfo {
+  const rad = Math.max(0, Math.min(100, Math.round(Number(radiation ?? 0))));
+  if (rad >= 90) {
+    return {
+      tier: 'CRITICAL',
+      label: 'Nguy kịch phóng xạ',
+      powerPenaltyPct: 45,
+      hpCapPenaltyPct: 30,
+      staminaRecoveryPenaltyPct: 75,
+      blocksExpedition: true,
+      summary: 'Khóa xuất phát thám hiểm — cần giải xạ xuống dưới 90.',
+    };
+  }
+  if (rad >= 60) {
+    return {
+      tier: 'SEVERE',
+      label: 'Nhiễm xạ nặng',
+      powerPenaltyPct: 30,
+      hpCapPenaltyPct: 20,
+      staminaRecoveryPenaltyPct: 50,
+      blocksExpedition: false,
+      summary: '-30% Chiến lực · -20% trần Máu thực địa · giảm 50% hồi thể lực.',
+    };
+  }
+  if (rad >= 30) {
+    return {
+      tier: 'MILD',
+      label: 'Nhiễm xạ nhẹ',
+      powerPenaltyPct: 15,
+      hpCapPenaltyPct: 0,
+      staminaRecoveryPenaltyPct: 30,
+      blocksExpedition: false,
+      summary: '-15% Chiến lực thực chiến · giảm 30% hồi thể lực.',
+    };
+  }
+  return {
+    tier: 'SAFE',
+    label: 'An toàn',
+    powerPenaltyPct: 0,
+    hpCapPenaltyPct: 0,
+    staminaRecoveryPenaltyPct: 0,
+    blocksExpedition: false,
+    summary: 'Không phạt chiến đấu (ngưỡng phạt bắt đầu từ ≥30).',
+  };
+}
+
 export function calcScavengerProfile(db: GameDatabase, worldId: string, scav: any, zone?: any, threatId?: string) {
   const gear = db.db.prepare('SELECT * FROM gear_items WHERE world_id=? AND is_equipped_by=? AND durability>0').all(worldId, scav.id) as any[];
   const bgMod = backgrounds[scav.background_id]?.modifiers ?? {};
@@ -148,7 +204,8 @@ export function calcScavengerProfile(db: GameDatabase, worldId: string, scav: an
   let powerPct = Number(bgMod.combat_power_pct ?? 0);
   if (threatId === 'mutant_beast') powerPct += getPerkEffectSum(perks, 'beast_power_pct');
   if (threatId === 'mutant_flora') powerPct += getPerkEffectSum(perks, 'flora_power_pct');
-  const combatPower = Math.max(8, Math.round(rawPower * (1 + powerPct / 100)));
+  const radStatus = getRadiationStatus(Number(scav.radiation ?? 0));
+  const combatPower = Math.max(8, Math.round(rawPower * (1 + powerPct / 100) * (1 - radStatus.powerPenaltyPct / 100)));
 
   const evasion = Math.min(60, gearEvasion + Number(bgMod.ambush_evasion_pct ?? 0));
   const radResist = Math.max(-20, Math.min(85, gearRadResist + Number(bgMod.bio_rad_resist_pct ?? 0) + getPerkEffectSum(perks, 'bio_rad_resist_pct')));
@@ -189,6 +246,7 @@ export function calcScavengerProfile(db: GameDatabase, worldId: string, scav: an
     safeTripHpRegen,
     badWeatherMoraleBonus,
     gearScore: gearPower + gearEvasion + gearRadResist,
+    radiationStatus: radStatus,
   };
 }
 
@@ -467,6 +525,9 @@ export function previewExpedition(db: GameDatabase, worldId: string, scavengerId
   if (itemGate && itemAvailable < Number(itemGate.qty)) blockReasons.push(`Cần có ${itemGate.qty} ${itemGate.item_id} trong kho (hiện có ${itemAvailable}); vật phẩm không bị tiêu hao.`);
   if (Math.min(Number(scav.stamina), staminaCap) < staminaCost) blockReasons.push(`Thể lực chưa đủ: cần ${staminaCost}, hiện có ${scav.stamina}.`);
   if (scav.status !== 'IDLE') blockReasons.push('Nhân sự được chọn chưa sẵn sàng tại Trạm.');
+  if (profile.radiationStatus.blocksExpedition) {
+    blockReasons.push(`Nguy kịch phóng xạ (${Number(scav.radiation ?? 0)}/100) — cần giải xạ xuống dưới 90 trước khi xuất phát.`);
+  }
 
   const threatEstimate = Math.max(
     0,

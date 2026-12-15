@@ -1783,8 +1783,14 @@ pre {
 .order-card, .mission-box, .activity-dossier .folio-entry { margin-bottom:14px; }
 .order-card { padding:16px; gap:12px; }
 .mission-box { padding:13px 15px; margin:14px 0 16px; font-size:14px; line-height:1.55; }
-.order-card .btn, .order-card button { font-size:14px; font-weight:700; color:#fffaf0; background-color:#60402e; border:1px solid #3d2b20; padding:9px 11px; }
-.order-card .btn:hover, .order-card button:hover { background-color:#3f2b20; }
+.order-card .btn:not(.dossier-choice-btn), .order-card button:not(.dossier-choice-btn):not(.balo-toggle-btn) { font-size:14px; font-weight:700; color:#fffaf0; background-color:#60402e; border:1px solid #3d2b20; padding:9px 11px; }
+.order-card .btn:not(.dossier-choice-btn):hover, .order-card button:not(.dossier-choice-btn):not(.balo-toggle-btn):hover { background-color:#3f2b20; }
+.order-card .dossier-choice-btn { background:#FAF6EC; color:var(--ink, #231C15); border:1px solid var(--rule-strong, #C8BAA0); border-left:3px solid var(--ink-muted, #6B5D4D); }
+.order-card .dossier-choice-btn:hover:not(:disabled) { background:#EFE7D5; }
+.order-card .dossier-choice-btn.is-primary { background:#F4ECDC; border-left-color:var(--ink, #231C15); }
+.order-card .dossier-choice-btn.is-danger { background:#FDF2F0; border-color:rgba(168,48,40,.45); border-left:3px solid var(--red, #A83028); }
+.order-card .dossier-choice-btn.is-danger:hover:not(:disabled) { background:#F9E3DF; }
+.order-card .dossier-choice-btn.is-dialogue { background:#F1F4F5; border-left-color:var(--steel, #3A5463); }
 @media (max-width:620px) {
   .zone-card { grid-template-columns:112px minmax(0,1fr); gap:12px; padding:12px; }
   .zone-card .sketch-frame { width:112px; min-height:150px; }
@@ -1999,6 +2005,7 @@ pre {
 .cost-pill { display:inline-flex; align-items:center; gap:5px; padding:1px 0; font-size:12px; background:transparent; border:0; color:var(--ink); font-variant-numeric:tabular-nums; }
 .cost-pill.has-icon .craft-output-icon { width:18px; height:18px; min-width:18px; flex:0 0 18px; padding:0; background:transparent; }
 .cost-pill.is-short { background:transparent; color:#8f201d; font-weight:700; }
+.cost-pill.is-ok { background:transparent; color:#1f422c; font-weight:600; }
 .cost-pill.is-gain { background:transparent; color:#1f422c; font-weight:600; }
 .candidate-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:auto; padding-top:4px; border-top:1px dashed var(--rule); }
 .candidate-footer .btn { margin:0; }
@@ -7526,6 +7533,109 @@ pre {
   display: inline-block;
   margin-left: 2px;
   opacity: 0.7;
+}
+
+/* M17.3: 3 Threat Pressure Bars on TopCommandBar */
+.threat-pressure-strip {
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: rgba(246, 239, 224, 0.78);
+  border: 1px solid var(--rule-strong, #C8BAA0);
+  border-radius: 3px;
+}
+
+.threat-pressure-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 14px;
+}
+
+.threat-pressure-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.threat-pressure-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+
+.threat-pressure-name {
+  font-weight: 700;
+  color: var(--ink, #231C15);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.threat-pressure-val {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted, #6B5D4D);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.threat-pressure-item.is-warn .threat-pressure-val strong {
+  color: #9A4E10;
+}
+
+.threat-pressure-item.is-danger .threat-pressure-val strong {
+  color: var(--red, #A83028);
+}
+
+.threat-imminent-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: rgba(168, 48, 40, 0.14);
+  color: var(--red, #A83028);
+}
+
+.threat-pressure-track {
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(35, 28, 21, 0.12);
+  overflow: hidden;
+}
+
+.threat-pressure-fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--steel, #3A5463);
+  transition: width 0.25s ease;
+}
+
+.threat-pressure-fill.is-warn {
+  background: #C47A20;
+}
+
+.threat-pressure-fill.is-danger {
+  background: var(--red, #A83028);
+}
+
+.threat-pressure-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ink-muted, #6B5D4D);
+}
+
+@media (max-width: 720px) {
+  .threat-pressure-grid {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
 }
 
 @media (max-width: 640px) {

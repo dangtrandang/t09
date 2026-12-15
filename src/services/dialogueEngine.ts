@@ -533,7 +533,7 @@ export function buildCompactDialoguePrompt(
   sess: any,
   userMessage: string,
   nowUtcMs: number,
-  opts?: { streamPlainText?: boolean },
+  opts?: { streamPlainText?: boolean; lockedBargainInstruction?: string | null },
 ): { systemPrompt: string; userPrompt: string; totalChars: number } {
   const lore = getWorldLoreBase();
   const identity = getCommanderIdentity(db, worldId, nowUtcMs);
@@ -619,7 +619,11 @@ export function buildCompactDialoguePrompt(
     const invSummary = invRows.map((i) => `${labelItem(i.item_id)} ×${i.quantity}`).join(', ');
     charProfile = `${npcDef?.name || sess.target_name} (${npcDef?.role || 'Thương nhân ngoài cảng'}, Tin cậy ${npc?.trust_score ?? 0}). Tính cách: ${persona?.tone || 'Thực tế, sòng phẳng.'}`;
     contextFacts = offerView
-      ? `Kèo hiện tại: Giao ${offerView.give_text} → Nhận ${offerView.receive_text}${offerView.negotiated ? ` (${offerView.negotiation_note})` : ''}. Kho Trạm có: ${invSummary || 'rất ít vật tư'}. Hãy nhập vai đúng tính cách (không gắt vô cớ nếu Trạm trưởng nói chuyện lịch sự/hợp lý). Nếu Trạm trưởng mặc cả bớt nhẹ 1 món hoặc đề xuất đổi bằng vật tư tương đương có trong kho, bạn có thể đồng ý hoặc ra điều kiện hợp tình hợp lý.`
+      ? `Kèo hiện tại: Giao ${offerView.give_text} → Nhận ${offerView.receive_text}${offerView.negotiated ? ` (${offerView.negotiation_note})` : ''}. Kho Trạm có: ${invSummary || 'rất ít vật tư'}. Hãy nhập vai đúng tính cách (không gắt vô cớ nếu Trạm trưởng nói chuyện lịch sự/hợp lý).${
+          opts?.lockedBargainInstruction
+            ? ` ${opts.lockedBargainInstruction}`
+            : ' Nếu Trạm trưởng mặc cả hợp lý, phản hồi rõ ràng theo đúng vật tư kèo hiện tại, KHÔNG tự bịa số lượng hay món đồ ngoài kèo.'
+        }`
       : `Đang nối sóng với ${npcDef?.name || sess.target_name} tại ${npc?.current_zone_id ?? 'vùng cảng'}. Nhập vai đúng tính cách và thái độ theo Tin cậy ${npc?.trust_score ?? 0}.`;
   }
 
@@ -805,28 +809,63 @@ const SWAP_CANDIDATE_ITEMS = [
   'mutant_tissue',
 ];
 
-function evaluateAndApplyNpcBargain(
+interface PrecomputedNpcBargain {
+  applied: boolean;
+  offerRowId: string | null;
+  note: string | null;
+  newGive: Record<string, number> | null;
+  newReceive: Record<string, number> | null;
+  promptInstruction: string | null;
+  fallbackReply: string | null;
+}
+
+function precomputeNpcBargain(
   db: GameDatabase,
   worldId: string,
   npcId: string,
   contextRefId: string | null,
   userMessage: string,
-  nextPersuasion: number,
+  currentPersuasion: number,
   nowUtcMs: number,
-): { applied: boolean; note: string | null; newGive: Record<string, number> | null } {
+): PrecomputedNpcBargain {
+  const empty: PrecomputedNpcBargain = {
+    applied: false,
+    offerRowId: null,
+    note: null,
+    newGive: null,
+    newReceive: null,
+    promptInstruction: null,
+    fallbackReply: null,
+  };
   const row = resolveNpcOfferRow(db, worldId, npcId, contextRefId);
-  if (!row || row.status !== 'ACTIVE' || row.give_override_json) {
-    return { applied: false, note: null, newGive: null };
+  if (!row || row.status !== 'ACTIVE' || row.give_override_json || row.receive_override_json) {
+    return empty;
   }
   const npcDef = externalNpcsCfg[npcId];
   const offerDef = npcDef?.offers?.find((o: any) => o.id === row.offer_id);
-  if (!offerDef?.give) return { applied: false, note: null, newGive: null };
+  if (!offerDef?.give || !offerDef?.receive) return empty;
 
   const msg = userMessage.toLowerCase();
+  const origGive = { ...(offerDef.give as Record<string, number>) };
+  const origReceive = { ...(offerDef.receive as Record<string, number>) };
+  const origEntries = Object.entries(origGive).filter(([, q]) => Number(q) > 0);
+  const origRecvEntries = Object.entries(origReceive).filter(([, q]) => Number(q) > 0);
+  const origKeys = new Set(origEntries.map(([k]) => k));
+  const totalOrigQty = origEntries.reduce((s, [, q]) => s + Number(q), 0);
+
+  // Detect if player is demanding MORE received items (e.g. "không, phải 3 cell", "thêm 1", "tăng lên 3")
+  const primaryRecv = origRecvEntries[0];
+  const requestedNumMatch = msg.match(/\b(\d+)\b/);
+  const requestedNum = requestedNumMatch ? Number(requestedNumMatch[1]) : null;
+  const wantsMoreReceive =
+    Boolean(primaryRecv) &&
+    ((requestedNum !== null && requestedNum > Number(primaryRecv[1]) && /cell|pin|linh kiện|thép|thuốc|bản đồ|băng|nước|đồ hộp|cà phê|thảo dược|phải|thêm|lên|đủ/.test(msg)) ||
+      /thêm 1|tăng thêm|giao thêm|nhận thêm|nhiều hơn/.test(msg));
+
   const wantsDiscount = /bớt|giảm|hạ|rẻ|đắt|mắc|chút|ít hơn|1 món|ưu đãi|sòng phẳng|hợp tác|giữ lời|nể/.test(msg);
   const wantsSwap = /đổi bằng|thay bằng|trả bằng|không có|hết|thay thế|món khác|vật tư khác|tương đương/.test(msg);
-  if (!wantsDiscount && !wantsSwap && nextPersuasion < 10) {
-    return { applied: false, note: null, newGive: null };
+  if (!wantsMoreReceive && !wantsDiscount && !wantsSwap && currentPersuasion < 10) {
+    return empty;
   }
 
   const npcRow = db.db
@@ -836,25 +875,42 @@ function evaluateAndApplyNpcBargain(
   const extPerc = getCommanderPerceptions(db, worldId, nowUtcMs).find((p) => p.group_id === 'EXTERNAL');
   const extTrust = Number(extPerc?.trust ?? 48);
   const personaBias = NPC_PERSONAS[npcId]?.bargainBias ?? 4;
-
-  // Willingness check: friendly/neutral NPCs readily accept fair 1-unit discount or swap; Red Crow needs decent trust or strong persuasion
-  const bargainPower = nextPersuasion + Math.round(npcTrust / 4) + Math.round((extTrust - 45) / 5) + personaBias;
+  const intentBonus = wantsMoreReceive || wantsDiscount || wantsSwap ? 10 : 0;
+  const bargainPower = currentPersuasion + intentBonus + Math.round(npcTrust / 4) + Math.round((extTrust - 45) / 5) + personaBias;
   if (bargainPower < 8) {
-    return { applied: false, note: null, newGive: null };
+    return empty;
   }
 
-  const origGive = { ...(offerDef.give as Record<string, number>) };
-  const origEntries = Object.entries(origGive).filter(([, q]) => Number(q) > 0);
-  const origKeys = new Set(origEntries.map(([k]) => k));
-  const totalOrigQty = origEntries.reduce((s, [, q]) => s + Number(q), 0);
+  // Path 1: Player asks for +1 received item → fair counter-deal (+1 receive, +1 give unless high trust >= 20)
+  if (wantsMoreReceive && primaryRecv) {
+    const [recvId, recvQty] = primaryRecv;
+    const newReceive = { ...origReceive, [recvId]: Number(recvQty) + 1 };
+    const [firstGiveId, firstGiveQty] = origEntries[0];
+    const extraGive = npcTrust >= 20 ? 0 : 1;
+    const newGive = { ...origGive, [firstGiveId]: Number(firstGiveQty) + extraGive };
+    const giveText = formatItemRecordVi(newGive);
+    const recvText = formatItemRecordVi(newReceive);
+    const note =
+      extraGive > 0
+        ? `Thương lượng tăng nhận ${labelItem(recvId)} (${recvQty} → ${Number(recvQty) + 1}), bù thêm +1 ${labelItem(firstGiveId)}`
+        : `Thương lượng tăng nhận ${labelItem(recvId)} (${recvQty} → ${Number(recvQty) + 1}) nhờ tin cậy cao`;
+    return {
+      applied: true,
+      offerRowId: String(row.id),
+      note,
+      newGive,
+      newReceive,
+      promptInstruction: `KÈO ĐÃ CHỐT BẮT BUỘC: Bạn vừa đồng ý kèo mới: Giao ${giveText} → Nhận ${recvText}. HÃY NÓI ĐÚNG CON SỐ NÀY, TUYỆT ĐỐI KHÔNG tự bịa thêm món khác.`,
+      fallbackReply: `"Được thôi, ${npcDef?.name || npcId} đồng ý chốt kèo mới: Giao ${giveText} → Nhận ${recvText}. Chốt nhanh kẻo tôi nhổ trại."`,
+    };
+  }
 
-  // Path A: Swap to an equivalent item currently in player inventory
+  // Path 2: Swap to an equivalent item currently in player inventory
   if (wantsSwap) {
     const invRows = db.db
       .prepare('SELECT item_id, quantity FROM inventory_items WHERE world_id=? AND quantity>=2 ORDER BY quantity DESC')
       .all(worldId) as Array<{ item_id: string; quantity: number }>;
 
-    // Prefer an item explicitly mentioned by name/id in message, else highest-stock swap candidate not already in origGive
     let chosenItem: { item_id: string; quantity: number } | undefined;
     for (const inv of invRows) {
       if (origKeys.has(inv.item_id)) continue;
@@ -870,27 +926,41 @@ function evaluateAndApplyNpcBargain(
     if (chosenItem) {
       const swapQty = Math.max(2, Math.min(chosenItem.quantity, totalOrigQty));
       const newGive = { [chosenItem.item_id]: swapQty };
-      const note = `Thương lượng đổi sang trả ${labelItem(chosenItem.item_id)} ×${swapQty}`;
-      db.db
-        .prepare('UPDATE npc_offers SET give_override_json=?, negotiation_note=? WHERE id=?')
-        .run(JSON.stringify(newGive), note, row.id);
-      return { applied: true, note, newGive };
+      const giveText = formatItemRecordVi(newGive);
+      const recvText = formatItemRecordVi(origReceive);
+      const note = `Thương lượng đổi sang trả ${giveText}`;
+      return {
+        applied: true,
+        offerRowId: String(row.id),
+        note,
+        newGive,
+        newReceive: origReceive,
+        promptInstruction: `KÈO ĐÃ CHỐT BẮT BUỘC: Bạn vừa đồng ý đổi sang kèo mới: Giao ${giveText} → Nhận ${recvText}. HÃY NÓI ĐÚNG CON SỐ NÀY, TUYỆT ĐỐI KHÔNG bịa món khác.`,
+        fallbackReply: `"Được, ${npcDef?.name || npcId} chấp nhận đổi sang kèo mới: Giao ${giveText} → Nhận ${recvText}."`,
+      };
     }
   }
 
-  // Path B: Reduce the largest give item by 1 (never below 1)
+  // Path 3: Reduce the largest give item by 1 (never below 1)
   const reducible = [...origEntries].sort((a, b) => Number(b[1]) - Number(a[1])).find(([, q]) => Number(q) >= 2);
   if (reducible) {
     const [itemId, qty] = reducible;
     const newGive = { ...origGive, [itemId]: Number(qty) - 1 };
+    const giveText = formatItemRecordVi(newGive);
+    const recvText = formatItemRecordVi(origReceive);
     const note = `Thương lượng giảm 1 ${labelItem(itemId)} (${qty} → ${Number(qty) - 1})`;
-    db.db
-      .prepare('UPDATE npc_offers SET give_override_json=?, negotiation_note=? WHERE id=?')
-      .run(JSON.stringify(newGive), note, row.id);
-    return { applied: true, note, newGive };
+    return {
+      applied: true,
+      offerRowId: String(row.id),
+      note,
+      newGive,
+      newReceive: origReceive,
+      promptInstruction: `KÈO ĐÃ CHỐT BẮT BUỘC: Bạn vừa đồng ý giảm giá kèo mới: Giao ${giveText} → Nhận ${recvText}. HÃY NÓI ĐÚNG CON SỐ NÀY, TUYỆT ĐỐI KHÔNG bịa thêm món hay đổi con số khác.`,
+      fallbackReply: `"Nể Trạm 09 sòng phẳng, ${npcDef?.name || npcId} đồng ý kèo mới: Giao ${giveText} → Nhận ${recvText}."`,
+    };
   }
 
-  return { applied: false, note: null, newGive: null };
+  return empty;
 }
 
 function buildScavengerFieldIntel(db: GameDatabase, worldId: string): string {
@@ -957,6 +1027,7 @@ function commitDialogueTurn(
   source: 'LLM' | 'FALLBACK',
   promptChars: number,
   nowUtcMs: number,
+  preBargain?: PrecomputedNpcBargain | null,
 ): DialogueTurnCommitResult {
   let statEffectApplied = false;
   let appliedDelta = 0;
@@ -1026,16 +1097,27 @@ function commitDialogueTurn(
       effectSummary = 'Hạ nhiệt Tối hậu thư: -4% Bất mãn';
       nextEffectApplied = 1;
     } else if (fresh.session_type === 'NPC_NEGOTIATION') {
-      const bargain = evaluateAndApplyNpcBargain(
-        db,
-        worldId,
-        fresh.target_id,
-        fresh.context_ref_id ?? null,
-        cleanMsg,
-        nextPersuasion,
-        nowUtcMs,
-      );
-      if (bargain.applied) {
+      const bargain =
+        preBargain && preBargain.applied
+          ? preBargain
+          : precomputeNpcBargain(
+              db,
+              worldId,
+              fresh.target_id,
+              fresh.context_ref_id ?? null,
+              cleanMsg,
+              nextPersuasion,
+              nowUtcMs,
+            );
+      if (bargain.applied && bargain.offerRowId) {
+        db.db
+          .prepare('UPDATE npc_offers SET give_override_json=?, receive_override_json=?, negotiation_note=? WHERE id=?')
+          .run(
+            bargain.newGive ? JSON.stringify(bargain.newGive) : null,
+            bargain.newReceive ? JSON.stringify(bargain.newReceive) : null,
+            bargain.note,
+            bargain.offerRowId,
+          );
         bargainApplied = true;
         bargainNote = bargain.note;
         db.db
@@ -1132,8 +1214,16 @@ export async function sendDialogueMessage(
     throw new Error(`Phiên đối thoại đã đạt giới hạn ${sess.max_turns} lượt.`);
   }
 
+  // M17.3: Precompute NPC bargain BEFORE calling LLM so NPC reply & "Chốt kèo mới" match 100%!
+  const preBargain =
+    sess.session_type === 'NPC_NEGOTIATION'
+      ? precomputeNpcBargain(db, worldId, sess.target_id, sess.context_ref_id ?? null, cleanMsg, Number(sess.persuasion_score ?? 0), nowUtcMs)
+      : null;
+
   // Build compact Tier-3 prompt BEFORE calling LLM (outside DB transaction!)
-  const prompt = buildCompactDialoguePrompt(db, worldId, sess, cleanMsg, nowUtcMs);
+  const prompt = buildCompactDialoguePrompt(db, worldId, sess, cleanMsg, nowUtcMs, {
+    lockedBargainInstruction: preBargain?.promptInstruction ?? null,
+  });
   const settings = readIngestSettings(db, worldId);
 
   let replyText: string;
@@ -1153,13 +1243,13 @@ export async function sendDialogueMessage(
       source = 'LLM';
     } else {
       const fb = buildOfflineFallbackReply(db, worldId, sess, cleanMsg, nowUtcMs);
-      replyText = fb.reply;
+      replyText = preBargain?.fallbackReply || fb.reply;
       sentimentDelta = fb.sentiment_delta;
       persuasionDelta = fb.persuasion_delta;
     }
   } else {
     const fb = buildOfflineFallbackReply(db, worldId, sess, cleanMsg, nowUtcMs);
-    replyText = fb.reply;
+    replyText = preBargain?.fallbackReply || fb.reply;
     sentimentDelta = fb.sentiment_delta;
     persuasionDelta = fb.persuasion_delta;
   }
@@ -1175,6 +1265,7 @@ export async function sendDialogueMessage(
     source,
     prompt.totalChars,
     nowUtcMs,
+    preBargain,
   );
 }
 
@@ -1204,11 +1295,21 @@ export async function streamDialogueMessage(
     throw new Error(`Phiên đối thoại đã đạt giới hạn ${sess.max_turns} lượt.`);
   }
 
-  const prompt = buildCompactDialoguePrompt(db, worldId, sess, cleanMsg, nowUtcMs, { streamPlainText: true });
+  // M17.3: Precompute NPC bargain BEFORE streaming LLM so streamed words & "Chốt kèo mới" match 100%!
+  const preBargain =
+    sess.session_type === 'NPC_NEGOTIATION'
+      ? precomputeNpcBargain(db, worldId, sess.target_id, sess.context_ref_id ?? null, cleanMsg, Number(sess.persuasion_score ?? 0), nowUtcMs)
+      : null;
+
+  const prompt = buildCompactDialoguePrompt(db, worldId, sess, cleanMsg, nowUtcMs, {
+    streamPlainText: true,
+    lockedBargainInstruction: preBargain?.promptInstruction ?? null,
+  });
   const settings = readIngestSettings(db, worldId);
   const fb = buildOfflineFallbackReply(db, worldId, sess, cleanMsg, nowUtcMs);
+  const fallbackText = preBargain?.fallbackReply || fb.reply;
 
-  let replyText = fb.reply;
+  let replyText = fallbackText;
   let sentimentDelta = fb.sentiment_delta;
   let persuasionDelta = fb.persuasion_delta;
   let source: 'LLM' | 'FALLBACK' = 'FALLBACK';
@@ -1261,10 +1362,10 @@ export async function streamDialogueMessage(
       persuasionDelta = parsed.persuasionDelta ?? fb.persuasion_delta;
       source = 'LLM';
     } else {
-      onDelta(fb.reply);
+      onDelta(fallbackText);
     }
   } else {
-    onDelta(fb.reply);
+    onDelta(fallbackText);
   }
 
   return commitDialogueTurn(
@@ -1278,6 +1379,7 @@ export async function streamDialogueMessage(
     source,
     prompt.totalChars,
     nowUtcMs,
+    preBargain,
   );
 }
 

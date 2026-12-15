@@ -276,11 +276,29 @@ export function ActivityDossier({
     const isAway = s.status !== 'IDLE';
     const restWaterCost = s.background_id === 'mechanic' ? 3 : 2;
 
+    const radStatus = s.radiation_status ?? (
+      radVal >= 90
+        ? { tier: 'CRITICAL', label: 'Nguy kịch phóng xạ (Khóa xuất phát)', summary: 'Khóa xuất phát thám hiểm — cần giải xạ dưới 90.' }
+        : radVal >= 60
+          ? { tier: 'SEVERE', label: 'Nhiễm xạ nặng (-30% Lực)', summary: '-30% Chiến lực · -20% trần Máu · -50% hồi thể lực.' }
+          : radVal >= 30
+            ? { tier: 'MILD', label: 'Nhiễm xạ nhẹ (-15% Lực)', summary: '-15% Chiến lực thực chiến · -30% hồi thể lực.' }
+            : { tier: 'SAFE', label: 'An toàn', summary: 'Không phạt chiến đấu (ngưỡng phạt bắt đầu từ ≥30).' }
+    );
     const statRows = [
-      { key: 'hp', label: 'Máu', value: hpVal, text: `${hpVal} / ${maxHp}`, pct: Math.min(100, Math.round((hpVal / maxHp) * 100)), warn: hpVal < Math.round(maxHp * 0.4), cls: 'stat-hp' },
-      { key: 'stamina', label: 'Thể lực', value: staminaVal, text: `${staminaVal} / ${maxStamina}`, pct: Math.min(100, Math.round((staminaVal / maxStamina) * 100)), warn: staminaVal < 35, cls: 'stat-stamina' },
-      { key: 'morale', label: 'Tinh thần', value: moraleVal, text: `${moraleVal} / 100`, pct: Math.min(100, moraleVal), warn: false, cls: 'stat-morale' },
-      { key: 'radiation', label: 'Nhiễm xạ', value: radVal, text: `${radVal}`, pct: Math.min(100, radVal), warn: radVal >= 40, cls: 'stat-rad' },
+      { key: 'hp', label: 'Máu', value: hpVal, text: `${hpVal} / ${maxHp}`, pct: Math.min(100, Math.round((hpVal / maxHp) * 100)), warn: hpVal < Math.round(maxHp * 0.4), cls: 'stat-hp', title: '' },
+      { key: 'stamina', label: 'Thể lực', value: staminaVal, text: `${staminaVal} / ${maxStamina}`, pct: Math.min(100, Math.round((staminaVal / maxStamina) * 100)), warn: staminaVal < 35, cls: 'stat-stamina', title: '' },
+      { key: 'morale', label: 'Tinh thần', value: moraleVal, text: `${moraleVal} / 100`, pct: Math.min(100, moraleVal), warn: false, cls: 'stat-morale', title: '' },
+      {
+        key: 'radiation',
+        label: `Nhiễm xạ · ${radStatus.label}`,
+        value: radVal,
+        text: `${radVal} / 100`,
+        pct: Math.min(100, radVal),
+        warn: radVal >= 30,
+        cls: 'stat-rad',
+        title: radStatus.summary,
+      },
     ];
 
     const lastReport = (data.priority_queue?.return_reports ?? []).find(
@@ -950,7 +968,7 @@ export function ActivityDossier({
                     <SketchFrame category="buildings" id="command_core" title={coreName} compact />
                     <div className="command-core-head">
                       <div>
-                        <span className="card-kicker">NHÀ CHÍNH · TIẾN TRÌNH THẾ GIỚI</span>
+                        <span className="card-kicker">LÕI ĐIỀU HÀNH · TIẾN TRÌNH THẾ GIỚI</span>
                         <h3>{coreName}</h3>
                       </div>
                       <span className="meta-note">World Cấp {coreLevel}/{maxBuildingLevel}</span>
@@ -975,13 +993,13 @@ export function ActivityDossier({
                       <strong>Chi phí:</strong>
                       <div className="candidate-cost-pills">
                         {coreItems.map(x => (
-                          <span key={x.id} className={`cost-pill has-icon ${x.have < x.qty ? 'is-short' : ''}`}>
+                          <span key={x.id} className={`cost-pill has-icon ${Number(x.have) < Number(x.qty) ? 'is-short' : 'is-ok'}`}>
                             <CraftOutputIcon itemId={x.id} label={itemName(x.id)} size="xs" />
                             <span>{itemName(x.id)} ×{x.qty} ({x.have})</span>
                           </span>
                         ))}
                         {corePower > 0 && (
-                          <span className={`cost-pill has-icon ${Number(res.power) < corePower ? 'is-short' : ''}`}>
+                          <span className={`cost-pill has-icon ${Number(res.power) < corePower ? 'is-short' : 'is-ok'}`}>
                             <CraftOutputIcon itemId="battery_cell" label="Điện" size="xs" />
                             <span>Điện ×{corePower} ({res.power})</span>
                           </span>
@@ -991,7 +1009,7 @@ export function ActivityDossier({
                   )}
                   {activeUpgrade?.target_id === 'command_core' && (
                     <div className="station-job-banner">
-                      <strong>ĐANG NÂNG CẤP NHÀ CHÍNH → WORLD CẤP {activeUpgrade.target_level}</strong>
+                      <strong>ĐANG NÂNG CẤP TRUNG TÂM CHỈ HUY → WORLD CẤP {activeUpgrade.target_level}</strong>
                       <span>Còn {formatCountdown(Number(activeUpgrade.finishes_at_utc_ms), nowMs)}{formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms) - nowMs, timeScale) ? ` · ${formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms) - nowMs, timeScale)} ở ${timeScale}x` : ''}</span>
                       <progress max="100" value={Math.min(100, Math.max(0, ((nowMs - Number(activeUpgrade.started_at_utc_ms)) / (Number(activeUpgrade.finishes_at_utc_ms) - Number(activeUpgrade.started_at_utc_ms))) * 100))} />
                     </div>
@@ -1090,7 +1108,7 @@ export function ActivityDossier({
                         Trạng thái: <strong>{BUILDING_STATUS_LABELS[b.status] || b.status}</strong>
                         {!isNotBuilt && <> · Tình trạng: <strong>{CONDITION_LABELS[b.condition] || b.condition}</strong></>}
                       </p>
-                      {!isMax && <div className="upgrade-preview"><strong>{isNotBuilt ? 'Xây Cấp 1:' : `Cấp ${b.next_level}:`}</strong><span>{effectText} · {Number(b.upgrade_duration_minutes)>=60?`${Number(b.upgrade_duration_minutes)/60} giờ`:`${b.upgrade_duration_minutes} phút`}</span><strong>Chi phí:</strong><div className="candidate-cost-pills">{upgradeItems.map(x=><span key={x.id} className={`cost-pill has-icon ${x.have<x.qty?'is-short':''}`}><CraftOutputIcon itemId={x.id} label={itemName(x.id)} size="xs" /><span>{itemName(x.id)} ×{x.qty} ({x.have})</span></span>)}{upgradePower>0&&<span className={`cost-pill has-icon ${Number(res.power)<upgradePower?'is-short':''}`}><CraftOutputIcon itemId="battery_cell" label="Điện" size="xs" /><span>Điện ×{upgradePower} ({res.power})</span></span>}</div></div>}
+                      {!isMax && <div className="upgrade-preview"><strong>{isNotBuilt ? 'Xây Cấp 1:' : `Cấp ${b.next_level}:`}</strong><span>{effectText} · {Number(b.upgrade_duration_minutes)>=60?`${Number(b.upgrade_duration_minutes)/60} giờ`:`${b.upgrade_duration_minutes} phút`}</span><strong>Chi phí:</strong><div className="candidate-cost-pills">{upgradeItems.map(x=><span key={x.id} className={`cost-pill has-icon ${Number(x.have)<Number(x.qty)?'is-short':'is-ok'}`}><CraftOutputIcon itemId={x.id} label={itemName(x.id)} size="xs" /><span>{itemName(x.id)} ×{x.qty} ({x.have})</span></span>)}{upgradePower>0&&<span className={`cost-pill has-icon ${Number(res.power)<upgradePower?'is-short':'is-ok'}`}><CraftOutputIcon itemId="battery_cell" label="Điện" size="xs" /><span>Điện ×{upgradePower} ({res.power})</span></span>}</div></div>}
                       {activeUpgrade?.target_id===b.building_id&&<div className="station-job-banner"><strong>{activeUpgrade.target_level === 1 ? 'ĐANG XÂY DỰNG · CẤP 1' : `ĐANG THI CÔNG NÂNG CẤP · CẤP ${activeUpgrade.target_level}`}</strong><span>Còn {formatCountdown(Number(activeUpgrade.finishes_at_utc_ms),nowMs)}{formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale)?` · ${formatRealRemaining(Number(activeUpgrade.finishes_at_utc_ms)-nowMs,timeScale)} ở ${timeScale}x`:''}</span><progress max="100" value={Math.min(100,Math.max(0,((nowMs-Number(activeUpgrade.started_at_utc_ms))/(Number(activeUpgrade.finishes_at_utc_ms)-Number(activeUpgrade.started_at_utc_ms)))*100))}/></div>}
                       {isMax && <p className="muted">Công trình đã đạt cấp tối đa {maxBuildingLevel}/{maxBuildingLevel}.</p>}
                       <div className="inline-actions">
@@ -1634,7 +1652,9 @@ export function ActivityDossier({
                                 </span>
                               </div>
                               <p className="meta-line">
-                                Sức khỏe: <strong>{r.health ?? 100}/100</strong> · Tính cách: <strong>{personalityLabels[r.personality] || r.personality}</strong> · Tin cậy <strong>{r.trust}</strong> · Trung thành <strong>{r.loyalty}</strong>
+                                Sức khỏe: <strong>{r.health ?? 100}/100</strong> · Tính cách: <strong>{personalityLabels[r.personality] || r.personality}</strong> ·{' '}
+                                <span title="Tin cậy thấp dễ phát sinh xung đột nội bộ & phản ứng tiêu cực">Tin cậy <strong>{r.trust}</strong></span> ·{' '}
+                                <span title="Trung thành ≥ 60 quyết định Bảo vệ đứng về phía Chỉ huy khi đàn áp Tối hậu thư & tăng hiệu quả Hòa giải">Trung thành <strong>{r.loyalty}</strong></span>
                               </p>
                               <div className="resident-lifecycle-tags">
                                 {r.wants_meeting && (

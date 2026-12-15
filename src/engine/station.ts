@@ -195,8 +195,10 @@ export function getScavengerPassiveRecoveryInfo(scav:any,resources:any,stationBo
  const staminaCap=foodStasis?Math.min(70,maxStamina):maxStamina;
  const hpCap=maxHp;
  const moraleCap=80;
+ const radVal=Number(scav.radiation??0);
+ const radStamMult=radVal>=90?0.25:radVal>=60?0.5:radVal>=30?0.7:1;
  const hpRate=((waterStasis&&foodStasis)?1:2)+Number(stationBonuses?.hpPerHourBonus??0);
- const staminaRate=6+Number(stationBonuses?.staminaPerHourBonus??0);
+ const staminaRate=Math.max(1,Math.round((6+Number(stationBonuses?.staminaPerHourBonus??0))*radStamMult));
  const moraleRate=2;
  const radRate=waterStasis?0:0.5+Number(stationBonuses?.radPerHourBonus??0);
  const needsStamina=Number(scav.stamina)<staminaCap;
