@@ -4,6 +4,21 @@ Tất cả các thay đổi đáng chú ý qua từng phiên bản / cột mốc
 
 ---
 
+## [M17.6 — Perf P1] — 2026-12-15
+### Tối ưu hiệu năng (P1 — Độ trễ bấm lệnh & Băng thông)
+- **Gộp 2 vòng gọi mạng sau mỗi lần bấm lệnh còn 1 vòng (`src/api/app.ts`, `web/src/lib/api.ts`, `web/src/main.tsx`):**
+  - Thêm hook `preSerialization` cho `POST /api/actions/*`: khi client gửi header `x-t09-include-state: 1`, server trả kèm luôn `__state` mới nhất trong cùng 1 response (không cần chờ thêm 1 vòng `GET /api/state` và bỏ chạy lặp `syncTimeline()` lần 2) → giảm **50% độ trễ mạng** trên mỗi thao tác bấm nút.
+  - Sửa `onRequest` auth gate trả `return reply.code(401).send(...)` đúng chuẩn Fastify v5.
+- **Tách `catalogs` tĩnh ra endpoint riêng `/api/catalogs` (`src/api/app.ts`, `web/src/main.tsx`):**
+  - Frontend chỉ tải `/api/catalogs` (`Cache-Control: public, max-age=3600`) đúng 1 lần khi mở game và gửi `x-t09-omit-catalogs: 1` cho `/api/state` + các action tiếp theo (vẫn giữ tương thích 100% khi không gửi header).
+  - Payload `/api/state` giảm từ **`109.4 KB` (`23.2 KB` gzip) → `62.6 KB` (`13.7 KB` gzip)** (**-43%** dung lượng truyền tải mỗi lần poll/click).
+- **Tối ưu truy vấn SQLite trong `getWorldState()` (`src/api/app.ts`):**
+  - Bỏ `SELECT * FROM event_ledger` (1.111+ dòng) bằng cache đếm `leadership_tags_json` theo `(worldId, resetFloorSeq, MAX(seq))`.
+  - Xóa truy vấn N+1 cho `gear_items` (scavengers, corpse beacons) và `inventory_items` (zones) + bỏ query lặp `gear_items`/`inventory_items`/`external_npcs` ở cuối hàm → `getWorldState()` trung bình chỉ còn **`4.54ms`**.
+- Kiểm thử: `typecheck` + `build` + **42/42 test files (`154/154 tests`) PASS**.
+
+---
+
 ## [M17.5 — Perf P0] — 2026-12-15
 ### Tối ưu hiệu năng (P0 — Quick Wins)
 - **Cache cấu hình YAML trong RAM (`src/config/loader.ts`, `src/api/app.ts`):**

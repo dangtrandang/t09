@@ -2,10 +2,10 @@ export type JsonRecord = Record<string, any>;
 
 export async function apiRequest<T = any>(
   url: string,
-  options?: { method?: 'GET' | 'POST'; body?: JsonRecord; token?: string }
+  options?: { method?: 'GET' | 'POST'; body?: JsonRecord; token?: string; headers?: Record<string, string> }
 ): Promise<T> {
   const method = options?.method ?? (options?.body ? 'POST' : 'GET');
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...(options?.headers ?? {}) };
   if (options?.body) headers['content-type'] = 'application/json';
   if (options?.token) headers['x-admin-token'] = options.token;
 

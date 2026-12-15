@@ -92,6 +92,20 @@ function App() {
   const requestSeqRef = useRef(0);
   const pendingActionsRef = useRef(0);
   const isSubmittingRef = useRef(false);
+  const staticCatalogsRef = useRef<Record<string, any> | null>(null);
+
+  const applyServerState = useCallback((next: any) => {
+    if (!next) return;
+    const incomingCatalogs = next.catalogs ?? {};
+    if (!staticCatalogsRef.current && incomingCatalogs.items && incomingCatalogs.buildings) {
+      staticCatalogsRef.current = incomingCatalogs;
+    }
+    const mergedCatalogs = staticCatalogsRef.current
+      ? { ...staticCatalogsRef.current, ...incomingCatalogs }
+      : incomingCatalogs;
+    setData({ ...next, catalogs: mergedCatalogs, world: { ...next.world, syncedAtMs: Date.now() } });
+    setLoadError('');
+  }, []);
 
   const showFeedback = useCallback((type: 'ok' | 'err', msg: string) => {
     setFeedback({ type, msg });
@@ -101,14 +115,30 @@ function App() {
     if (isSubmittingRef.current && !force) return;
     const seq = ++requestSeqRef.current;
     try {
-      const next = await apiRequest('/api/state');
+      if (!staticCatalogsRef.current) {
+        const [cats, next] = await Promise.all([
+          apiRequest('/api/catalogs').catch(() => null),
+          apiRequest('/api/state', { headers: { 'x-t09-omit-catalogs': '1' } }),
+        ]);
+        if (seq !== requestSeqRef.current) return;
+        if (cats && cats.items) {
+          staticCatalogsRef.current = cats;
+          applyServerState(next);
+          return;
+        }
+        // Fallback if /api/catalogs was unavailable
+        const full = await apiRequest('/api/state');
+        if (seq !== requestSeqRef.current) return;
+        applyServerState(full);
+        return;
+      }
+      const next = await apiRequest('/api/state', { headers: { 'x-t09-omit-catalogs': '1' } });
       if (seq !== requestSeqRef.current) return;
-      setData({ ...next, world: { ...next.world, syncedAtMs: Date.now() } });
-      setLoadError('');
+      applyServerState(next);
     } catch (err: any) {
       if (seq === requestSeqRef.current) { setLoadError(err.message); if(err.status===401){setCommanderAuth(current=>({...current,required:true,authenticated:false}));setData(null);} }
     }
-  }, []);
+  }, [applyServerState]);
 
   useEffect(() => {
     let alive=true;
@@ -164,10 +194,14 @@ function App() {
   ) => {
     pendingActionsRef.current += 1;
     isSubmittingRef.current = true;
-    ++requestSeqRef.current;
+    const seq = ++requestSeqRef.current;
     setBusyKey(key);
+    let inlineState: any = null;
     try {
-      const res: any = await apiRequest(url, { method: 'POST', body, token });
+      const actionHeaders: Record<string, string> = { 'x-t09-include-state': '1' };
+      if (staticCatalogsRef.current) actionHeaders['x-t09-omit-catalogs'] = '1';
+      const res: any = await apiRequest(url, { method: 'POST', body, token, headers: actionHeaders });
+      if (res?.__state) inlineState = res.__state;
       showFeedback('ok', typeof res?.banner_message === 'string' && res.banner_message.trim() ? res.banner_message : successMsg);
     } catch (err: any) {
       showFeedback('err', err.message);
@@ -175,7 +209,11 @@ function App() {
       pendingActionsRef.current = Math.max(0, pendingActionsRef.current - 1);
       isSubmittingRef.current = pendingActionsRef.current > 0;
       setBusyKey(null);
-      if (!isSubmittingRef.current) await refresh(true);
+      if (inlineState && seq === requestSeqRef.current) {
+        applyServerState(inlineState);
+      } else if (!isSubmittingRef.current) {
+        await refresh(true);
+      }
     }
   };
 
