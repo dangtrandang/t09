@@ -7535,48 +7535,71 @@ pre {
   opacity: 0.7;
 }
 
-/* M17.3: 3 Threat Pressure Bars on TopCommandBar */
+/* M17.3/M17.4: Compact 1-Row Threat Pressure Strip with Faction Icons on TopCommandBar */
 .threat-pressure-strip {
-  margin-top: 8px;
-  padding: 8px 10px;
-  background: rgba(246, 239, 224, 0.78);
+  margin-top: 6px;
+  padding: 5px 10px;
+  background: rgba(246, 239, 224, 0.72);
   border: 1px solid var(--rule-strong, #C8BAA0);
   border-radius: 3px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
+
+.threat-strip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-muted, #6B5D4D);
+  white-space: nowrap;
+  cursor: help;
+}
+
+.threat-icon {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  color: var(--ink-muted, #6B5D4D);
+}
+
+.threat-pressure-item.tone-mutant_beast .threat-icon { color: #8A531C; }
+.threat-pressure-item.tone-mutant_flora .threat-icon { color: #3A6B3F; }
+.threat-pressure-item.tone-roaming_raiders .threat-icon { color: #9A2C24; }
 
 .threat-pressure-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 14px;
-}
-
-.threat-pressure-item {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: center;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  flex: 1;
   min-width: 0;
 }
 
-.threat-pressure-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 11.5px;
-  line-height: 1.25;
+.threat-pressure-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  cursor: help;
 }
 
 .threat-pressure-name {
-  font-weight: 700;
+  font-size: 11.5px;
+  font-weight: 600;
   color: var(--ink, #231C15);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .threat-pressure-val {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--ink-muted, #6B5D4D);
   white-space: nowrap;
   display: inline-flex;
@@ -7602,10 +7625,12 @@ pre {
 }
 
 .threat-pressure-track {
+  width: 58px;
   height: 5px;
   border-radius: 99px;
-  background: rgba(35, 28, 21, 0.12);
+  background: rgba(35, 28, 21, 0.13);
   overflow: hidden;
+  flex: 0 0 58px;
 }
 
 .threat-pressure-fill {
@@ -7624,17 +7649,17 @@ pre {
   background: var(--red, #A83028);
 }
 
-.threat-pressure-hint {
-  margin: 6px 0 0;
-  font-size: 11px;
-  line-height: 1.35;
-  color: var(--ink-muted, #6B5D4D);
-}
-
 @media (max-width: 720px) {
+  .threat-pressure-strip {
+    padding: 5px 8px;
+    gap: 5px 8px;
+  }
   .threat-pressure-grid {
-    grid-template-columns: 1fr;
-    gap: 6px;
+    gap: 5px 10px;
+  }
+  .threat-pressure-track {
+    width: 44px;
+    flex-basis: 44px;
   }
 }
 

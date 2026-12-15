@@ -38,6 +38,32 @@ function ResourceIcon({ kind }: { kind: string }) {
   return <svg className="res-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 3 4v4c0 3 2.1 5.2 5 6 2.9-.8 5-3 5-6V4L8 2Z" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" /></svg>;
 }
 
+function ThreatIcon({ kind }: { kind: string }) {
+  if (kind === 'mutant_beast') {
+    // Claw marks / beast paw icon
+    return (
+      <svg className="threat-icon" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M4.2 3.2 2.8 11.8M8 2.4 7.3 13.2M11.8 3.2 13.2 11.8" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (kind === 'mutant_flora') {
+    // Thorny mutant leaf/vine icon
+    return (
+      <svg className="threat-icon" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M3 13c2.5-1 5.2-3.7 7.4-8.5M10.4 4.5C7.6 4.2 5.4 6.2 5 8.8c2.6.2 5-1.6 5.4-4.3ZM6.5 9.8l2.2 1.8M8.6 6.8l2.1.6" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  // Crosshair / Raider faction icon
+  return (
+    <svg className="threat-icon" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M8 1.8v2.4M8 11.8v2.4M1.8 8h2.4M11.8 8h2.4" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 const fmtNet = (n: number) => (n > 0 ? `+${n}` : String(n));
 
 export function TopCommandBar({
@@ -396,27 +422,36 @@ export function TopCommandBar({
             isCritical: pressure >= 125,
           };
         });
+        const threatTooltip =
+          'Áp lực vây hãm Trạm 09 (0 → 150): Chạm 150 sẽ nổ Khủng hoảng đánh vào Trạm · Tăng khi Giao tranh/Rút lui & qua ngày · Giảm khi Dùng đối sách, Thương lượng hoặc gác Cửa Hầm.';
         return (
           <div className="threat-pressure-strip" aria-label="Áp lực vây hãm Trạm 09 (0 đến 150)">
+            <span className="threat-strip-label" title={threatTooltip}>
+              <svg className="threat-icon" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 2.2 14 13H2L8 2.2Z" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
+                <path d="M8 6.2v3.2M8 11.2v.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+              </svg>
+              <span>Áp lực vây Trạm</span>
+            </span>
             <div className="threat-pressure-grid">
               {threatList.map((t) => (
-                <div key={t.id} className={`threat-pressure-item ${t.levelCls}`}>
-                  <div className="threat-pressure-head">
-                    <span className="threat-pressure-name">{t.name}</span>
-                    <span className="threat-pressure-val">
-                      <strong>{t.pressure}</strong>/{t.maxPressure}
-                      {t.isCritical && <span className="threat-imminent-tag">Sắp tập kích!</span>}
-                    </span>
-                  </div>
+                <div
+                  key={t.id}
+                  className={`threat-pressure-item tone-${t.id} ${t.levelCls}`}
+                  title={`${t.name}: ${t.pressure}/${t.maxPressure} — ${threatTooltip}`}
+                >
+                  <ThreatIcon kind={t.id} />
+                  <span className="threat-pressure-name">{t.name}</span>
                   <div className="threat-pressure-track" aria-hidden="true">
                     <span className={`threat-pressure-fill ${t.levelCls}`} style={{ width: `${t.pct}%` }} />
                   </div>
+                  <span className="threat-pressure-val">
+                    <strong>{t.pressure}</strong>/{t.maxPressure}
+                    {t.isCritical && <span className="threat-imminent-tag">Sắp tập kích!</span>}
+                  </span>
                 </div>
               ))}
             </div>
-            <p className="threat-pressure-hint">
-              Chạm 150 sẽ nổ Khủng hoảng vây Trạm · Tăng khi Giao tranh/Rút lui &amp; qua ngày · Giảm khi Dùng đối sách, Thương lượng hoặc gác Cửa Hầm.
-            </p>
           </div>
         );
       })()}
