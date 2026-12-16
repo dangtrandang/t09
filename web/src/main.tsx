@@ -95,6 +95,8 @@ function App() {
   const pendingActionsRef = useRef(0);
   const isSubmittingRef = useRef(false);
   const staticCatalogsRef = useRef<Record<string, any> | null>(null);
+  const dataRef = useRef<any | null>(null);
+  dataRef.current = data;
 
   const applyServerState = useCallback((next: any) => {
     if (!next) return;
@@ -120,7 +122,7 @@ function App() {
       if (!staticCatalogsRef.current) {
         const [cats, next] = await Promise.all([
           apiRequest('/api/catalogs').catch(() => null),
-          apiRequest('/api/state', { headers: { 'x-t09-omit-catalogs': '1' } }),
+          apiRequest('/api/state'),
         ]);
         if (seq !== requestSeqRef.current) return;
         if (cats && cats.items) {
@@ -129,12 +131,12 @@ function App() {
           return;
         }
         // Fallback if /api/catalogs was unavailable
-        const full = await apiRequest('/api/state');
+        const full = await apiRequest('/api/state?includeCatalogs=1');
         if (seq !== requestSeqRef.current) return;
         applyServerState(full);
         return;
       }
-      const next = await apiRequest('/api/state', { headers: { 'x-t09-omit-catalogs': '1' } });
+      const next = await apiRequest('/api/state');
       if (seq !== requestSeqRef.current) return;
       applyServerState(next);
     } catch (err: any) {
@@ -180,15 +182,18 @@ function App() {
     return () => window.clearTimeout(t);
   }, [feedback]);
 
-  const navigate = (path: '/' | '/admin') => {
+  const navigate = useCallback((path: '/' | '/admin') => {
     if (window.location.pathname !== path) {
       window.history.pushState({}, '', path);
     }
     setIsAdmin(path === '/admin');
     if (path === '/') void refresh(true);
-  };
+  }, [refresh]);
 
-  const handleAction = async (
+  const handleNavigateAdmin = useCallback(() => navigate('/admin'), [navigate]);
+  const handleNavigateHome = useCallback(() => navigate('/'), [navigate]);
+
+  const handleAction = useCallback(async (
     key: string,
     url: string,
     body: Record<string, any>,
@@ -201,9 +206,10 @@ function App() {
     let inlineState: any = null;
     try {
       const actionHeaders: Record<string, string> = { 'x-t09-include-state': '1' };
-      if (staticCatalogsRef.current) actionHeaders['x-t09-omit-catalogs'] = '1';
+      if (!staticCatalogsRef.current) actionHeaders['x-t09-omit-catalogs'] = '0';
       const res: any = await apiRequest(url, { method: 'POST', body, token, headers: actionHeaders });
-      if (res?.__state) inlineState = res.__state;
+      const nextState = res?.state ?? res?.__state ?? null;
+      if (nextState) inlineState = nextState;
       showFeedback('ok', typeof res?.banner_message === 'string' && res.banner_message.trim() ? res.banner_message : successMsg);
     } catch (err: any) {
       showFeedback('err', err.message);
@@ -217,16 +223,40 @@ function App() {
         await refresh(true);
       }
     }
-  };
+  }, [applyServerState, refresh, showFeedback, token]);
 
-  const handleTokenChange = (next: string) => {
+  const handleQuickResupply = useCallback(() => {
+    const curData = dataRef.current;
+    if (!curData) return;
+    const plan = computeSuggestedResupply(curData, true);
+    if (!plan.items.length) return;
+    void handleAction(
+      'quick-resupply',
+      '/api/actions/station/resupply',
+      { items: plan.items.map(i => ({ itemId: i.itemId, quantity: i.quantity })) },
+      `Đã tiếp tế nhanh cho Trạm 09: ${plan.summaryText}.`
+    );
+  }, [handleAction]);
+
+  const handleSelectTab = useCallback((tab: DossierTab) => {
+    setDesktopTab(tab);
+    setMobileView(tab);
+  }, []);
+
+  const handleOpenJustice = useCallback(() => {
+    setDesktopTab('justice');
+    setMobileView('justice');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleTokenChange = useCallback((next: string) => {
     setToken(next);
     if (next) localStorage.setItem('t09-admin-token', next);
     else localStorage.removeItem('t09-admin-token');
-  };
+  }, []);
 
   const loginCommander = async (event:React.FormEvent) => {event.preventDefault();setLockError('');try{const result:any=await apiRequest('/api/auth/login',{method:'POST',body:{password:lockPassword}});setCommanderAuth({loaded:true,required:Boolean(result.required),authenticated:Boolean(result.authenticated)});setLockPassword('');await refresh(true);}catch(err:any){setLockError(err.message||'Không thể mở khóa hồ sơ.');}};
-  const lockStation = async () => {try{await apiRequest('/api/auth/logout',{method:'POST',body:{}});}finally{setCommanderAuth(current=>({...current,loaded:true,required:true,authenticated:false}));setData(null);setDesktopTab('station');setMobileView('station');}};
+  const lockStation = useCallback(async () => {try{await apiRequest('/api/auth/logout',{method:'POST',body:{}});}finally{setCommanderAuth(current=>({...current,loaded:true,required:true,authenticated:false}));setData(null);setDesktopTab('station');setMobileView('station');}}, []);
 
   if(!commanderAuth.loaded){
     return <main className="dossier loading-screen"><h1>TRẠM 09 — XÁC THỰC CHỈ HUY</h1><p>Đang kiểm tra trạng thái niêm phong hồ sơ...</p></main>;
@@ -273,22 +303,13 @@ function App() {
       <TopCommandBar
         data={data}
         isAdmin={isAdmin}
-        onNavigateAdmin={() => navigate('/admin')}
-        onNavigateHome={() => navigate('/')}
+        onNavigateAdmin={handleNavigateAdmin}
+        onNavigateHome={handleNavigateHome}
         authEnabled={commanderAuth.required}
         onLockStation={lockStation}
         busyKey={busyKey}
         onAction={handleAction}
-        onQuickResupply={() => {
-          const plan = computeSuggestedResupply(data, true);
-          if (!plan.items.length) return;
-          void handleAction(
-            'quick-resupply',
-            '/api/actions/station/resupply',
-            { items: plan.items.map(i => ({ itemId: i.itemId, quantity: i.quantity })) },
-            `Đã tiếp tế nhanh cho Trạm 09: ${plan.summaryText}.`
-          );
-        }}
+        onQuickResupply={handleQuickResupply}
       />
 
       {feedback && (
@@ -327,19 +348,12 @@ function App() {
             busyKey={busyKey}
             onAction={handleAction}
             onOpenDialogue={setDialogueRequest}
-            onOpenJustice={() => {
-              setDesktopTab('justice');
-              setMobileView('justice');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            onOpenJustice={handleOpenJustice}
           />
           <ActivityDossier
             data={data}
             activeTab={currentTab}
-            onSelectTab={tab => {
-              setDesktopTab(tab);
-              setMobileView(tab);
-            }}
+            onSelectTab={handleSelectTab}
             busyKey={busyKey}
             onAction={handleAction}
             onOpenDialogue={setDialogueRequest}

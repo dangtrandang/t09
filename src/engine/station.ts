@@ -286,8 +286,8 @@ export function normalizeGearSlot(slot:string):'weapon'|'helmet'|'armor'|'boots'
  if(s==='weapon'||s==='helmet'||s==='armor'||s==='boots'||s==='accessory')return s;
  return 'accessory';
 }
-export function equipGear(db:GameDatabase,worldId:string,scavengerId:string,gearId:string,nowUtcMs:number){return db.transaction(()=>{const g=db.db.prepare('SELECT * FROM gear_items WHERE id=? AND world_id=?').get(gearId,worldId) as any;if(!g||g.durability<=0)throw new Error('Gear unavailable or broken');const normSlot=normalizeGearSlot(g.slot);if(g.slot!==normSlot)db.db.prepare('UPDATE gear_items SET slot=? WHERE id=?').run(normSlot,gearId);db.db.prepare("UPDATE gear_items SET is_equipped_by=NULL WHERE world_id=? AND is_equipped_by=? AND (LOWER(slot)=? OR (?='accessory' AND LOWER(slot)='utility'))").run(worldId,scavengerId,normSlot,normSlot);db.db.prepare('UPDATE gear_items SET is_equipped_by=?, slot=? WHERE id=?').run(scavengerId,normSlot,gearId);log(db,worldId,'GEAR_EQUIPPED',nowUtcMs,`Equipped ${gearId}`,{scavengerId,gearId,slot:normSlot});return {gearId,slot:normSlot};});}
-export function unequipGear(db:GameDatabase,worldId:string,scavengerId:string,gearId:string,nowUtcMs:number){return db.transaction(()=>{const res=db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE id=? AND world_id=? AND is_equipped_by=?').run(gearId,worldId,scavengerId);if(!res.changes)throw new Error('Gear is not equipped by this Scavenger');log(db,worldId,'GEAR_UNEQUIPPED',nowUtcMs,`Unequipped ${gearId}`,{scavengerId,gearId});return {gearId,equipped:false};});}
+export function equipGear(db:GameDatabase,worldId:string,scavengerId:string,gearId:string,nowUtcMs:number){return db.transaction(()=>{const scav=db.db.prepare('SELECT id,status,hp FROM scavengers WHERE id=? AND world_id=?').get(scavengerId,worldId) as any;if(!scav||scav.status!=='IDLE'||Number(scav.hp)<=0)throw new Error('Scavenger must be IDLE to equip gear');const g=db.db.prepare('SELECT * FROM gear_items WHERE id=? AND world_id=?').get(gearId,worldId) as any;if(!g||g.durability<=0)throw new Error('Gear unavailable or broken');if(g.corpse_beacon_id)throw new Error('Gear is lost on a corpse beacon and must be recovered first');if(g.is_equipped_by&&g.is_equipped_by!==scavengerId){const holder=db.db.prepare('SELECT id,status,hp FROM scavengers WHERE id=? AND world_id=?').get(g.is_equipped_by,worldId) as any;if(holder&&holder.status!=='IDLE')throw new Error('Cannot take gear equipped by an active Scavenger on expedition');}const normSlot=normalizeGearSlot(g.slot);if(g.slot!==normSlot)db.db.prepare('UPDATE gear_items SET slot=? WHERE id=?').run(normSlot,gearId);db.db.prepare("UPDATE gear_items SET is_equipped_by=NULL WHERE world_id=? AND is_equipped_by=? AND (LOWER(slot)=? OR (?='accessory' AND LOWER(slot)='utility'))").run(worldId,scavengerId,normSlot,normSlot);db.db.prepare('UPDATE gear_items SET is_equipped_by=?, slot=? WHERE id=?').run(scavengerId,normSlot,gearId);log(db,worldId,'GEAR_EQUIPPED',nowUtcMs,`Equipped ${gearId}`,{scavengerId,gearId,slot:normSlot});return {gearId,slot:normSlot};});}
+export function unequipGear(db:GameDatabase,worldId:string,scavengerId:string,gearId:string,nowUtcMs:number){return db.transaction(()=>{const scav=db.db.prepare('SELECT id,status,hp FROM scavengers WHERE id=? AND world_id=?').get(scavengerId,worldId) as any;if(!scav)throw new Error('Unknown Scavenger');if(scav.status!=='IDLE'||Number(scav.hp)<=0)throw new Error('Scavenger must be IDLE to unequip gear');const res=db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE id=? AND world_id=? AND is_equipped_by=?').run(gearId,worldId,scavengerId);if(!res.changes)throw new Error('Gear is not equipped by this Scavenger');log(db,worldId,'GEAR_UNEQUIPPED',nowUtcMs,`Unequipped ${gearId}`,{scavengerId,gearId});return {gearId,equipped:false};});}
 const GEAR_RARITY_SCORE:Record<string,number>={LEGENDARY:40,EPIC:28,RARE:18,UNCOMMON:10,COMMON:0};
 function scoreGearForQuickEquip(g:any):number{
  const dur=Number(g?.durability??0);
@@ -313,7 +313,7 @@ export function quickEquipBestGear(db:GameDatabase,worldId:string,scavengerId:st
   if(!scav)throw new Error('Unknown Scavenger');
   if(scav.status!=='IDLE'||Number(scav.hp)<=0)throw new Error('Scavenger must be IDLE to equip gear');
   const equippedRows=db.db.prepare('SELECT * FROM gear_items WHERE world_id=? AND is_equipped_by=?').all(worldId,scavengerId) as any[];
-  const warehouseRows=db.db.prepare('SELECT * FROM gear_items WHERE world_id=? AND is_equipped_by IS NULL AND durability>0').all(worldId) as any[];
+  const warehouseRows=db.db.prepare('SELECT * FROM gear_items WHERE world_id=? AND is_equipped_by IS NULL AND corpse_beacon_id IS NULL AND durability>0').all(worldId) as any[];
   const bySlotCur=new Map<string,any>();
   for(const g of equippedRows)bySlotCur.set(normalizeGearSlot(g.slot),g);
   const bySlotPool=new Map<string,any[]>();
@@ -368,6 +368,8 @@ export function healScavenger(db:GameDatabase,worldId:string,scavengerId:string,
  return db.transaction(()=>{
   const scav=db.db.prepare('SELECT * FROM scavengers WHERE id=? AND world_id=?').get(scavengerId,worldId) as any;
   if(!scav)throw new Error('Unknown Scavenger');
+  if(scav.status==='DEAD'||Number(scav.hp)<=0)throw new Error('Cannot heal a deceased Scavenger');
+  if(scav.status!=='IDLE')throw new Error('Scavenger must be IDLE to heal');
   const spent=chargeItemsLogged(db,worldId,{[itemId]:1});
   const bgMod=bgConfig[scav.background_id]?.modifiers??{};
   const perks=parsePerks(scav.passive_perks_json);
@@ -444,8 +446,9 @@ export function repairGear(db:GameDatabase,worldId:string,gearId:string,nowUtcMs
  const gain=Number(kit?.effects?.repair_gear_durability??0);
  if(gain<=0)throw new Error('repair_kit has no durability effect');
  return db.transaction(()=>{
-  const gear=db.db.prepare('SELECT id,name,slot,durability,max_durability,is_equipped_by FROM gear_items WHERE id=? AND world_id=?').get(gearId,worldId) as any;
+  const gear=db.db.prepare('SELECT id,name,slot,durability,max_durability,is_equipped_by,corpse_beacon_id FROM gear_items WHERE id=? AND world_id=?').get(gearId,worldId) as any;
   if(!gear)throw new Error('Unknown gear item');
+  if(gear.corpse_beacon_id)throw new Error('Gear is lost on a corpse beacon and must be recovered first');
   if(gear.is_equipped_by){
    const holder=db.db.prepare('SELECT id,status FROM scavengers WHERE id=? AND world_id=?').get(gear.is_equipped_by,worldId) as any;
    if(holder&&holder.status!=='IDLE')throw new Error('Scavenger must be IDLE to repair equipped gear');
@@ -477,7 +480,7 @@ export function repairAllGear(db:GameDatabase,worldId:string,nowUtcMs:number){
     SELECT g.id,g.name,g.slot,g.durability,g.max_durability,g.is_equipped_by,s.status AS holder_status,s.background_id AS holder_bg
     FROM gear_items g
     LEFT JOIN scavengers s ON s.id=g.is_equipped_by AND s.world_id=g.world_id
-    WHERE g.world_id=? AND g.durability < g.max_durability
+    WHERE g.world_id=? AND g.corpse_beacon_id IS NULL AND g.durability < g.max_durability
   `).all(worldId) as any[];
   const eligible=allGear
     .filter(g=>!g.is_equipped_by||g.holder_status==='IDLE')
@@ -518,6 +521,8 @@ export function restScavenger(db:GameDatabase,worldId:string,scavengerId:string,
   if(locks(db,worldId).includes('water_consuming_recovery'))throw new Error('Water stasis locks recovery actions');
   const s=db.db.prepare('SELECT * FROM scavengers WHERE id=? AND world_id=?').get(scavengerId,worldId) as any;
   if(!s)throw new Error('Unknown Scavenger');
+  if(s.status==='DEAD'||Number(s.hp)<=0)throw new Error('Cannot rest a deceased Scavenger');
+  if(s.status!=='IDLE')throw new Error('Scavenger must be IDLE to rest');
   const restWaterPct=Number(bgConfig[s.background_id]?.modifiers?.rest_water_cost_pct??0);
   const waterCost=Math.max(2,Math.ceil(2*(1+restWaterPct/100)));
   const foodCost=2;

@@ -3,7 +3,8 @@ import { AmbientMusicToggle } from './AmbientMusicToggle';
 import { PwaPushPanel } from './PwaPushPanel';
 import { CraftOutputIcon } from './CraftOutputIcon';
 import { DAY_PERIOD_LABELS, WeatherAtmosphereLayer, resolveDayPeriod } from './WeatherAtmosphereLayer';
-import { ITEM_FALLBACK_LABELS, WEATHER_SOURCE_LABELS, formatDayClock, formatWeatherEffects } from '../lib/i18n';
+import { LiveClock } from './LiveCountdown';
+import { ITEM_FALLBACK_LABELS, WEATHER_SOURCE_LABELS, formatWeatherEffects } from '../lib/i18n';
 import { computeSuggestedResupply } from '../lib/resupply';
 
 interface TopCommandBarProps {
@@ -66,7 +67,7 @@ function ThreatIcon({ kind }: { kind: string }) {
 
 const fmtNet = (n: number) => (n > 0 ? `+${n}` : String(n));
 
-export function TopCommandBar({
+export const TopCommandBar = React.memo(function TopCommandBar({
   data,
   isAdmin,
   onNavigateAdmin,
@@ -77,6 +78,10 @@ export function TopCommandBar({
   onQuickResupply,
   onAction,
 }: TopCommandBarProps) {
+  if (typeof window !== 'undefined') {
+    const counts = ((window as any).__t09RenderCounts ??= {});
+    counts.TopCommandBar = (counts.TopCommandBar || 0) + 1;
+  }
   const res = data.station.resources;
   const eco = data.station?.daily_economy ?? null;
   const bd = eco?.breakdown ?? null;
@@ -201,7 +206,13 @@ export function TopCommandBar({
           </div>
           <h1>TRẠM 09 — BÀN CHỈ HUY</h1>
           <div className="meta-row">
-            <span>{formatDayClock(data.world.simulatedClockUtcMs)}</span>
+            <span>
+              <LiveClock
+                simNowMs={Number(data.world?.sim_now_utc_ms ?? data.world?.simulatedClockUtcMs ?? Date.now())}
+                timeScale={Number(data.world?.time_scale || 1)}
+                syncedAtMs={Number(data.world?.syncedAtMs ?? Date.now())}
+              />
+            </span>
             <span className={`day-period-badge is-${dayPeriod.toLowerCase()}`}>{dayPeriodLabel}</span>
             <span className="meta-note" title="Nâng Trung Tâm Chỉ Huy Trạm 09 để mở rộng Tầng Thế Giới (1–10)">World Cấp {worldTier}/{maxBuildingLevel}</span>
             {Number(data.world.time_scale || 1) > 1 && <span className="stamp stamp-danger">TỐC ĐỘ MÔ PHỎNG: {data.world.time_scale}x</span>}
@@ -483,8 +494,9 @@ export function TopCommandBar({
             {activeResupplyPlan.items.length > 0 && (
               <button
                 type="button"
-                className="btn btn-primary btn-sm station-quick-primary"
+                className={`btn btn-primary btn-sm station-quick-primary ${busyKey === 'quick-resupply' ? 'is-pending' : ''}`.trim()}
                 disabled={busyKey === 'quick-resupply'}
+                aria-busy={busyKey === 'quick-resupply'}
                 onClick={() => {
                   if (urgentPlan.items.length > 0 && onQuickResupply) {
                     onQuickResupply();
@@ -504,8 +516,9 @@ export function TopCommandBar({
 
             <button
               type="button"
-              className="btn btn-sm"
+              className={`btn btn-sm ${busyKey === 'fortify' ? 'is-pending' : ''}`.trim()}
               disabled={Boolean(fortifyReason) || busyKey === 'fortify'}
+              aria-busy={busyKey === 'fortify'}
               title={fortifyReason || `Phế liệu ${fortifyScrap}/${fortifyConfig.cost.items.scrap_metal} · Điện ${res.power}/${fortifyConfig.cost.power}`}
               onClick={() =>
                 void onAction('fortify', '/api/actions/station/building', { action: 'fortify' }, 'Đã gia cố phòng thủ Trạm 09.')
@@ -516,8 +529,9 @@ export function TopCommandBar({
 
             <button
               type="button"
-              className="btn btn-sm"
+              className={`btn btn-sm ${busyKey === 'broadcast-call' ? 'is-pending' : ''}`.trim()}
               disabled={Boolean(broadcastReason) || busyKey === 'broadcast-call'}
+              aria-busy={busyKey === 'broadcast-call'}
               title={broadcastReason || `Phát sóng Radio (-${broadcastCost} Điện) gọi người sống sót tới cửa hầm`}
               onClick={() =>
                 void onAction(
@@ -668,4 +682,4 @@ export function TopCommandBar({
       )}
     </header>
   );
-}
+});

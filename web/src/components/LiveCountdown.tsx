@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { computeSimNow, formatCountdown, formatRealRemaining, subscribeSimTick } from '../hooks/useLiveSimNow';
+import { formatDayClock } from '../lib/i18n';
 
 export interface SimClockProps {
   simNowMs: number;
@@ -100,4 +101,13 @@ export const LiveMinutes = React.memo(function LiveMinutes({
 }: LiveMinutesProps) {
   const now = useClockNow(simNowMs, timeScale, syncedAtMs);
   return <>{Math.max(1, Math.ceil((targetMs - now) / 60000))}</>;
+});
+
+export const LiveClock = React.memo(function LiveClock({
+  simNowMs,
+  timeScale,
+  syncedAtMs,
+}: SimClockProps) {
+  const now = useClockNow(simNowMs, timeScale, syncedAtMs);
+  return <>{formatDayClock(now)}</>;
 });

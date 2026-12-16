@@ -4,6 +4,7 @@ import sensible from '@fastify/sensible';
 import fastifyStatic from '@fastify/static';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { GameDatabase } from '../db/connection.js';
 import { applyHeartbeat, getDailyEconomyForecast } from '../engine/heartbeat.js';
@@ -61,12 +62,18 @@ export function bootstrapWorld(db:GameDatabase,now=Date.now(),id='station-09'){
 }
 const leadershipCache = new WeakMap<GameDatabase, Map<string, { maxSeq: number; leadership: Record<string, number> }>>();
 let staticCatalogsCache: Record<string, any> | null = null;
+let staticCatalogsEtag: string | null = null;
 export function getStaticCatalogs(){
  if(staticCatalogsCache) return staticCatalogsCache;
  const cfg=getCachedConfigs() as any;
  const tapeCatalog=getStoryTapesCatalog();
  staticCatalogsCache={buildings:cfg.buildings.buildings,items:cfg.items.items,backgrounds:cfg.backgrounds.backgrounds,rarities:cfg.backgrounds.rarities,perks:cfg.backgrounds.perks,awakening:cfg.backgrounds.awakening,bestiary_ranks:getBestiaryCatalog().ranks,npcs:cfg.external_npcs_p2.npcs,threats:cfg.threats_p2.systems,weather:cfg.weather_p2.weather_codes,recipes:cfg.recipes.recipes,story_tapes_meta:{total:tapeCatalog.tapes.length,decode_cost:tapeCatalog.decode_cost}};
+ staticCatalogsEtag=`W/"cat-${createHash('sha256').update(JSON.stringify(staticCatalogsCache)).digest('hex').slice(0,16)}"`;
  return staticCatalogsCache;
+}
+function getStaticCatalogsEtag(){
+ if(!staticCatalogsEtag) getStaticCatalogs();
+ return staticCatalogsEtag!;
 }
 function getLeadershipCounts(db:GameDatabase,worldId:string,resetFloorSeq:number):Record<string,number>{
  const maxRow=db.db.prepare('SELECT COALESCE(MAX(seq),0) AS max_seq FROM event_ledger WHERE world_id=? AND seq>?').get(worldId,resetFloorSeq) as any;
@@ -182,7 +189,7 @@ export function buildServer(options:AppOptions={}):FastifyInstance {
  (app as any).gameDb=db;(app as any).worldId=worldId;(app as any).pushService=pushService;
  const simClock=()=>{const w=db.db.prepare('SELECT * FROM worlds WHERE id=?').get(worldId) as any;const real=clock();return Number(w.clock_anchor_sim_utc_ms||0)>0?Number(w.clock_anchor_sim_utc_ms)+Math.max(0,real-Number(w.clock_anchor_real_utc_ms||real))*Number(w.time_scale||1):Number(w.last_advanced_at_utc_ms)||real;};
   const withPushDiff=<T>(id:string,now:number,fn:()=>T):T=>{const before=capturePushSnapshot(db,id);const result=fn();const queued=collectNewPushNotifications(db,id,before,configs,now);pushService.enqueueBatch(queued);return result;};
-     const advanceTimeline=(id:string,now:number)=>db.transaction(()=>{applyPassiveBaseRecovery(db,id,now);const autonomy:any[]=[];let rounds=0,changed=true;while(changed&&rounds++<32){changed=false;const completedJobs=completeStationJobs(db,id,now);if(completedJobs)changed=true;const completedNews=completeDueWorldNewsSignals(db,id,now);if(completedNews)changed=true;const orphan=db.db.prepare("UPDATE expeditions SET phase=CASE WHEN EXISTS(SELECT 1 FROM scavengers dead WHERE dead.id=expeditions.scavenger_id AND (dead.status='DEAD' OR dead.hp<=0)) THEN 'FAILED_DEAD' ELSE 'COMPLETED' END,waiting_deadline_utc_ms=NULL,paused_at_utc_ms=NULL,pending_event_json=NULL,remaining_trip_ms=0 WHERE expeditions.world_id=? AND expeditions.phase='WAITING_ORDER' AND EXISTS(SELECT 1 FROM scavengers s WHERE s.id=expeditions.scavenger_id AND (s.status='IDLE' OR s.status='DEAD' OR s.hp<=0))").run(id);if(orphan.changes)changed=true;const active=db.db.prepare("SELECT id,phase FROM expeditions WHERE world_id=? AND phase NOT IN ('WAITING_ORDER','ARRIVED_WAIT_CLAIM','FAILED_DEAD','COMPLETED') ORDER BY started_at_utc_ms").all(id) as any[];for(const e of active){const next=advanceExpedition(db,e.id,now);if(next.phase!==e.phase)changed=true;}const due=runAutonomyForExpired(db,now);if(due.length){autonomy.push(...due);changed=true;}const arrivals=db.db.prepare("SELECT id FROM expeditions WHERE world_id=? AND phase='ARRIVED_WAIT_CLAIM'").all(id) as any[];for(const e of arrivals){claimExpedition(db,e.id,now);changed=true;}}applyPassiveBaseRecovery(db,id,now);expireOverdueCrimeCases(db,id,now);checkExpiredUltimatums(db,id,now);return {autonomy,escalated:escalateDueCrises(db,id,now)};});
+     const advanceTimeline=(id:string,now:number)=>{const safeStep=<T>(label:string,fn:()=>T,fallback:T):T=>{try{return db.transaction(fn);}catch(err){app.log.error({err,worldId:id,step:label},'advanceTimeline isolated step failed');return fallback;}};safeStep('passive-recovery-start',()=>applyPassiveBaseRecovery(db,id,now),0);const autonomy:any[]=[];let rounds=0,changed=true;while(changed&&rounds++<32){changed=false;if(safeStep('station-jobs',()=>completeStationJobs(db,id,now),0))changed=true;if(safeStep('news-signals',()=>completeDueWorldNewsSignals(db,id,now),0))changed=true;const orphanChanges=safeStep('orphan-expeditions',()=>db.db.prepare("UPDATE expeditions SET phase=CASE WHEN EXISTS(SELECT 1 FROM scavengers dead WHERE dead.id=expeditions.scavenger_id AND (dead.status='DEAD' OR dead.hp<=0)) THEN 'FAILED_DEAD' ELSE 'COMPLETED' END,waiting_deadline_utc_ms=NULL,paused_at_utc_ms=NULL,pending_event_json=NULL,remaining_trip_ms=0 WHERE expeditions.world_id=? AND expeditions.phase='WAITING_ORDER' AND EXISTS(SELECT 1 FROM scavengers s WHERE s.id=expeditions.scavenger_id AND (s.status='IDLE' OR s.status='DEAD' OR s.hp<=0))").run(id).changes,0);if(orphanChanges)changed=true;const active=db.db.prepare("SELECT id,phase FROM expeditions WHERE world_id=? AND phase NOT IN ('WAITING_ORDER','ARRIVED_WAIT_CLAIM','FAILED_DEAD','COMPLETED') ORDER BY started_at_utc_ms").all(id) as any[];for(const e of active){const next=safeStep(`advance-exp:${e.id}`,()=>advanceExpedition(db,e.id,now),null as any);if(next&&next.phase!==e.phase)changed=true;}const due=safeStep('autonomy-expired',()=>runAutonomyForExpired(db,now),[] as any[]);if(due.length){autonomy.push(...due);changed=true;}const arrivals=db.db.prepare("SELECT id FROM expeditions WHERE world_id=? AND phase='ARRIVED_WAIT_CLAIM'").all(id) as any[];for(const e of arrivals){const claimed=safeStep(`claim-exp:${e.id}`,()=>{claimExpedition(db,e.id,now);return true;},false);if(claimed)changed=true;}}safeStep('passive-recovery-end',()=>applyPassiveBaseRecovery(db,id,now),0);safeStep('expire-crimes',()=>expireOverdueCrimeCases(db,id,now),0);safeStep('expire-ultimatums',()=>checkExpiredUltimatums(db,id,now),null as any);const escalated=safeStep('escalate-crises',()=>escalateDueCrises(db,id,now),0);return {autonomy,escalated};};
   const syncTimeline=(id:string,now:number)=>withPushDiff(id,now,()=>{const w=db.db.prepare('SELECT last_heartbeat_day_key FROM worlds WHERE id=?').get(id) as any;const day=new Date(now+3_600_000).toISOString().slice(0,10);if(w?.last_heartbeat_day_key!==day){dailyWorldTick(db,id,now);db.db.prepare('UPDATE worlds SET last_heartbeat_day_key=? WHERE id=?').run(day,id);scheduleMorningWeatherIngest(db,id,now);scheduleDailySocialDirector(db,id,now);}scheduleDailyRssNewsIngest(db,id,now);releaseExpiredDetainees(db,id,getSurvivalDay(db,id,now).survivalDay,now);compactAndPruneDialogueSessions(db,id,now);expireOldSocialDirectorEvents(db,id,now);const result=advanceTimeline(id,now);db.db.prepare('UPDATE worlds SET last_advanced_at_utc_ms=? WHERE id=?').run(now,id);return result;});
   let requestQueue:Promise<void>=Promise.resolve();
   const withWriteLock=async<T>(fn:()=>Promise<T>|T):Promise<T>=>{const previous=requestQueue;let unlock!:()=>void;const gate=new Promise<void>(resolve=>{unlock=resolve;});requestQueue=previous.then(()=>gate);await previous;try{return await fn();}finally{unlock();}};
@@ -216,6 +223,10 @@ export function buildServer(options:AppOptions={}):FastifyInstance {
    if(/Workbench tier too low/i.test(raw))return 'Cấp Bàn Chế Tạo chưa đủ để chế tạo công thức này.';
   if(/No Story Tape available/i.test(raw))return 'Không có Băng ghi âm nào trong kho để giải mã.';
   if(/All Story Tapes decoded/i.test(raw))return 'Đã giải mã toàn bộ kho băng ghi âm cốt truyện Trạm 09.';
+  if(/Gear is lost on a corpse beacon/i.test(raw))return 'Trang bị đang thất lạc cùng tín hiệu xác ngoài thực địa — cần cử người thu hồi trước.';
+  if(/Cannot take gear equipped by an active Scavenger/i.test(raw))return 'Không thể tháo hoặc lấy trang bị đang được nhân sự mang ngoài thực địa.';
+  if(/Scavenger must be IDLE to (equip|unequip|heal|rest)/i.test(raw))return 'Nhân sự đang ngoài thực địa — chỉ thao tác được khi đang ở Trạm 09.';
+  if(/Cannot (heal|rest) a deceased Scavenger/i.test(raw))return 'Không thể hồi phục cho nhân sự đã hy sinh.';
   if(/Scavenger must be IDLE to repair equipped gear/i.test(raw))return 'Nhân sự đang ngoài hiện trường — chỉ sửa được trang bị khi ở Trạm hoặc trong kho.';
   if(/Scavenger must be IDLE/i.test(raw))return 'Nhân sự này hiện không rảnh tại trạm.';
   if(/Insufficient stamina/i.test(raw))return 'Thể lực nhân sự không đủ cho chuyến đi này.';
@@ -240,15 +251,16 @@ export function buildServer(options:AppOptions={}):FastifyInstance {
   routeApp.post('/api/push/unsubscribe',async(req:any)=>{const b=z.object({endpoint:z.string().url().max(2048)}).parse(req.body);return pushService.unsubscribe(b.endpoint);});
   routeApp.post('/api/push/test',async()=>{const result=await pushService.sendTestNotification();return {ok:true,...result};});
   routeApp.get('/health',async()=>({status:'ok',configsLoaded:Object.keys(configs).length,worldId}));
-  routeApp.get('/api/catalogs',async(_req,reply)=>{reply.header('cache-control','public, max-age=3600');return getStaticCatalogs();});
+  routeApp.get('/api/catalogs',async(req,reply)=>{const cats=getStaticCatalogs();const etag=getStaticCatalogsEtag();reply.header('cache-control','public, max-age=86400');reply.header('etag',etag);if(req.headers['if-none-match']===etag)return reply.code(304).send();return cats;});
   routeApp.addHook('preSerialization',async(req:any,reply:any,payload:any)=>{
-   if(req.method==='POST'&&req.url.startsWith('/api/actions/')&&req.headers['x-t09-include-state']==='1'&&reply.statusCode>=200&&reply.statusCode<300&&payload&&typeof payload==='object'&&!Array.isArray(payload)){
-    const omitCatalogs=req.headers['x-t09-omit-catalogs']==='1';
-    return {...payload,__state:getWorldState(db,worldId,clock(),{omitCatalogs})};
+   if(req.method==='POST'&&req.url.startsWith('/api/actions/')&&!req.url.includes('/stream')&&req.headers['x-t09-include-state']!=='0'&&reply.statusCode>=200&&reply.statusCode<300&&payload&&typeof payload==='object'&&!Array.isArray(payload)){
+    const omitCatalogs=req.headers['x-t09-omit-catalogs']!=='0';
+    const freshState=getWorldState(db,worldId,clock(),{omitCatalogs});
+    return {...payload,state:freshState,__state:freshState};
    }
    return payload;
   });
- routeApp.get('/api/state',async(req)=>{const q=z.object({worldId:z.string().optional(),omitCatalogs:z.string().optional()}).parse((req as any).query);const id=q.worldId??worldId;const real=clock();const sim=simClock();syncTimeline(id,sim);const omitCatalogs=q.omitCatalogs==='1'||req.headers['x-t09-omit-catalogs']==='1';return getWorldState(db,id,real,{omitCatalogs})});
+ routeApp.get('/api/state',async(req)=>{const q=z.object({worldId:z.string().optional(),includeCatalogs:z.string().optional(),omitCatalogs:z.string().optional()}).parse((req as any).query);const id=q.worldId??worldId;const real=clock();const sim=simClock();syncTimeline(id,sim);const omitCatalogs=!(q.includeCatalogs==='1'||q.omitCatalogs==='0'||req.headers['x-t09-omit-catalogs']==='0');return getWorldState(db,id,real,{omitCatalogs})});
  routeApp.get('/api/supply-history',async(req)=>{const q=z.object({worldId:z.string().optional(),sourceType:z.string().optional(),limit:z.coerce.number().int().min(1).max(200).default(80)}).parse((req as any).query);const id=q.worldId??worldId;return {entries:listSupplyHistory(db,id,{sourceType:q.sourceType,limit:q.limit})};});
  routeApp.get('/api/chronicle',async(req)=>{const q=z.object({worldId:z.string().optional(),category:z.enum(['ALL','SOCIETY','CRISIS','EXPEDITION','JUSTICE','STATION','WORLD','DYNASTY']).optional(),limit:z.coerce.number().int().min(1).max(200).default(80)}).parse((req as any).query);const id=q.worldId??worldId;return getCaptainChronicle(db,id,simClock(),{category:q.category,limit:q.limit});});
  routeApp.get('/api/risk',async(req)=>{const q=z.object({scavengerId:zstr,zoneId:zstr}).parse((req as any).query);const now=simClock();const weather=getDeterministicWeather(db,worldId,now) as any;return previewExpedition(db,worldId,q.scavengerId,q.zoneId,weather.weather_code)});

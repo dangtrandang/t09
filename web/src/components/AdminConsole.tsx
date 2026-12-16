@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { apiRequest } from '../lib/api';
 import { EVENT_TYPE_LABELS, LEADERSHIP_LABELS } from '../lib/i18n';
+import { LiveClock } from './LiveCountdown';
 
 interface AdminConsoleProps {
   data: any;
@@ -74,8 +75,6 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
   const [showTokenEditor, setShowTokenEditor] = useState(false);
   const [adminTab, setAdminTab] = useState<AdminTab>('time');
   const [showTelemetry, setShowTelemetry] = useState(true);
-  const [simNow, setSimNow] = useState(Number(data.world?.sim_now_utc_ms ?? data.world?.simulatedClockUtcMs ?? Date.now()));
-  React.useEffect(()=>{setSimNow(Number(data.world?.sim_now_utc_ms ?? data.world?.simulatedClockUtcMs ?? Date.now()));const t=window.setInterval(()=>setSimNow(v=>v+1000*Number(data.world?.time_scale||1)),1000);return()=>window.clearInterval(t)},[data.world?.sim_now_utc_ms,data.world?.time_scale]);
   const verifyToken=async()=>{setBusy('verify-token');try{await apiRequest('/api/admin/configs',{token});setAuthStatus('valid');onFeedback('ok','Token quản trị hợp lệ.')}catch{setAuthStatus('invalid');onFeedback('err','Token sai hoặc máy chủ chưa cấu hình ADMIN_TOKEN.')}finally{setBusy(null)}};
 
   const callAdmin = async (
@@ -395,7 +394,7 @@ export function AdminConsole({ data, token, onTokenChange, onRefresh, onFeedback
               <div className="admin-section">
                 <h3>Điều khiển tốc độ &amp; Thời gian</h3>
                 <p className="meta-line">Tăng tốc đồng hồ mô phỏng để kiểm thử tiến độ; nhảy giờ vẫn dùng các nút tua bên dưới.</p>
-                <p className="sim-clock">Đồng hồ mô phỏng: <strong>{new Date(simNow).toLocaleString('vi-VN')}</strong> · hiện tại {data.world?.time_scale||1}x</p>
+                <p className="sim-clock">Đồng hồ mô phỏng: <strong><LiveClock simNowMs={Number(data.world?.sim_now_utc_ms ?? data.world?.simulatedClockUtcMs ?? Date.now())} timeScale={Number(data.world?.time_scale || 1)} syncedAtMs={Number(data.world?.syncedAtMs ?? Date.now())} /></strong> · hiện tại {data.world?.time_scale||1}x</p>
                 <div className="inline-actions">{[1,2,5,20,100].map(scale=><button key={scale} type="button" className={`btn ${Number(data.world?.time_scale||1)===scale?'btn-primary':''}`} disabled={busy==='scale'} onClick={()=>callAdmin('scale','/api/admin/time-scale',{time_scale:scale},`Đã chuyển tốc độ mô phỏng sang ${scale}x.`)}>{scale===1?'1x (Thực)':`${scale}x`}</button>)}</div>
                 <div className="inline-actions">
                   {[1, 6, 12, 24, 36].map(h => (

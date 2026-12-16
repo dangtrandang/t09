@@ -4037,6 +4037,8 @@ pre {
 .atmo-particles-layer {
   z-index: 1;
   filter: none !important;
+  will-change: transform;
+  backface-visibility: hidden;
 }
 
 /* Day / Night cycle washes — clear visual atmosphere while keeping #1E1B18 black ink highly legible */
@@ -4122,6 +4124,8 @@ pre {
   background:
     radial-gradient(ellipse 46% 55% at 25% 32%, rgba(246, 242, 232, 0.44), transparent 72%),
     radial-gradient(ellipse 52% 60% at 75% 24%, rgba(214, 224, 206, 0.36), transparent 74%);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
   animation: atmoMistDrift 14s ease-in-out infinite alternate;
 }
 
@@ -4177,6 +4181,8 @@ pre {
   width: 48%;
   height: 1.5px;
   background: linear-gradient(90deg, transparent, rgba(52, 74, 94, 0.52), rgba(186, 134, 56, 0.44), transparent);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
   animation: atmoRadioSweep 3.8s linear infinite;
 }
 
@@ -4194,6 +4200,8 @@ pre {
   width: 1.5px;
   background: linear-gradient(180deg, rgba(36, 52, 66, 0.08), rgba(36, 52, 66, 0.52), rgba(36, 52, 66, 0.38));
   transform: rotate(14deg);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
   animation: atmoRainFall 1.15s linear infinite;
 }
 
@@ -4208,6 +4216,8 @@ pre {
   background: rgba(252, 249, 240, 0.92);
   border: 1px solid rgba(58, 72, 84, 0.48);
   opacity: 0.65;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
   animation: atmoSnowDrift 4.8s ease-in-out infinite;
 }
 
@@ -4217,6 +4227,8 @@ pre {
   border-radius: 99px;
   background: rgba(182, 124, 38, 0.52);
   border: 1px solid rgba(132, 86, 22, 0.28);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
   animation: atmoMoteFloat 5.2s ease-in-out infinite;
 }
 
@@ -8152,4 +8164,25 @@ pre {
     width: 100%;
     justify-content: space-between;
   }
+}
+
+/* M18A: Render culling for long repeated card lists & instant pending button cue */
+.desk-slip,
+.warehouse-gear-card,
+.zone-card,
+.building-card,
+.bestiary-card,
+.resident-card,
+.story-tape-card,
+.chronicle-day,
+.supply-ledger-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 180px;
+}
+
+.btn.is-pending,
+.dossier-choice-btn.is-pending,
+button[aria-busy="true"] {
+  opacity: 0.78;
+  cursor: progress;
 }

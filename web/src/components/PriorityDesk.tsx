@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   FEEDBACK_LABELS,
   GEAR_RARITY_LABELS,
@@ -65,7 +65,11 @@ function formatDebriefOutcome(v: any, itemCat: Record<string, any>): string {
   return parts.length > 0 ? parts.join(' · ') : 'Đã hoàn tất xử lý.';
 }
 
-export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDialogue }: PriorityDeskProps) {
+export const PriorityDesk = React.memo(function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDialogue }: PriorityDeskProps) {
+  if (typeof window !== 'undefined') {
+    const counts = ((window as any).__t09RenderCounts ??= {});
+    counts.PriorityDesk = (counts.PriorityDesk || 0) + 1;
+  }
   const pending = data.priority_queue;
   const timeScale = Number(data.world?.time_scale || 1);
   const deadlines = [
@@ -84,8 +88,8 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
   useDeadlineWatcher(simNowMs, timeScale, syncedAtMs, deadlines);
   const threats = data.catalogs?.threats ?? {};
   const npcs = data.catalogs?.npcs ?? {};
-  const scavMap = new Map<string, any>(data.roster.scavengers.map((s: any) => [s.id, s]));
-  const zoneMap = new Map<string, any>(data.zones.map((z: any) => [z.id, z]));
+  const scavMap = useMemo(() => new Map<string, any>(data.roster.scavengers.map((s: any) => [s.id, s])), [data.roster.scavengers]);
+  const zoneMap = useMemo(() => new Map<string, any>(data.zones.map((z: any) => [z.id, z])), [data.zones]);
   const [openBags, setOpenBags] = useState<Record<string, boolean>>({});
   const toggleBag = (id: string) => setOpenBags(prev => ({ ...prev, [id]: !prev[id] }));
 
@@ -1539,8 +1543,9 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
                       <button
                         key={act}
                         type="button"
-                        className={`dossier-choice-btn ${toneCls}`.trim()}
+                        className={`dossier-choice-btn ${toneCls} ${busyKey === reqKey ? 'is-pending' : ''}`.trim()}
                         disabled={disabled}
+                        aria-busy={busyKey === reqKey}
                         onClick={() =>
                           onAction(
                             reqKey,
@@ -1753,4 +1758,4 @@ export function PriorityDesk({ data, busyKey, onAction, onOpenJustice, onOpenDia
       })()}
     </aside>
   );
-}
+});

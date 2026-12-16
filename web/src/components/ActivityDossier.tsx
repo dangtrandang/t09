@@ -110,7 +110,7 @@ function scoreGearClient(g: any): number {
   return statScore + rarScore + (dur / maxDur) * 4;
 }
 
-export function ActivityDossier({
+export const ActivityDossier = React.memo(function ActivityDossier({
   data,
   activeTab,
   onSelectTab,
@@ -118,6 +118,10 @@ export function ActivityDossier({
   onAction,
   onOpenDialogue,
 }: ActivityDossierProps) {
+  if (typeof window !== 'undefined') {
+    const counts = ((window as any).__t09RenderCounts ??= {});
+    counts.ActivityDossier = (counts.ActivityDossier || 0) + 1;
+  }
   const res = data.station.resources;
   const scavengers: any[] = data.roster.scavengers ?? [];
   const livingScavengers = scavengers.filter(s => s.status !== 'DEAD' && s.status !== 'DISCHARGED' && Number(s.hp) > 0);
@@ -221,7 +225,7 @@ export function ActivityDossier({
   const suggestedResupply = computeSuggestedResupply(data, false);
   const urgentSuggested = computeSuggestedResupply(data, true);
   const activeResupplyPlan = urgentSuggested.items.length ? urgentSuggested : suggestedResupply;
-  const availableGear = allGear.filter(g => !g.is_equipped_by && Number(g.durability) > 0);
+  const availableGear = allGear.filter(g => !g.is_equipped_by && !g.corpse_beacon_id && Number(g.durability) > 0);
   const storyTapeCount = inventoryMap.get('story_tape') ?? 0;
   const mapFragmentCount = inventoryMap.get('map_fragment') ?? 0;
   const storyTapesSummary = data.story_tapes_summary ?? {
@@ -1475,14 +1479,15 @@ export function ActivityDossier({
                   ))}
               </div>
               {(() => {
-                const storedGear = allGear.filter((g) => !g.is_equipped_by);
+                const storedGear = allGear.filter((g) => !g.is_equipped_by && !g.corpse_beacon_id);
                 const equippedGearAll = allGear.filter((g) => Boolean(g.is_equipped_by));
                 const damagedEligible = allGear.filter((g) => {
+                  if (g.corpse_beacon_id) return false;
                   if (Number(g.durability) >= Number(g.max_durability)) return false;
                   const holder = g.is_equipped_by ? scavById.get(g.is_equipped_by) : null;
                   return !holder || holder.status === 'IDLE';
                 });
-                const damagedAll = allGear.filter((g) => Number(g.durability) < Number(g.max_durability));
+                const damagedAll = allGear.filter((g) => !g.corpse_beacon_id && Number(g.durability) < Number(g.max_durability));
                 const filteredGear =
                   gearFilter === 'stored'
                     ? storedGear
@@ -1497,8 +1502,9 @@ export function ActivityDossier({
                       <h4>Kho Trang bị ({allGear.length} món)</h4>
                       <button
                         type="button"
-                        className="btn btn-primary btn-sm"
+                        className={`btn btn-primary btn-sm ${busyKey === 'repair-all-gear' ? 'is-pending' : ''}`.trim()}
                         disabled={damagedEligible.length === 0 || repairKitCount < 1 || busyKey === 'repair-all-gear'}
+                        aria-busy={busyKey === 'repair-all-gear'}
                         title={
                           damagedEligible.length === 0
                             ? 'Không có trang bị hư hại nào đang ở Trạm.'
@@ -1541,6 +1547,7 @@ export function ActivityDossier({
                         {filteredGear.map((g) => {
                           const holder = g.is_equipped_by ? scavById.get(g.is_equipped_by) : null;
                           const holderAway = Boolean(holder && holder.status !== 'IDLE');
+                          const onCorpse = Boolean(g.corpse_beacon_id);
                           const needsRepair = Number(g.durability) < Number(g.max_durability);
                           const broken = Number(g.durability) <= 0;
                           const affixes = formatGearAffixes(g.affixes_json);
@@ -1549,8 +1556,8 @@ export function ActivityDossier({
                             <article className={`warehouse-gear-card ${broken ? 'is-broken' : ''}`} key={g.id}>
                               <div className="card-head">
                                 <strong>{localizeGearName(g.name)}</strong>
-                                <span className={`gear-loc-badge ${holder ? 'is-equipped' : 'is-stored'}`}>
-                                  {holder ? `Mang: ${holder.name}` : 'TRONG KHO'}
+                                <span className={`gear-loc-badge ${onCorpse ? 'is-broken' : holder ? 'is-equipped' : 'is-stored'}`}>
+                                  {onCorpse ? 'THẤT LẠC (TÍN HIỆU XÁC)' : holder ? `Mang: ${holder.name}` : 'TRONG KHO'}
                                 </span>
                               </div>
                               <div className="meta-line">
@@ -1565,8 +1572,9 @@ export function ActivityDossier({
                               {needsRepair && (
                                 <button
                                   type="button"
-                                  className="btn btn-sm"
-                                  disabled={holderAway || repairKitCount < 1 || busyKey === repairGearKey}
+                                  className={`btn btn-sm ${busyKey === repairGearKey ? 'is-pending' : ''}`.trim()}
+                                  disabled={onCorpse || holderAway || repairKitCount < 1 || busyKey === repairGearKey}
+                                  aria-busy={busyKey === repairGearKey}
                                   onClick={() =>
                                     onAction(
                                       repairGearKey,
@@ -1576,7 +1584,7 @@ export function ActivityDossier({
                                     )
                                   }
                                 >
-                                  {holderAway ? 'Đang ngoài thực địa' : `Sửa (+${repairGearGain})`}
+                                  {onCorpse ? 'Cần thu hồi xác' : holderAway ? 'Đang ngoài thực địa' : `Sửa (+${repairGearGain})`}
                                 </button>
                               )}
                             </article>
@@ -2993,4 +3001,4 @@ export function ActivityDossier({
       </div>
     </section>
   );
-}
+});

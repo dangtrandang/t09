@@ -297,7 +297,7 @@ export function rollInstancedGear(
   return { id, slot, name, rarity, durability: rDef.max_durability, max_durability: rDef.max_durability, affixes };
 }
 
-function getNegotiateCost(db: GameDatabase, worldId: string) {
+export function getNegotiateCost(db: GameDatabase, worldId: string) {
   const base = combat.tactics.NEGOTIATE?.costs?.roaming_raiders ?? { items: { canned_food: 1, clean_water: 1 }, power: 0 };
   const crowTrust = Number((db.db.prepare("SELECT trust_score FROM external_npcs WHERE world_id=? AND npc_id='red_crow'").get(worldId) as any)?.trust_score ?? 0);
   const itemsCost: Record<string, number> = { ...(base.items ?? {}) };
@@ -1242,10 +1242,11 @@ export function resolveEncounter(
 
     if (dead) {
       const gearIds = gear.map(g => g.id);
-      db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE world_id=? AND is_equipped_by=?').run(e.world_id, e.scavenger_id);
+      const beaconId = `beacon-${e.id}`;
+      db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL, corpse_beacon_id=? WHERE world_id=? AND is_equipped_by=?').run(beaconId, e.world_id, e.scavenger_id);
       db.db
         .prepare('INSERT INTO corpse_beacons(id,world_id,scavenger_id,scavenger_name,zone_id,gear_ids_json,created_at_utc_ms,active) VALUES(?,?,?,?,?,?,?,1)')
-        .run(`beacon-${e.id}`, e.world_id, e.scavenger_id, scav.name, e.zone_id, JSON.stringify(gearIds), nowUtcMs);
+        .run(beaconId, e.world_id, e.scavenger_id, scav.name, e.zone_id, JSON.stringify(gearIds), nowUtcMs);
       db.db
         .prepare("UPDATE expeditions SET phase='FAILED_DEAD',outcome_json=?,waiting_deadline_utc_ms=NULL,pending_event_json=NULL,remaining_trip_ms=0 WHERE id=?")
         .run(JSON.stringify(result), e.id);
@@ -1393,7 +1394,7 @@ export function claimExpedition(db: GameDatabase, expeditionId: string, nowUtcMs
     if (beacon) {
       const ids = parsed<string[]>(beacon.gear_ids_json, []);
       recovered_gear = ids.map(id => db.db.prepare('SELECT id,name,slot,durability,max_durability FROM gear_items WHERE id=? AND world_id=?').get(id, e.world_id)).filter(Boolean);
-      db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE world_id=? AND id IN (SELECT value FROM json_each(?))').run(e.world_id, JSON.stringify(ids));
+      db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL, corpse_beacon_id=NULL WHERE world_id=? AND (corpse_beacon_id=? OR (is_equipped_by IS NULL AND id IN (SELECT value FROM json_each(?))))').run(e.world_id, beacon.id, JSON.stringify(ids));
       db.db.prepare('UPDATE corpse_beacons SET active=0,recovered=1 WHERE id=?').run(beacon.id);
       journey_logs.splice(Math.max(1, journey_logs.length - 1), 0, {
         at: Math.max(dispatchedAt, Number(nowUtcMs) - 1),
@@ -1454,7 +1455,7 @@ export function recoverCorpseBeacon(db: GameDatabase, worldId: string, scavenger
     for (const id of ids) {
       const g = db.db.prepare('SELECT id,name,rarity FROM gear_items WHERE id=? AND world_id=?').get(id, worldId) as any;
       if (g) recoveredGearRows.push(g);
-      db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL WHERE id=? AND world_id=?').run(id, worldId);
+      db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL, corpse_beacon_id=NULL WHERE id=? AND world_id=? AND (corpse_beacon_id=? OR is_equipped_by IS NULL)').run(id, worldId, beacon.id);
     }
     db.db.prepare('UPDATE corpse_beacons SET active=0,recovered=1 WHERE id=?').run(beacon.id);
     if (recoveredGearRows.length > 0) {
