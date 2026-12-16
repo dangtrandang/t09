@@ -8186,3 +8186,56 @@ button[aria-busy="true"] {
   opacity: 0.78;
   cursor: progress;
 }
+
+/* M18B: Durability penalty, Salvage, Repair Priority & Dispatch Map Boost */
+.dur-warn-pill {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #9e2a2b;
+  background: rgba(158, 42, 43, 0.11);
+  border-radius: 2px;
+}
+
+.weakness-active-pill {
+  font-weight: 700;
+  color: #1f5332;
+}
+
+.repair-priority-btn.is-active {
+  border-color: var(--amber);
+  background: rgba(217, 138, 43, 0.16);
+  color: #7c4a08;
+  font-weight: 700;
+}
+
+.warehouse-gear-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.btn-salvage {
+  border-color: rgba(158, 42, 43, 0.35);
+  color: #8c2324;
+}
+
+.btn-salvage:hover:not(:disabled) {
+  background: rgba(158, 42, 43, 0.1);
+}
+
+.dispatch-map-boost-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: rgba(234, 226, 208, 0.55);
+  border-left: 3px solid var(--amber);
+  font-size: 12.5px;
+  cursor: pointer;
+}

@@ -31,12 +31,12 @@ export function runAutonomyForExpired(db:GameDatabase,nowUtcMs:number):any[]{con
    const exposure=event.threatExposure??{};
    const primary=event.threatId||Object.keys(exposure).sort((a,b)=>Number(exposure[b])-Number(exposure[a]))[0];
    const availableActions:AutonomyAction[]=['FIGHT','RETREAT'];
-   const negCost=primary==='roaming_raiders'?getNegotiateCost(db,e.world_id):null;
-   const basePower=Number((db.db.prepare('SELECT power FROM base_resources WHERE world_id=?').get(e.world_id) as any)?.power??0);
-   const canNegotiate=primary==='roaming_raiders'&&Boolean(negCost)&&Object.entries(negCost!.items??{}).every(([id,q])=>Number((db.db.prepare('SELECT quantity FROM inventory_items WHERE world_id=? AND item_id=?').get(e.world_id,id) as any)?.quantity??0)>=Number(q))&&(Number(negCost!.power??0)<=0||basePower>=Number(negCost!.power??0));
-   if(canNegotiate)availableActions.push('NEGOTIATE');
    const stagedBag:Array<{qty?:number}>=JSON.parse(e.staged_loot_json??'[]');
-   if(stagedBag.reduce((s,it)=>s+Number(it?.qty??0),0)>=1)availableActions.push('COUNTERMEASURE');
+   const bagLootQty=stagedBag.reduce((s,it)=>s+Number(it?.qty??0),0);
+   const negCost=primary==='roaming_raiders'?getNegotiateCost(db,e.world_id,bagLootQty):null;
+   const canNegotiate=primary==='roaming_raiders'&&Boolean(negCost?.available);
+   if(canNegotiate)availableActions.push('NEGOTIATE');
+   if(bagLootQty>=1)availableActions.push('COUNTERMEASURE');
    const directiveBias=JSON.parse(scav.directive_bias_json??'{}');
    let candidateActions:AutonomyAction[]=[...availableActions];
    let decision=scoreAutonomy({trait,hp:scav.hp,supplies,threat,directiveBias,rng:new DeterministicRng(e.seed),key:e.id,decisionCount:scav.autonomy_decision_count,availableActions:candidateActions});

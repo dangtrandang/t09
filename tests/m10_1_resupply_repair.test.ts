@@ -171,7 +171,7 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
     expect(repairAway.statusCode).toBe(400);
     expect(repairAway.json().message).toContain('ngoài hiện trường');
 
-    // Repair equipped gear on IDLE mechanic (scav-pragmatic, +25% repair_bonus_pct): 10 -> 25 (+15)
+    // Repair equipped gear on IDLE mechanic (scav-pragmatic, +25% repair_bonus_pct -> 56 pool, capped at missing 18): 10 -> 28
     const repairEquipped = await app.inject({
       method: 'POST',
       url: '/api/actions/station/repair-gear',
@@ -180,9 +180,9 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
     expect(repairEquipped.statusCode).toBe(200);
     expect(repairEquipped.json()).toMatchObject({
       gearId: 'gear-knife',
-      durability: 25,
+      durability: 28,
       max_durability: 28,
-      repaired: 15,
+      repaired: 18,
     });
 
     // Repair stored gear: 23 -> 28 (capped at 28)
@@ -209,6 +209,7 @@ describe('M10.1 station resupply anti-soft-lock & repair_kit gear durability', (
     expect(repairMax.json().message).toContain('tối đa');
 
     // Out of repair_kit -> rejected
+    db.db.prepare("UPDATE gear_items SET durability=20 WHERE id='gear-knife'").run();
     const repairNoKit = await app.inject({
       method: 'POST',
       url: '/api/actions/station/repair-gear',

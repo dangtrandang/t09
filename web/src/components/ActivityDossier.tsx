@@ -152,6 +152,7 @@ export const ActivityDossier = React.memo(function ActivityDossier({
   );
   const [highlightedBuildingId, setHighlightedBuildingId] = useState<string | null>(null);
   const [dispatchOpen, setDispatchOpen] = useState(false);
+  const [useMapBoost, setUseMapBoost] = useState(false);
   const [riskPreview, setRiskPreview] = useState<any | null>(null);
   const [riskError, setRiskError] = useState<string>('');
   const [equipSlotPicker, setEquipSlotPicker] = useState<'weapon' | 'helmet' | 'armor' | 'boots' | 'accessory' | null>(null);
@@ -198,7 +199,7 @@ export const ActivityDossier = React.memo(function ActivityDossier({
   );
   const itemName = (id: string) => itemCat[id]?.name || ITEM_FALLBACK_LABELS[id] || id;
   const radioLevel=Number((data.station.buildings??[]).find((b:any)=>b.building_id==='radio_station')?.level??0);
-  const zoneUnlockReasons=(zone:any)=>{const req=zone.unlock_requires??{};const reasons:string[]=[];const required=Number(req.radio_station_level??0);if(radioLevel<required)reasons.push(`Nâng Trạm Radio lên cấp ${required} (hiện cấp ${radioLevel}).`);const gate=req.require_item??req.consume_or_have_item;if(gate){const available=inventoryMap.get(gate.item_id)??0;if(available<Number(gate.qty))reasons.push(`Cần có ${gate.qty} ${itemName(gate.item_id)} trong kho (hiện có ${available}); không bị tiêu hao.`);}return reasons;};
+  const zoneUnlockReasons=(zone:any)=>{const req=zone.unlock_requires??{};const reasons:string[]=[];const required=Number(req.radio_station_level??0);if(radioLevel<required)reasons.push(`Nâng Trạm Radio lên cấp ${required} (hiện cấp ${radioLevel}).`);const gate=req.require_item??req.consume_or_have_item;if(gate){const decodedCount=Number(data.story_tapes_summary?.decoded_count??(data.story_tapes??[]).length);const available=Number(zone.unlock?.item_requirement?.available??(gate.item_id==='story_tape'?(inventoryMap.get('story_tape')??0)+decodedCount:gate.item_id==='filter_mask'?(inventoryMap.get('filter_mask')??0)+(inventoryMap.get('rad_suit')??0):(inventoryMap.get(gate.item_id)??0)));if(available<Number(gate.qty))reasons.push(`Cần có ${gate.qty} ${itemName(gate.item_id)}${gate.item_id==='story_tape'?' (hoặc đã giải mã)':gate.item_id==='filter_mask'?' (hoặc Bộ đồ chống xạ)':''} trong kho (hiện có ${available}).`);}return reasons;};
   const zoneDispatchReasons=(zone:any,scav:any)=>{const reasons=zoneUnlockReasons(zone);if(!scav)reasons.push('Cần có ít nhất một nhân sự còn sống và đang rảnh tại Trạm.');else{if(scav.status!=='IDLE')reasons.push('Nhân sự được chọn chưa sẵn sàng tại Trạm.');if(Number(scav.stamina)<Number(zone.stamina_cost))reasons.push(`Thể lực chưa đủ: cần ${zone.stamina_cost}, hiện có ${scav.stamina}.`);}return reasons;};
   const workbenchLevel = Number(
     (data.station.buildings ?? []).find((b: any) => b.building_id === 'workbench')?.level ?? 1
@@ -213,7 +214,14 @@ export const ActivityDossier = React.memo(function ActivityDossier({
       (inventoryMap.get(id) ?? 0) > 0
   );
   const repairKitCount = inventoryMap.get('repair_kit') ?? 0;
-  const repairGearGain = Number(itemCat['repair_kit']?.effects?.repair_gear_durability ?? 12);
+  const repairGearGain = Number(itemCat['repair_kit']?.effects?.repair_gear_durability ?? 45);
+  const workbenchDiscountPct = Number(data.station?.workbench_repair_discount_pct ?? 0);
+  const formatMaterialCost = (items: Record<string, number> | null | undefined) =>
+    Object.entries(items ?? {})
+      .map(([id, qty]) => `${itemName(id)} ×${qty}`)
+      .join(', ');
+  const canPayMaterials = (items: Record<string, number> | null | undefined) =>
+    Boolean(items) && Object.entries(items ?? {}).every(([id, qty]) => (inventoryMap.get(id) ?? 0) >= Number(qty));
   const resupplyEntries = [
     { itemId: 'clean_water', resourceKey: 'water', maxKey: 'water_max', stasisKey: 'water_stasis', resLabel: 'Nước', effectKey: 'base_water' },
     { itemId: 'canned_food', resourceKey: 'food', maxKey: 'food_max', stasisKey: 'food_stasis', resLabel: 'Lương thực', effectKey: 'base_food' },
@@ -450,6 +458,24 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                     <span className="status-tag is-ok chatted-today-tag">Đã tiếp chuyện hôm nay</span>
                   )}
                 </>
+              )}
+              {s.status !== 'DEAD' && s.status !== 'DISCHARGED' && (
+                <button
+                  type="button"
+                  className={`btn btn-sm repair-priority-btn ${Number(s.repair_priority) > 0 ? 'is-active' : ''}`}
+                  disabled={busyKey === `priority-${s.id}`}
+                  title="Đội Bảo trì & Bàn Chế Tạo sẽ ưu tiên bảo dưỡng trang bị của nhân sự này trước khi ở tại Trạm."
+                  onClick={() =>
+                    onAction(
+                      `priority-${s.id}`,
+                      '/api/actions/station/repair-priority',
+                      { scavengerId: s.id, priority: !Boolean(s.repair_priority) },
+                      `${Number(s.repair_priority) > 0 ? 'Đã tắt' : 'Đã bật'} ưu tiên bảo trì trang bị cho ${s.name}.`
+                    )
+                  }
+                >
+                  {Number(s.repair_priority) > 0 ? '★ Ưu tiên bảo trì' : '☆ Ưu tiên bảo trì'}
+                </button>
               )}
             </div>
 
@@ -737,6 +763,9 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                                       {broken ? 'HỎNG' : `${g.durability}/${g.max_durability}`}
                                     </span>
                                   </div>
+                                  {!broken && durPct < 25 && (
+                                    <span className="dur-warn-pill">Mòn &lt;25% · -25% chỉ số</span>
+                                  )}
                                   <div className="gear-dur-bar" aria-hidden="true">
                                     <span
                                       className={`gear-dur-fill ${durPct <= 25 ? 'is-low' : durPct <= 60 ? 'is-mid' : 'is-high'}`}
@@ -756,21 +785,42 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                               {g ? (
                                 <>
                                   {needsRepair && (
-                                    <button
-                                      type="button"
-                                      className="btn btn-sm"
-                                      disabled={isAway || repairKitCount < 1 || busyKey === repairGearKey}
-                                      onClick={() =>
-                                        onAction(
-                                          repairGearKey,
-                                          '/api/actions/station/repair-gear',
-                                          { gearId: g.id },
-                                          `Đã sửa ${localizeGearName(g.name)} (+${repairGearGain} độ bền).`
-                                        )
-                                      }
-                                    >
-                                      Sửa
-                                    </button>
+                                    <>
+                                      {!broken && g.direct_repair_cost?.items && (
+                                        <button
+                                          type="button"
+                                          className="btn btn-sm"
+                                          disabled={isAway || !canPayMaterials(g.direct_repair_cost.items) || busyKey === `direct-repair-${g.id}`}
+                                          title={`Sửa trực tiếp tại Bàn Chế Tạo (${workbenchDiscountPct > 0 ? `giảm ${workbenchDiscountPct}%` : 'giá gốc'}): ${formatMaterialCost(g.direct_repair_cost.items)}`}
+                                          onClick={() =>
+                                            onAction(
+                                              `direct-repair-${g.id}`,
+                                              '/api/actions/station/repair-gear-direct',
+                                              { gearId: g.id },
+                                              `Đã bảo dưỡng đầy độ bền ${localizeGearName(g.name)} tại xưởng.`
+                                            )
+                                          }
+                                        >
+                                          Sửa xưởng ({formatMaterialCost(g.direct_repair_cost.items)})
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        className="btn btn-sm"
+                                        disabled={isAway || repairKitCount < 1 || busyKey === repairGearKey}
+                                        title={`Dùng 1 Bộ đồ nghề (+${repairGearGain} điểm độ bền, tự san phần dư sang các món đang mặc bị mòn).`}
+                                        onClick={() =>
+                                          onAction(
+                                            repairGearKey,
+                                            '/api/actions/station/repair-gear',
+                                            { gearId: g.id },
+                                            `Đã dùng Bộ đồ nghề bảo dưỡng ${localizeGearName(g.name)} (+${repairGearGain}đ quỹ sửa).`
+                                          )
+                                        }
+                                      >
+                                        Đồ nghề
+                                      </button>
+                                    </>
                                   )}
                                   {matchingInWarehouse > 0 && !isAway && (
                                     <button type="button" className="btn btn-sm" onClick={() => setEquipSlotPicker(isPicking ? null : key)}>
@@ -1563,30 +1613,71 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                               <div className="meta-line">
                                 {GEAR_SLOT_LABELS[normalizeSlotKey(g.slot)] || g.slot} · {GEAR_RARITY_LABELS[g.rarity] || g.rarity} · Độ bền{' '}
                                 <strong className={broken ? 'cost-shortage' : ''}>{g.durability}/{g.max_durability}</strong>
+                                {!broken && Number(g.durability) / Math.max(1, Number(g.max_durability)) < 0.25 && (
+                                  <span className="dur-warn-pill"> · Mòn &lt;25% (-25% chỉ số)</span>
+                                )}
                               </div>
                               {affixes.length > 0 && (
                                 <div className="gear-affix-chips">
                                   {affixes.map((a, idx) => <span key={idx} className="affix-chip">{a}</span>)}
                                 </div>
                               )}
-                              {needsRepair && (
-                                <button
-                                  type="button"
-                                  className={`btn btn-sm ${busyKey === repairGearKey ? 'is-pending' : ''}`.trim()}
-                                  disabled={onCorpse || holderAway || repairKitCount < 1 || busyKey === repairGearKey}
-                                  aria-busy={busyKey === repairGearKey}
-                                  onClick={() =>
-                                    onAction(
-                                      repairGearKey,
-                                      '/api/actions/station/repair-gear',
-                                      { gearId: g.id },
-                                      `Đã sửa ${localizeGearName(g.name)} (+${repairGearGain} độ bền).`
-                                    )
-                                  }
-                                >
-                                  {onCorpse ? 'Cần thu hồi xác' : holderAway ? 'Đang ngoài thực địa' : `Sửa (+${repairGearGain})`}
-                                </button>
-                              )}
+                              <div className="inline-actions warehouse-gear-actions">
+                                {needsRepair && !broken && g.direct_repair_cost?.items && (
+                                  <button
+                                    type="button"
+                                    className={`btn btn-sm ${busyKey === `direct-repair-store-${g.id}` ? 'is-pending' : ''}`.trim()}
+                                    disabled={onCorpse || holderAway || !canPayMaterials(g.direct_repair_cost.items) || busyKey === `direct-repair-store-${g.id}`}
+                                    title={`Sửa đầy bằng vật liệu thô (${workbenchDiscountPct > 0 ? `giảm ${workbenchDiscountPct}%` : 'giá gốc'}): ${formatMaterialCost(g.direct_repair_cost.items)}`}
+                                    onClick={() =>
+                                      onAction(
+                                        `direct-repair-store-${g.id}`,
+                                        '/api/actions/station/repair-gear-direct',
+                                        { gearId: g.id },
+                                        `Đã sửa đầy ${localizeGearName(g.name)} tại Bàn Chế Tạo.`
+                                      )
+                                    }
+                                  >
+                                    {onCorpse ? 'Cần thu hồi xác' : holderAway ? 'Đang thực địa' : `Sửa xưởng (${formatMaterialCost(g.direct_repair_cost.items)})`}
+                                  </button>
+                                )}
+                                {needsRepair && (
+                                  <button
+                                    type="button"
+                                    className={`btn btn-sm ${busyKey === repairGearKey ? 'is-pending' : ''}`.trim()}
+                                    disabled={onCorpse || holderAway || repairKitCount < 1 || busyKey === repairGearKey}
+                                    aria-busy={busyKey === repairGearKey}
+                                    onClick={() =>
+                                      onAction(
+                                        repairGearKey,
+                                        '/api/actions/station/repair-gear',
+                                        { gearId: g.id },
+                                        `Đã dùng Bộ đồ nghề sửa ${localizeGearName(g.name)} (+${repairGearGain}đ quỹ sửa).`
+                                      )
+                                    }
+                                  >
+                                    {onCorpse ? 'Cần thu hồi xác' : holderAway ? 'Đang ngoài thực địa' : `Đồ nghề (+${repairGearGain}đ)`}
+                                  </button>
+                                )}
+                                {!holder && !onCorpse && (
+                                  <button
+                                    type="button"
+                                    className={`btn btn-sm btn-salvage ${busyKey === `salvage-${g.id}` ? 'is-pending' : ''}`.trim()}
+                                    disabled={busyKey === `salvage-${g.id}`}
+                                    title={`Tháo rã thu về: ${formatMaterialCost(g.salvage_yield)}`}
+                                    onClick={() =>
+                                      onAction(
+                                        `salvage-${g.id}`,
+                                        '/api/actions/station/salvage',
+                                        { gearId: g.id },
+                                        `Đã tháo rã ${localizeGearName(g.name)} thu về ${formatMaterialCost(g.salvage_yield)}.`
+                                      )
+                                    }
+                                  >
+                                    Tháo rã ({formatMaterialCost(g.salvage_yield)})
+                                  </button>
+                                )}
+                              </div>
                             </article>
                           );
                         })}
@@ -2492,6 +2583,19 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                       </div>
                     )}
 
+                    {mapFragmentCount > 0 && (
+                      <label className="dispatch-map-boost-toggle">
+                        <input
+                          type="checkbox"
+                          checked={useMapBoost}
+                          onChange={ev => setUseMapBoost(ev.target.checked)}
+                        />
+                        <span>
+                          Dùng 1 <strong>Mảnh bản đồ</strong> (đang có {mapFragmentCount}) · +15% cơ hội gặp Kho Bí Mật &amp; +10% loot
+                        </span>
+                      </label>
+                    )}
+
                     {selectedZoneReasons.length > 0 && (
                       <div className="dispatch-block-reasons">
                         <strong>{busyKey === 'dispatch' ? 'Đang gửi lệnh:' : 'Không thể cử đi:'}</strong>
@@ -2502,17 +2606,20 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                       type="button"
                       className="btn btn-primary"
                       disabled={!dispatchScavId || selectedZoneReasons.length > 0 || busyKey === 'dispatch'}
-                      onClick={() =>
-                        onAction(
+                      onClick={async () => {
+                        const usedBoost = useMapBoost && mapFragmentCount > 0;
+                        await onAction(
                           'dispatch',
                           '/api/actions/dispatch',
                           {
                             scavengerId: dispatchScavId,
                             zoneId: selectedZone.id,
+                            useMapBoost: usedBoost,
                           },
                           `Đã cử ${dispatchScav?.name || 'nhân sự'} xuất phát tới ${selectedZone.name}.`
-                        )
-                      }
+                        );
+                        setUseMapBoost(false);
+                      }}
                     >
                       {busyKey === 'dispatch' ? 'Đang gửi lệnh xuất phát...' : 'Cử đi thám hiểm'}
                     </button>

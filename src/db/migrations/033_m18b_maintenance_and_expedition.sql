@@ -1,0 +1,3 @@
+ALTER TABLE scavengers ADD COLUMN repair_priority INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE scavengers ADD COLUMN maintenance_dur_rem INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE expeditions ADD COLUMN map_boost_used INTEGER NOT NULL DEFAULT 0;

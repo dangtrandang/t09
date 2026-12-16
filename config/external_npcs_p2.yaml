@@ -60,6 +60,7 @@ npcs:
     offers:
       - { id: "minh_map", label: "Đổi 2 Cell pin -> 2 Mảnh bản đồ", give: { battery_cell: 2 }, receive: { map_fragment: 2 }, trust_gain: 5 }
       - { id: "minh_tape", label: "Đổi 4 Linh kiện điện tử -> 1 Băng ghi âm", give: { electronic_parts: 4 }, receive: { story_tape: 1 }, trust_gain: 7 }
+      - { id: "minh_salvage_map", label: "Đổi 2 Mảnh bản đồ -> 2 Linh kiện + 2 Phế liệu", give: { map_fragment: 2 }, receive: { electronic_parts: 2, scrap_metal: 2 }, trust_gain: 5 }
 
   co_vy_shipper:
     name: "Cô Vy Đưa Thư"

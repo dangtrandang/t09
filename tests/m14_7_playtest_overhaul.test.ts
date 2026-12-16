@@ -80,7 +80,7 @@ describe('M14.7 Playtest Overhaul: 5 gear slots, perk stats, lethal combat, drop
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.repairedCount).toBe(2);
-    expect(body.kitsUsed).toBeGreaterThanOrEqual(2);
+    expect(body.kitsUsed).toBe(1); // 56-pt Mechanic smart pool repairs both knife (18) and radio (16) = 34 <= 56
 
     const coat = db.db.prepare("SELECT durability FROM gear_items WHERE id='gear-coat'").get() as any;
     expect(coat.durability).toBe(14); // untouched while away
@@ -104,12 +104,21 @@ describe('M14.7 Playtest Overhaul: 5 gear slots, perk stats, lethal combat, drop
       .run(JSON.stringify({ kind: 'COMBAT', threatId: 'roaming_raiders', enemyRank: 'ELITE' }), START + 60_000, exp.expeditionId);
 
     const fight = resolveEncounter(db, exp.expeditionId, 'FIGHT', START + 120_000, false);
-    // Tier 4 raiders hit hard enough to kill a reckless 40-HP unarmored courier
+    // Tier 4 raiders hit hard enough to kill a reckless 40-HP unarmored courier (dead trips award 0 bonus victory loot)
     expect(Math.abs(fight.result.hpDelta)).toBeGreaterThanOrEqual(40);
     expect(fight.phase).toBe('FAILED_DEAD');
     expect(fight.result.gearWear).toBeGreaterThanOrEqual(8);
-    // Raiders drop real salvage/food/battery resources on FIGHT
-    const dropIds = fight.result.bonusLoot.map((b: any) => b.item_id);
+    expect(fight.result.bonusLoot).toEqual([]);
+
+    // Healthy high-power scavenger defeating ELITE roaming_raiders DOES receive Raider salvage/food drops
+    db.db.prepare("UPDATE scavengers SET status='IDLE', hp=250, max_hp=250, stamina=100, base_combat_power=120 WHERE id='scav-pragmatic'").run();
+    const expWin = dispatchExpedition(db, 'station-09', 'scav-pragmatic', 'research_lab', START + 200_000);
+    db.db
+      .prepare("UPDATE expeditions SET phase='WAITING_ORDER', pending_event_json=?, paused_at_utc_ms=? WHERE id=?")
+      .run(JSON.stringify({ kind: 'COMBAT', threatId: 'roaming_raiders', enemyRank: 'ELITE' }), START + 260_000, expWin.expeditionId);
+    const winFight = resolveEncounter(db, expWin.expeditionId, 'FIGHT', START + 300_000, false);
+    expect(winFight.result.fightOutcome).toBe('VICTORY');
+    const dropIds = winFight.result.bonusLoot.map((b: any) => b.item_id);
     expect(dropIds).toContain('scrap_metal');
     expect(dropIds).toContain('canned_food');
   });

@@ -127,7 +127,8 @@ describe('M15 Command Core World Tier 1-10, 1:3 Ratio, Fog-of-War Bestiary & 3-L
     expect(found.encounters_count).toBe(1);
     expect(found.defeats_count).toBe(0);
 
-    // Defeating via FIGHT increments defeats_count
+    // Defeating via FIGHT increments defeats_count (ensure sufficient power to win the bout)
+    db.db.prepare("UPDATE scavengers SET base_combat_power=60, hp=150 WHERE id='scav-pragmatic'").run();
     resolveEncounter(db, d.expeditionId, 'FIGHT', Number(paused.paused_at_utc_ms) + 1000);
     const b2 = getBestiaryState(db, 'station-09');
     const afterFight = b2.entries.find((e) => e.id === pending.speciesId)!;

@@ -814,12 +814,20 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
     expect(scavAfter.hp).toBe(scavBefore.hp - 12);
     expect(scavAfter.radiation).toBe(scavBefore.radiation + 8);
 
-    const gearAfter = Number((db.db.prepare('SELECT COUNT(*) n FROM gear_items WHERE world_id=?').get(worldId) as any).n);
-    expect(gearAfter).toBe(gearBefore + 1);
+    const gearStagedBeforeClaim = Number((db.db.prepare('SELECT COUNT(*) n FROM gear_items WHERE world_id=?').get(worldId) as any).n);
+    // Active expedition stages Blind Vault gear in expedition backpack until safe return (M18B)
+    expect(gearStagedBeforeClaim).toBe(gearBefore);
 
-    const expAfter = db.db.prepare('SELECT phase,pending_event_json FROM expeditions WHERE id=?').get(disp.expeditionId) as any;
+    const expAfter = db.db.prepare('SELECT phase,pending_event_json,staged_gear_json,eta_return_utc_ms FROM expeditions WHERE id=?').get(disp.expeditionId) as any;
     expect(expAfter.phase).toBe('RETURNING');
     expect(expAfter.pending_event_json).toBeNull();
+    expect(JSON.parse(expAfter.staged_gear_json).length).toBe(1);
+
+    // Complete trip & claim -> Blind Vault gear deposits to warehouse safely
+    advanceExpedition(db, disp.expeditionId, Number(expAfter.eta_return_utc_ms) + 1);
+    claimExpedition(db, disp.expeditionId, Number(expAfter.eta_return_utc_ms) + 2);
+    const gearAfter = Number((db.db.prepare('SELECT COUNT(*) n FROM gear_items WHERE world_id=?').get(worldId) as any).n);
+    expect(gearAfter).toBe(gearBefore + 1);
 
     // Admin world-feeds endpoint saves settings cleanly
     const feedsRes = await app.inject({

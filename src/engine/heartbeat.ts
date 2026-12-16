@@ -46,7 +46,7 @@ export function recomputeStasis(state:{water:number;food:number;power:number;wat
 }
 export function getActionLocks(s:Pick<HeartbeatResult,'water_stasis'|'food_stasis'|'power_stasis'>):string[] {
  const locks:string[]=[];
- if(s.water_stasis) locks.push('water_consuming_production');
+ if(s.water_stasis) locks.push('water_consuming_production','water_consuming_recovery');
  if(s.power_stasis) locks.push('power_consuming_buildings','building_upgrade','building_expansion','crafting','radio_scan');
  return locks;
 }
@@ -153,7 +153,7 @@ export function applyHeartbeat(database:GameDatabase,worldId:string,nowUtcMs:num
    const hpLoss=(water===0?5:0)+(food===0?5:0);
    const stamLoss=(water===0?8:0)+(food===0?8:0);
    const moraleLoss=(water===0?6:0)+(food===0?6:0);
-   database.db.prepare("UPDATE scavengers SET hp=MAX(15,hp-?),stamina=MAX(10,stamina-?),morale=MAX(5,morale-?),updated_at_utc_ms=? WHERE world_id=? AND status='IDLE' AND hp>0").run(hpLoss,stamLoss,moraleLoss,nowUtcMs,worldId);
+   database.db.prepare("UPDATE scavengers SET hp=MAX(15,hp-?),stamina=MAX(10,stamina-?),morale=MAX(5,morale-?),updated_at_utc_ms=? WHERE world_id=? AND status IN ('IDLE','ON_EXPEDITION') AND hp>0").run(hpLoss,stamLoss,moraleLoss,nowUtcMs,worldId);
    recordPerceptionDecision(database,worldId,'STARVATION_DAY',{detail:zeroLabels.join(' & ')},nowUtcMs);
   }
   if(unrestDelta!==0){

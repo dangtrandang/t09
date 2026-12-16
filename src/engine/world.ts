@@ -10,7 +10,7 @@ import { getResidentRoleBonuses, runDailyResidentTick } from './residents.js';
 import { evaluateAndTriggerInternalConflict } from './conflicts.js';
 import { expireOverdueCrimeCases, generateCrimeCase } from './investigation.js';
 import { computeStationIdentity } from './identity.js';
-import { rollInstancedGear } from './expedition.js';
+import { recordFieldDeathConsequences, rollInstancedGear } from './expedition.js';
 import {
   getInventoryQty,
   getResourceSnapshot,
@@ -246,11 +246,12 @@ export function tradeWithNpc(db: GameDatabase, worldId: string, npcId: string, o
   });
 }
 
-export function discoverBlindVault(db: GameDatabase, worldId: string, expeditionId: string, zoneTier: number, nowUtcMs: number): any {
+export function discoverBlindVault(db: GameDatabase, worldId: string, expeditionId: string, zoneTier: number, nowUtcMs: number, mapBoost = false): any {
   return db.transaction(() => {
     const rng = new DeterministicRng(seedOf(db, worldId));
     const radio = Number((db.db.prepare("SELECT level FROM buildings WHERE world_id=? AND building_id='radio_station'").get(worldId) as any)?.level ?? 1);
-    const chance = Math.min(vaultConfig.discovery.max_chance, Math.max(vaultConfig.discovery.min_chance, vaultConfig.discovery.base_chance + (radio - 1) * 0.05));
+    const baseChance = Math.min(vaultConfig.discovery.max_chance, Math.max(vaultConfig.discovery.min_chance, vaultConfig.discovery.base_chance + (radio - 1) * 0.05));
+    const chance = Math.min(vaultConfig.discovery.max_chance + (mapBoost ? 0.15 : 0), baseChance + (mapBoost ? 0.15 : 0));
     if (rng.next('blind-vault-discovery', expeditionId, 0) > chance) return null;
 
     // 1) Prefer pre-seeded SEALED vault entry matching this tier
@@ -301,63 +302,14 @@ export function claimBlindVault(db: GameDatabase, worldId: string, entryId: stri
     const outcome = choice.outcome ?? {};
     const items = (outcome.items ?? {}) as Record<string, number>;
     const vaultGained: SupplyEntryDelta[] = [];
-    for (const [item, qty] of Object.entries(items)) {
-      if (!itemIds.has(item)) throw new Error(`Invalid vault item ${item}`);
-      if (qty > 0) {
-        const before = getInventoryQty(db, worldId, item);
-        db.db
-          .prepare('INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,?,?) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=quantity+excluded.quantity')
-          .run(worldId, item, qty);
-        vaultGained.push(makeItemDelta(item, qty, before, before + qty));
-      }
-    }
 
-    const hpDelta = Number(outcome.hp_delta ?? 0);
-    const radiationDelta = Number(outcome.radiation_delta ?? 0);
-    let appliedHpDelta = 0;
-    let appliedRadDelta = 0;
-    let resumedExpeditionId: string | null = null;
-
-    if (row.discovered_in_exp_id) {
-      const exp = db.db.prepare('SELECT * FROM expeditions WHERE id=? AND world_id=?').get(row.discovered_in_exp_id, worldId) as any;
-      if (exp) {
-        const scav = db.db.prepare('SELECT * FROM scavengers WHERE id=? AND world_id=?').get(exp.scavenger_id, worldId) as any;
-        if (scav && scav.status !== 'DEAD' && Number(scav.hp) > 0) {
-          const maxHp = Math.max(1, Number(scav.max_hp ?? 100));
-          // Realchill: Vault choices never instakill (clamp at 1 HP minimum)
-          const nextHp = Math.max(1, Math.min(maxHp, Number(scav.hp) + hpDelta));
-          const nextRad = Math.max(0, Math.min(100, Number(scav.radiation ?? 0) + radiationDelta));
-          appliedHpDelta = nextHp - Number(scav.hp);
-          appliedRadDelta = nextRad - Number(scav.radiation ?? 0);
-          const injury = nextHp <= 15 ? 'CRITICAL_INJURY' : nextHp <= 30 ? 'INJURED' : 'NONE';
-          db.db
-            .prepare('UPDATE scavengers SET hp=?,radiation=?,injury_state=?,updated_at_utc_ms=? WHERE id=?')
-            .run(nextHp, nextRad, injury, nowUtcMs, scav.id);
-        }
-
-        const pending = (() => {
-          try { return exp.pending_event_json ? JSON.parse(exp.pending_event_json) : {}; } catch { return {}; }
-        })();
-        if (exp.phase === 'WAITING_ORDER' && pending.kind === 'BLIND_VAULT' && pending.entryId === entryId) {
-          const waited = Math.max(0, nowUtcMs - Number(exp.paused_at_utc_ms ?? nowUtcMs));
-          const remaining = Math.max(0, Number(exp.remaining_trip_ms) || Math.round(Number(exp.total_duration_ms) * 0.3));
-          const nextStarted = Number(exp.started_at_utc_ms) + waited;
-          const nextEta = nowUtcMs + remaining;
-          const prevLog = (() => {
-            try { return JSON.parse(exp.log_json || '[]'); } catch { return []; }
-          })();
-          const nextLog = [
-            ...prevLog,
-            { at: nowUtcMs, type: 'VAULT_RESOLVED', entryId, choiceId, label: choice.label },
-            { at: nowUtcMs, type: 'PHASE', phase: 'RETURNING' },
-          ];
-          db.db
-            .prepare("UPDATE expeditions SET phase='RETURNING',started_at_utc_ms=?,eta_return_utc_ms=?,remaining_trip_ms=?,paused_at_utc_ms=NULL,waiting_deadline_utc_ms=NULL,pending_event_json=NULL,log_json=? WHERE id=?")
-            .run(nextStarted, nextEta, remaining, JSON.stringify(nextLog), exp.id);
-          resumedExpeditionId = exp.id;
-        }
-      }
-    }
+    const exp = row.discovered_in_exp_id
+      ? (db.db.prepare('SELECT * FROM expeditions WHERE id=? AND world_id=?').get(row.discovered_in_exp_id, worldId) as any)
+      : null;
+    const pending = (() => {
+      try { return exp?.pending_event_json ? JSON.parse(exp.pending_event_json) : {}; } catch { return {}; }
+    })();
+    const isActiveFieldVault = Boolean(exp && exp.phase === 'WAITING_ORDER' && pending.kind === 'BLIND_VAULT' && pending.entryId === entryId);
 
     let gainedGear: any = null;
     if (outcome.gear_bonus_rarity) {
@@ -365,21 +317,119 @@ export function claimBlindVault(db: GameDatabase, worldId: string, entryId: stri
       const validRarity = ['common', 'uncommon', 'rare', 'epic'].includes(normalized) ? normalized : 'uncommon';
       const rng = new DeterministicRng(seedOf(db, worldId));
       gainedGear = rollInstancedGear(rng, `${entryId}:${choiceId}`, Number(row.max_tier || 2), validRarity);
+    }
+
+    const hpDelta = Number(outcome.hp_delta ?? 0);
+    const radiationDelta = Number(outcome.radiation_delta ?? 0);
+    let appliedHpDelta = 0;
+    let appliedRadDelta = 0;
+    let resumedExpeditionId: string | null = null;
+    let diedInVault = false;
+
+    if (exp) {
+      const scav = db.db.prepare('SELECT * FROM scavengers WHERE id=? AND world_id=?').get(exp.scavenger_id, worldId) as any;
+      if (scav && scav.status !== 'DEAD' && Number(scav.hp) > 0) {
+        const maxHp = Math.max(1, Number(scav.max_hp ?? 100));
+        const nextRad = Math.max(0, Math.min(100, Number(scav.radiation ?? 0) + radiationDelta));
+        const radHpCapPct = nextRad >= 90 ? 30 : nextRad >= 60 ? 20 : 0;
+        const effectiveMaxHp = Math.max(15, Math.round(maxHp * (1 - radHpCapPct / 100)));
+        const nextHp = isActiveFieldVault
+          ? Math.max(0, Math.min(effectiveMaxHp, Number(scav.hp) + hpDelta))
+          : Math.max(1, Math.min(effectiveMaxHp, Number(scav.hp) + hpDelta));
+        appliedHpDelta = nextHp - Number(scav.hp);
+        appliedRadDelta = nextRad - Number(scav.radiation ?? 0);
+        const injury = nextHp <= 0 ? 'DEAD' : nextHp <= 15 ? 'CRITICAL_INJURY' : nextHp <= 30 ? 'INJURED' : 'NONE';
+        diedInVault = nextHp <= 0;
+        db.db
+          .prepare('UPDATE scavengers SET hp=?,radiation=?,status=?,injury_state=?,updated_at_utc_ms=? WHERE id=?')
+          .run(nextHp, nextRad, diedInVault ? 'DEAD' : scav.status, injury, nowUtcMs, scav.id);
+
+        if (diedInVault && isActiveFieldVault) {
+          const equippedGear = db.db.prepare('SELECT id FROM gear_items WHERE world_id=? AND is_equipped_by=?').all(worldId, scav.id) as any[];
+          const gearIds = equippedGear.map((g: any) => g.id);
+          const beaconId = `beacon-${exp.id}`;
+          db.db.prepare('UPDATE gear_items SET is_equipped_by=NULL, corpse_beacon_id=? WHERE world_id=? AND is_equipped_by=?').run(beaconId, worldId, scav.id);
+          db.db
+            .prepare('INSERT INTO corpse_beacons(id,world_id,scavenger_id,scavenger_name,zone_id,gear_ids_json,created_at_utc_ms,active) VALUES(?,?,?,?,?,?,?,1)')
+            .run(beaconId, worldId, scav.id, scav.name, exp.zone_id, JSON.stringify(gearIds), nowUtcMs);
+          db.db
+            .prepare("UPDATE expeditions SET phase='FAILED_DEAD',outcome_json=?,waiting_deadline_utc_ms=NULL,pending_event_json=NULL,remaining_trip_ms=0 WHERE id=?")
+            .run(JSON.stringify({ action: 'BLIND_VAULT', entryId, choiceId, hpDelta: appliedHpDelta, radiationDelta: appliedRadDelta }), exp.id);
+          recordFieldDeathConsequences(db, worldId, scav, nowUtcMs);
+        }
+      }
+    }
+
+    if (!diedInVault && isActiveFieldVault) {
+      // M18B: Stage Blind Vault items & gear into the field backpack — delivered when the Scavenger safely returns
+      const prevLoot: Array<{ item_id: string; qty: number; source?: string }> = (() => {
+        try { return JSON.parse(exp.staged_loot_json || '[]'); } catch { return []; }
+      })();
+      const lootMap = new Map<string, { item_id: string; qty: number; source?: string }>();
+      for (const e of prevLoot) {
+        if (!e?.item_id || Number(e.qty) <= 0) continue;
+        const prev = lootMap.get(e.item_id);
+        if (prev) prev.qty += Number(e.qty);
+        else lootMap.set(e.item_id, { item_id: e.item_id, qty: Number(e.qty), ...(e.source ? { source: e.source } : {}) });
+      }
+      for (const [item, qty] of Object.entries(items)) {
+        if (!itemIds.has(item)) throw new Error(`Invalid vault item ${item}`);
+        if (qty > 0) {
+          const prev = lootMap.get(item);
+          if (prev) prev.qty += Number(qty);
+          else lootMap.set(item, { item_id: item, qty: Number(qty), source: 'blind_vault' });
+        }
+      }
+      const nextStagedLoot = [...lootMap.values()];
+      const prevStagedGear: any[] = (() => {
+        try { return JSON.parse(exp.staged_gear_json || '[]'); } catch { return []; }
+      })();
+      const nextStagedGear = gainedGear ? [...prevStagedGear, gainedGear] : prevStagedGear;
+
+      const waited = Math.max(0, nowUtcMs - Number(exp.paused_at_utc_ms ?? nowUtcMs));
+      const remaining = Math.max(0, Number(exp.remaining_trip_ms) || Math.round(Number(exp.total_duration_ms) * 0.3));
+      const nextStarted = Number(exp.started_at_utc_ms) + waited;
+      const nextEta = nowUtcMs + remaining;
+      const prevLog = (() => {
+        try { return JSON.parse(exp.log_json || '[]'); } catch { return []; }
+      })();
+      const nextLog = [
+        ...prevLog,
+        { at: nowUtcMs, type: 'VAULT_RESOLVED', entryId, choiceId, label: choice.label },
+        { at: nowUtcMs, type: 'PHASE', phase: 'RETURNING' },
+      ];
       db.db
-        .prepare('INSERT OR IGNORE INTO gear_items(id,world_id,slot,name,rarity,durability,max_durability,affixes_json) VALUES(?,?,?,?,?,?,?,?)')
-        .run(gainedGear.id, worldId, gainedGear.slot, gainedGear.name, gainedGear.rarity, gainedGear.durability, gainedGear.max_durability, JSON.stringify(gainedGear.affixes ?? {}));
-      vaultGained.push(makeGearDelta(gainedGear));
+        .prepare("UPDATE expeditions SET phase='RETURNING',started_at_utc_ms=?,eta_return_utc_ms=?,remaining_trip_ms=?,paused_at_utc_ms=NULL,waiting_deadline_utc_ms=NULL,pending_event_json=NULL,staged_loot_json=?,staged_gear_json=?,log_json=? WHERE id=?")
+        .run(nextStarted, nextEta, remaining, JSON.stringify(nextStagedLoot), JSON.stringify(nextStagedGear), JSON.stringify(nextLog), exp.id);
+      resumedExpeditionId = exp.id;
+    } else if (!diedInVault) {
+      for (const [item, qty] of Object.entries(items)) {
+        if (!itemIds.has(item)) throw new Error(`Invalid vault item ${item}`);
+        if (qty > 0) {
+          const before = getInventoryQty(db, worldId, item);
+          db.db
+            .prepare('INSERT INTO inventory_items(world_id,item_id,quantity) VALUES(?,?,?) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=quantity+excluded.quantity')
+            .run(worldId, item, qty);
+          vaultGained.push(makeItemDelta(item, qty, before, before + qty));
+        }
+      }
+      if (gainedGear) {
+        db.db
+          .prepare('INSERT OR IGNORE INTO gear_items(id,world_id,slot,name,rarity,durability,max_durability,affixes_json) VALUES(?,?,?,?,?,?,?,?)')
+          .run(gainedGear.id, worldId, gainedGear.slot, gainedGear.name, gainedGear.rarity, gainedGear.durability, gainedGear.max_durability, JSON.stringify(gainedGear.affixes ?? {}));
+        vaultGained.push(makeGearDelta(gainedGear));
+      }
+      recordSupplyLedger(db, {
+        worldId,
+        simTimestamp: nowUtcMs,
+        sourceType: 'VAULT',
+        sourceId: entryId,
+        sourceTitle: `Kho bí mật · ${choice.label}`,
+        gained: vaultGained,
+      });
     }
 
     db.db.prepare("UPDATE blind_vault_entries SET status='CLAIMED',resolved_at_utc_ms=? WHERE id=?").run(nowUtcMs, entryId);
-    recordSupplyLedger(db, {
-      worldId,
-      simTimestamp: nowUtcMs,
-      sourceType: 'VAULT',
-      sourceId: entryId,
-      sourceTitle: `Kho bí mật · ${choice.label}`,
-      gained: vaultGained,
-    });
     log(
       db,
       worldId,
@@ -387,9 +437,9 @@ export function claimBlindVault(db: GameDatabase, worldId: string, entryId: stri
       nowUtcMs,
       `Claimed vault ${entryId}`,
       { entryId, choiceId, label: choice.label },
-      { items, hpDelta: appliedHpDelta, radiationDelta: appliedRadDelta, gainedGear, resumedExpeditionId }
+      { items, hpDelta: appliedHpDelta, radiationDelta: appliedRadDelta, gainedGear, resumedExpeditionId, stagedInBackpack: isActiveFieldVault && !diedInVault, diedInVault }
     );
-    return { entryId, choiceId, items, hpDelta: appliedHpDelta, radiationDelta: appliedRadDelta, gainedGear, resumedExpeditionId };
+    return { entryId, choiceId, items, hpDelta: appliedHpDelta, radiationDelta: appliedRadDelta, gainedGear, resumedExpeditionId, stagedInBackpack: isActiveFieldVault && !diedInVault, diedInVault };
   });
 }
 

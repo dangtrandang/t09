@@ -83,14 +83,15 @@ describe('M12 Scavenger R/SR/SSR diversity, background perks, Awakening & balanc
     const healed = healScavenger(db, 'station-09', 'scav-cautious', 'herbal_medkit', START + 5);
     expect(healed.hp).toBe(77); // 30 + round(30 * 1.55) = 77
 
-    // Mechanic (scav-pragmatic) spends 3 water on rest (not 2) and boosts repair_kit +25% (12 -> 15)
+    // Mechanic (scav-pragmatic) spends 3 water on rest and boosts repair_kit +25% (45 -> 56, capped to missing 18)
     db.db.prepare("UPDATE scavengers SET stamina=40 WHERE id='scav-pragmatic'").run();
     const restRes = restScavenger(db, 'station-09', 'scav-pragmatic', START + 6);
     expect(restRes.cost.water).toBe(3);
 
     db.db.prepare("UPDATE gear_items SET durability=10 WHERE id='gear-knife'").run();
     const repRes = repairGear(db, 'station-09', 'gear-knife', START + 7);
-    expect(repRes.repaired).toBe(15); // 12 * 1.25 = 15
+    expect(repRes.repaired).toBe(18);
+    expect(repRes.poolBudget).toBe(56);
   });
 
   it('awakens a Scavenger with mutant_crystal, boosting max stats, power and unlocking a perk', async () => {
@@ -162,13 +163,14 @@ describe('M12 Scavenger R/SR/SSR diversity, background perks, Awakening & balanc
     const expRowAfterRetreat = db.db.prepare('SELECT remaining_trip_ms FROM expeditions WHERE id=?').get(retExp.expeditionId) as any;
     expect(Number(expRowAfterRetreat.remaining_trip_ms)).toBe(retExp.remaining); // no 50% shortcut
 
-    // 4) NEGOTIATE vs roaming_raiders -> spends canned_food + clean_water, increases red_crow trust (+3), lowers raider pressure (-8)
+    // 4) NEGOTIATE vs roaming_raiders -> spends backpack tribute (NOT station warehouse), increases red_crow trust (+3), lowers raider pressure (-8)
     db.db.prepare("INSERT INTO threat_states(world_id,threat_system,pressure,state,updated_at_utc_ms) VALUES('station-09','roaming_raiders',20,'BUILDING_PRESSURE',?) ON CONFLICT(world_id,threat_system) DO UPDATE SET pressure=20").run(START);
     const crowBefore = Number((db.db.prepare("SELECT trust_score FROM external_npcs WHERE world_id='station-09' AND npc_id='red_crow'").get() as any).trust_score);
     const negExp = forceEncounter('station-09', 'scav-loyal', 'abandoned_market', 'roaming_raiders', START + 20_000);
+    db.db.prepare("UPDATE expeditions SET staged_loot_json=? WHERE id=?").run(JSON.stringify([{ item_id: 'scrap_metal', qty: 3, source: 'zone_loot' }]), negExp.expeditionId);
     const negRes = resolveEncounter(db, negExp.expeditionId, 'NEGOTIATE', negExp.encounterAt + 1000);
     expect(negRes.result.hpDelta).toBe(0);
-    expect(negRes.result.itemsSpent).toEqual({ canned_food: 1, clean_water: 1 });
+    expect(negRes.result.itemsSpent).toEqual({ scrap_metal: 1 });
     const crowAfter = Number((db.db.prepare("SELECT trust_score FROM external_npcs WHERE world_id='station-09' AND npc_id='red_crow'").get() as any).trust_score);
     expect(crowAfter).toBe(crowBefore + 3);
     const raiderPressure = Number((db.db.prepare("SELECT pressure FROM threat_states WHERE world_id='station-09' AND threat_system='roaming_raiders'").get() as any).pressure);

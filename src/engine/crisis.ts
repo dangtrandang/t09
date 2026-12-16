@@ -115,8 +115,8 @@ export function getBaseDefensePreview(database:GameDatabase,worldId:string){
  const minHp=Number(combatConfig.defender_min_eligible_hp??31);
  const idleScavs=database.db.prepare("SELECT id,name,hp,max_hp,base_combat_power FROM scavengers WHERE world_id=? AND status='IDLE' AND hp>=?").all(worldId,minHp) as any[];
  const defenders:EligibleDefender[]=idleScavs.map(s=>{
-  const gears=database.db.prepare('SELECT id,affixes_json FROM gear_items WHERE world_id=? AND is_equipped_by=? AND durability>0').all(worldId,s.id) as any[];
-  const gearCombatPower=gears.reduce((sum,g)=>{try{return sum+Number(JSON.parse(g.affixes_json||'{}').combat_power??0);}catch{return sum;}},0);
+  const gears=database.db.prepare('SELECT id,durability,max_durability,affixes_json FROM gear_items WHERE world_id=? AND is_equipped_by=? AND durability>0').all(worldId,s.id) as any[];
+  const gearCombatPower=gears.reduce((sum,g)=>{try{const val=Number(JSON.parse(g.affixes_json||'{}').combat_power??0);const ratio=Number(g.durability??0)/Math.max(1,Number(g.max_durability??1));return sum+(ratio<0.25?Math.round(val*0.75):val);}catch{return sum;}},0);
   return {id:s.id,name:s.name,hp:Number(s.hp),maxHp:Number(s.max_hp??100),baseCombatPower:Number(s.base_combat_power??20),gearCombatPower,equippedGearIds:gears.map(g=>g.id)};
  });
  const bonuses=getResidentRoleBonuses(database,worldId);
@@ -182,7 +182,10 @@ export function resolveCrisis(database:GameDatabase,worldId:string,crisisId:stri
     database.db.prepare('UPDATE scavengers SET hp=?,updated_at_utc_ms=? WHERE id=?').run(impact.hpAfter,nowUtcMs,impact.scavengerId);
    }
    if(impact.gearWear>0){
-    database.db.prepare('UPDATE gear_items SET durability=MAX(0,durability-?) WHERE world_id=? AND is_equipped_by=? AND durability>0').run(impact.gearWear,worldId,impact.scavengerId);
+    const eqGears=database.db.prepare('SELECT id,affixes_json FROM gear_items WHERE world_id=? AND is_equipped_by=? AND durability>0').all(worldId,impact.scavengerId) as any[];
+    const durSave=eqGears.reduce((n,g)=>{try{return n+Number(JSON.parse(g.affixes_json||'{}').durability_save??0);}catch{return n;}},0);
+    const actualWear=Math.max(1,Math.round(impact.gearWear*(1-Math.min(75,durSave)/100)));
+    database.db.prepare('UPDATE gear_items SET durability=MAX(0,durability-?) WHERE world_id=? AND is_equipped_by=? AND durability>0').run(actualWear,worldId,impact.scavengerId);
    }
   }
   let injuredResidentName:string|null=null;

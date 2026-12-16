@@ -313,7 +313,8 @@ export type PerceptionDecisionKey =
   | 'ULTIMATUM_CRACKDOWN_SUCCESS'
   | 'ULTIMATUM_CRACKDOWN_FAILED'
   | 'STARVATION_DAY'
-  | 'RESIDENT_PARDONED';
+  | 'RESIDENT_PARDONED'
+  | 'SCAVENGER_DEATH';
 
 export function recordPerceptionDecision(
   db: GameDatabase,
@@ -608,6 +609,26 @@ export function recordPerceptionDecision(
           },
           EXTERNAL: {
             rumor: `Cựu Scavenger ${name} rời Trạm 09 kể về cách dùng người thực dụng của Trạm trưởng.`,
+          },
+        },
+        nowUtcMs,
+      );
+      return;
+
+    case 'SCAVENGER_DEATH':
+      applyPerceptionDeltas(
+        db,
+        worldId,
+        {
+          RESIDENTS: {
+            trust: -4,
+            fear: 5,
+            memory: `${name} đã hy sinh ngoài thực địa — không khí boong-ke nặng nề.`,
+          },
+          SCAVENGERS: {
+            trust: -6,
+            fear: 8,
+            memory: `Đồng đội ${name} không trở về từ chuyến thám hiểm.`,
           },
         },
         nowUtcMs,

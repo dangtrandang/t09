@@ -45,43 +45,48 @@ function sample(seed: string, index: number, action: AutonomyAction, zoneTier: n
     hpLost = Math.max(8, Math.round(baseFloor + deficit * 0.72 + rng.int(-3, 12, 'sim-fight-var', String(index), 0)));
     gearDamage = rng.int(5, 9, 'sim-fight-gear', String(index), 0) + (zoneTier - 1);
     supplies = 0;
-    zoneLoot = Math.round(baseZoneLoot * 1.2);
-    const rew = combat.rewards_on_victory[threatId];
-    for (const [k, [mn, mx]] of Object.entries(rew.items ?? {}) as [string, [number, number]][]) {
-      exclusiveReward += rng.int(mn, mx, `sim-rew-${k}`, String(index), 0);
+    const defeated = effPower < rating * 0.72;
+    if (defeated) {
+      zoneLoot = Math.round(baseZoneLoot * 0.55);
+      exclusiveReward = 0;
+      pressure = 6;
+    } else {
+      zoneLoot = Math.round(baseZoneLoot * 1.2);
+      const rew = combat.rewards_on_victory[threatId];
+      for (const [k, [mn, mx]] of Object.entries(rew.items ?? {}) as [string, [number, number]][]) {
+        exclusiveReward += rng.int(mn, mx, `sim-rew-${k}`, String(index), 0);
+      }
+      if (rng.next('sim-fight-drop', String(index), 0) < Number(rew.gear_drop_chance ?? 0)) exclusiveReward += 2;
+      pressure = 5;
     }
-    if (rng.next('sim-fight-drop', String(index), 0) < Number(rew.gear_drop_chance ?? 0)) exclusiveReward += 2;
-    pressure = 5;
   } else if (action === 'COUNTERMEASURE') {
     hpLost = Math.max(2, Math.round(3 * Number(combat.tactics.COUNTERMEASURE.risk_mult ?? 0.6) + 1));
     gearDamage = 0;
     supplies = 0;
     zoneLoot = Math.round(baseZoneLoot * 0.65);
-    exclusiveReward = 1 + (threatId !== 'roaming_raiders' && rng.next('sim-cm-crystal', String(index), 0) < 0.5 ? 1 : 0);
-    if (rng.next('sim-cm-drop', String(index), 1) < Number(combat.rewards_on_victory[threatId].gear_drop_chance ?? 0) * 0.5) exclusiveReward += 2;
+    exclusiveReward = 0;
     pressure = -10;
   } else if (action === 'RETREAT') {
-    hpLost = 3 + rng.int(0, 3, 'sim-retreat-hp', String(index), 0);
+    hpLost = 4 + rng.int(0, 4, 'sim-retreat-hp', String(index), 0);
     staminaExtra = 10;
-    gearDamage = 0;
+    gearDamage = rng.int(2, 4, 'sim-retreat-gear', String(index), 0);
     supplies = 0;
     zoneLoot = 0;
     exclusiveReward = 0;
     pressure = threatId === 'mutant_flora' ? 0 : 2;
   } else {
-    // NEGOTIATE
+    // NEGOTIATE (backpack tribute vs Raiders, no station storage cost)
     if (threatId !== 'roaming_raiders') {
-      // Invalid target penalty when attempting blind negotiation on beasts/flora
       hpLost = 10 + rng.int(0, 8, 'sim-neg-fail', String(index), 0);
-      supplies = 1;
+      supplies = 0;
       zoneLoot = Math.floor(baseZoneLoot * 0.5);
       exclusiveReward = 0;
       pressure = 4;
     } else {
       hpLost = 0;
       gearDamage = 0;
-      supplies = 2; // canned_food + clean_water
-      zoneLoot = baseZoneLoot;
+      supplies = 0;
+      zoneLoot = Math.round(baseZoneLoot * 0.6);
       exclusiveReward = 0;
       pressure = -8;
       trust = 3;

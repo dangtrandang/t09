@@ -10,7 +10,7 @@ autonomy_matrix:
   state_modifiers:
     hp_low: { threshold: 30, RETREAT: 3, FIGHT: -3 }
     supplies_low: { threshold: 1, COUNTERMEASURE: -3, RETREAT: 1 }
-    threat_high: { threshold: 70, RETREAT: 2, COUNTERMEASURE: 1 }
+    threat_high: { threshold: 24, RETREAT: 2, COUNTERMEASURE: 1 }
   score_formula: "BaseWeight(Trait, action) + StateModifier(HP, Supplies/Ammo, Threat) + DirectiveBias(action)"
   tie_break: deterministic_rng
   decision_factors_max: 3

@@ -1307,7 +1307,7 @@ export const PriorityDesk = React.memo(function PriorityDesk({ data, busyKey, on
                   />
                   <p className="meta-line">
                     Nhân sự: <span className={`rarity-badge rarity-${scavRarity.toLowerCase()}`}>{scavRarity}</span>{' '}
-                    <strong>{scav?.name || 'Chưa rõ'}</strong> · {waitingLabel}
+                    <strong>{scav?.name || 'Chưa rõ'}</strong> · Máu <strong>{scav?.hp ?? '—'}/{scav?.max_hp ?? 100}</strong> · Xạ <strong>{scav?.radiation ?? 0}</strong> · {waitingLabel}
                   </p>
                   <p className="meta-line">
                     Thời gian chờ còn lại: <strong>{remaining}</strong>
@@ -1344,11 +1344,12 @@ export const PriorityDesk = React.memo(function PriorityDesk({ data, busyKey, on
                     {(vaultEntry.payload.choices ?? []).map((c: any) => {
                       const reqKey = `vault-order-${vaultEntry.id}-${c.id}`;
                       const hint = formatVaultChoiceHint(c.outcome);
+                      const fatalRisk = Number(scav?.hp ?? 100) + Number(c.outcome?.hp_delta ?? 0) <= 0;
                       return (
                         <button
                           key={c.id}
                           type="button"
-                          className="dossier-choice-btn is-primary"
+                          className={`dossier-choice-btn ${fatalRisk ? 'is-danger' : 'is-primary'}`}
                           disabled={busyKey === reqKey}
                           onClick={() =>
                             onAction(
@@ -1361,7 +1362,7 @@ export const PriorityDesk = React.memo(function PriorityDesk({ data, busyKey, on
                         >
                           <span className="dossier-choice-top">
                             <span className="dossier-choice-title">{busyKey === reqKey ? 'Đang mở niêm phong...' : c.label}</span>
-                            <span className="dossier-choice-meta">Kho bí mật</span>
+                            <span className="dossier-choice-meta">{fatalRisk ? '⚠ Nguy cơ tử vong!' : 'Kho bí mật'}</span>
                           </span>
                           {hint && <span className="dossier-choice-desc">{hint}</span>}
                         </button>
@@ -1464,6 +1465,9 @@ export const PriorityDesk = React.memo(function PriorityDesk({ data, busyKey, on
                   {enc?.speciesWeakness && (
                     <p className="order-intel-line is-weakness">
                       <strong>Điểm yếu:</strong> {enc.speciesWeakness}
+                      {enc.weaknessCounterActive && (
+                        <span className="weakness-active-pill"> · ✓ Đã khắc chế: {enc.weaknessCounterLabel || 'Trang bị/Nghề phù hợp'}</span>
+                      )}
                     </p>
                   )}
                   <div className="order-backpack-bar">
@@ -1515,14 +1519,14 @@ export const PriorityDesk = React.memo(function PriorityDesk({ data, busyKey, on
                         : `-10 Áp lực ${threatName || 'đe dọa'} lên Trạm`;
                     const summaryLine =
                       act === 'FIGHT'
-                        ? 'Giữ 100% balo + Thưởng độc quyền · Rủi ro HP & hao trang bị cao.'
+                        ? actPreview?.rewardSummary || 'Giữ 100% balo + Thưởng độc quyền · Rủi ro HP & hao trang bị cao.'
                         : act === 'COUNTERMEASURE'
                           ? canUseBaloCountermeasure
-                            ? `Bỏ lại ~35% balo làm mồi nhử · Qua an toàn, giữ ~65% balo, ${pressureDropHint}.`
+                            ? actPreview?.rewardSummary || `Bỏ lại ~35% balo làm mồi nhử · Qua an toàn, ${pressureDropHint}.`
                             : 'Balo đang trống, cần ít nhất 1 món trong balo làm mồi nhử.'
                           : act === 'RETREAT'
-                            ? 'Bỏ lại toàn bộ 100% balo để bảo toàn tính mạng & trang bị (-10 Thể lực).'
-                            : actPreview?.disabledReason || actPreview?.rewardSummary || 'Nộp vật tư đổi đường đi an toàn, giữ trọn 100% balo.';
+                            ? actPreview?.rewardSummary || 'Bỏ lại toàn bộ 100% balo để rút thẳng về Trạm (-10 Thể lực).'
+                            : actPreview?.disabledReason || actPreview?.rewardSummary || 'Nộp từ balo đổi đường đi an toàn, giữ phần còn lại.';
                     const toneCls =
                       act === 'FIGHT'
                         ? 'is-danger'
@@ -1533,12 +1537,16 @@ export const PriorityDesk = React.memo(function PriorityDesk({ data, busyKey, on
                             : '';
                     const metaTag =
                       act === 'FIGHT'
-                        ? 'Trực diện'
+                        ? enc?.fightDefeatRisk ? '⚠ Bất lợi nặng' : 'Trực diện'
                         : act === 'COUNTERMEASURE'
-                          ? 'Mồi nhử ~35%'
+                          ? enc?.counterDropPreview ? 'Cắt đuôi / Mồi nhử' : 'Đối sách'
                           : act === 'RETREAT'
-                            ? 'Rút an toàn'
-                            : 'Nộp vật tư';
+                            ? Number(actPreview?.retreatLootKeepPct ?? 0) > 0
+                              ? `Giữ ${actPreview.retreatLootKeepPct}% · Rút về`
+                              : 'Rút về Trạm'
+                            : actPreview?.freePass
+                              ? 'Miễn phí (Quạ Đỏ)'
+                              : 'Nộp từ balo';
                     return (
                       <button
                         key={act}

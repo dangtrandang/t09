@@ -41,10 +41,10 @@ describe('M5.5 serialized high-speed requests', () => {
 
     const order = responses[12].json();
     expect(order.expeditionId).toBe(expeditionId);
-    expect(order.phase).toBe('EXPLORING');
+    expect(order.phase).toBe('RETURNING');
     expect(responses[13].json()).toMatchObject({ id:`return-${returningId}`, acknowledged:true });
     expect(db.db.prepare('SELECT COUNT(*) AS n FROM return_reports WHERE expedition_id=?').get(returningId).n).toBe(1);
-    expect(db.db.prepare("SELECT phase FROM expeditions WHERE id=?").get(expeditionId).phase).toBe('EXPLORING');
+    expect(db.db.prepare("SELECT phase FROM expeditions WHERE id=?").get(expeditionId).phase).toBe('RETURNING');
     expect((await app.inject({ method:'GET', url:'/api/state' })).json().priority_queue.return_reports.find((r:any)=>r.expedition_id===returningId).acknowledged).toBe(true);
   });
 });

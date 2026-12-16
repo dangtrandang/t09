@@ -101,7 +101,7 @@ describe('M18A performance split/cache, 1-trip actions & 5 P0 data integrity gua
     expect(knife.is_equipped_by).toBe('scav-pragmatic');
 
     expect(equipGear(db, 'station-09', 'scav-pragmatic', 'gear-coat', real + 40_000).slot).toBe('armor');
-    expect(repairGear(db, 'station-09', 'gear-coat', real + 41_000).durability).toBe(25);
+    expect(repairGear(db, 'station-09', 'gear-coat', real + 41_000).durability).toBe(28);
   });
 
   it('A2 + G1: Autonomy uses real Red Crow negotiate cost without crashing /api/state, and corrupted expeditions are isolated', async () => {
