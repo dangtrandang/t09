@@ -161,25 +161,24 @@ try {
 
   const rosterStateBefore = await evalJs(`(() => {
     const durPill = document.querySelector('.dur-warn-pill');
-    const prioBtn = document.querySelector('.repair-priority-btn');
-    const directBtn = [...document.querySelectorAll('button')].find(b => (b.textContent || '').includes('Sửa xưởng') && !b.disabled);
-    if (prioBtn) prioBtn.click();
+    const nameEl = document.querySelector('.gear-slot-name');
+    const repairSetBtn = [...document.querySelectorAll('.gear-quick-actions button')].find(b => (b.textContent || '').includes('Sửa cả bộ'));
+    const directBtn = [...document.querySelectorAll('.gear-ledger-actions button')].find(b => (b.textContent || '').trim() === 'Sửa' && !b.disabled);
     return {
       hasDurWarnPill: Boolean(durPill),
       durWarnText: durPill ? durPill.textContent : null,
-      hadPrioBtn: Boolean(prioBtn),
+      gearNameWidthPx: nameEl ? Math.round(nameEl.getBoundingClientRect().width) : 0,
+      hasRepairSetBtn: Boolean(repairSetBtn),
       hadDirectBtn: Boolean(directBtn),
     };
   })()`);
-  await pause(600);
   const directClicked = await evalJs(`(() => {
-    const directBtn = [...document.querySelectorAll('button')].find(b => (b.textContent || '').includes('Sửa xưởng') && !b.disabled);
+    const directBtn = [...document.querySelectorAll('.gear-ledger-actions button')].find(b => (b.textContent || '').trim() === 'Sửa' && !b.disabled);
     if (!directBtn) return false;
     directBtn.click();
     return true;
   })()`);
   await pause(700);
-  const prioActiveAfter = await evalJs('Boolean(document.querySelector(".repair-priority-btn.is-active"))');
 
   // Go to Craft/Warehouse tab ('Chế tạo') -> Salvage warehouse gear-radio
   await evalJs(`(() => {
@@ -216,7 +215,6 @@ try {
   await pause(1200);
   const mobileOverflowX = await evalJs('document.documentElement.scrollWidth > window.innerWidth + 1');
 
-  const priorityPosts = netCalls.filter((c) => c.url.includes('/repair-priority')).map((c) => c.status);
   const directPosts = netCalls.filter((c) => c.url.includes('/repair-gear-direct')).map((c) => c.status);
   const salvagePosts = netCalls.filter((c) => c.url.includes('/salvage')).map((c) => c.status);
 
@@ -228,12 +226,11 @@ try {
     },
     rosterM18B: {
       ...rosterStateBefore,
-      prioActiveAfter,
       directClicked,
     },
     stationSalvage: { salvageClicked },
     dispatchMapBoost: { hasMapBoostToggle },
-    apiStatuses: { priorityPosts, directPosts, salvagePosts },
+    apiStatuses: { directPosts, salvagePosts },
     viewports: { desktopOverflowX, mobileOverflowX },
     failures,
   };
@@ -244,12 +241,11 @@ try {
     summary.encounterCard.hasBackpack &&
     summary.encounterCard.hasNoHardcoded35 &&
     summary.rosterM18B.hasDurWarnPill &&
-    summary.rosterM18B.hadPrioBtn &&
-    prioActiveAfter &&
+    summary.rosterM18B.gearNameWidthPx >= 80 &&
+    summary.rosterM18B.hasRepairSetBtn &&
     directClicked &&
     salvageClicked &&
     hasMapBoostToggle &&
-    priorityPosts.includes(200) &&
     directPosts.includes(200) &&
     salvagePosts.includes(200) &&
     !desktopOverflowX &&

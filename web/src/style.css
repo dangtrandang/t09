@@ -5501,11 +5501,22 @@ pre {
 
 .gear-ledger-row {
   display: grid;
-  grid-template-columns: 118px minmax(0, 1fr) auto;
-  gap: 8px 12px;
+  grid-template-columns: 108px minmax(140px, 1fr) auto;
+  gap: 8px 10px;
   align-items: center;
   padding: 10px 4px;
   border-bottom: 1px dotted var(--rule-strong);
+}
+
+.gear-repair-hint {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.gear-repair-hint.is-broken {
+  color: #9e2a2b;
+  font-weight: 600;
 }
 
 .gear-ledger-row:last-child {

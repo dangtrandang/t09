@@ -146,9 +146,10 @@ export function getMaxLivingScavengers(db:GameDatabase,worldId:string):{capacity
  const maxBonus=Number(buildings.buildings?.barracks?.levels?.[MAX_BUILDING_LEVEL]?.scavenger_capacity_bonus??21);
  return {capacity:MAX_LIVING_SCAVENGERS+bonus,unlimited:false,base:MAX_LIVING_SCAVENGERS,maxCapacity:MAX_LIVING_SCAVENGERS+maxBonus,barracksLevel:lv};
 }
-export function getStationRecoveryBonuses(db:GameDatabase,worldId:string):{hpPerHourBonus:number;staminaPerHourBonus:number;radPerHourBonus:number;medHealBonusPct:number}{
+export function getStationRecoveryBonuses(db:GameDatabase,worldId:string):{hpPerHourBonus:number;staminaPerHourBonus:number;radPerHourBonus:number;medHealBonusPct:number;maintenancePerHour:number}{
  const med=getStationBuildingRow(db,worldId,'medical_bay');
  const bar=getStationBuildingRow(db,worldId,'barracks');
+ const wb=getStationBuildingRow(db,worldId,'workbench');
  let hpPerHourBonus=0,radPerHourBonus=0,medHealBonusPct=0,staminaPerHourBonus=0;
  if(med&&med.status==='ACTIVE'&&med.level>0){
   const mult=med.condition==='INTACT'?1:0.5;
@@ -162,7 +163,9 @@ export function getStationRecoveryBonuses(db:GameDatabase,worldId:string):{hpPer
   const def=buildings.buildings?.barracks?.levels?.[bar.level]??{};
   staminaPerHourBonus=Math.floor(Number(def.passive_stamina_per_hour_bonus??0)*mult);
  }
- return {hpPerHourBonus,staminaPerHourBonus,radPerHourBonus,medHealBonusPct};
+ const maintResidents=Number((db.db.prepare("SELECT COUNT(*) n FROM residents WHERE world_id=? AND status='ACTIVE' AND job_role='MAINTENANCE'").get(worldId) as any)?.n??0);
+ const maintenancePerHour=wb&&wb.status==='ACTIVE'&&wb.level>=1?2+maintResidents*2:0;
+ return {hpPerHourBonus,staminaPerHourBonus,radPerHourBonus,medHealBonusPct,maintenancePerHour};
 }
 export function syncStationCaps(db:GameDatabase,worldId:string):{water_max:number;food_max:number;power_max:number;defense_max:number}{
  const baseDefMax=Number(resourcesCfg?.caps?.base_defense_max??40);
@@ -199,6 +202,9 @@ export function getDirectRepairCost(db:GameDatabase,worldId:string,gear:{rarity?
  if(missing<=0)return {items:{},discountPct,missing:0};
  const discountMult=Math.max(0.35,1-discountPct/100);
  const rar=String(gear.rarity||'common').toLowerCase();
+ if(missing<=6){
+  return {items:rar==='epic'||rar==='rare'?{alloy_plate:1}:{scrap_metal:1},discountPct,missing};
+ }
  const items:Record<string,number>={};
  if(rar==='epic'){
   items.alloy_plate=Math.max(1,Math.round(Math.ceil(missing/16)*2*discountMult));
@@ -222,10 +228,11 @@ export function getGearSalvageYield(rarity:string):Record<string,number>{
  if(rar==='uncommon')return {scrap_metal:3,cloth:2};
  return {scrap_metal:2,cloth:1};
 }
-export function getScavengerPassiveRecoveryInfo(scav:any,resources:any,stationBonuses?:{hpPerHourBonus:number;staminaPerHourBonus:number;radPerHourBonus:number}){
+export function getScavengerPassiveRecoveryInfo(scav:any,resources:any,stationBonuses?:{hpPerHourBonus:number;staminaPerHourBonus:number;radPerHourBonus:number;maintenancePerHour?:number}){
  const isIdleLiving=scav.status==='IDLE'&&Number(scav.hp)>0;
  const waterStasis=Boolean(resources?.water_stasis);
  const foodStasis=Boolean(resources?.food_stasis);
+ const powerStasis=Boolean(resources?.power_stasis);
  const maxHp=Math.max(1,Number(scav.max_hp??100));
  const radVal=Number(scav.radiation??0);
  const hpCapPenaltyPct=radVal>=90?30:radVal>=60?20:0;
@@ -239,12 +246,13 @@ export function getScavengerPassiveRecoveryInfo(scav:any,resources:any,stationBo
  const staminaRate=Math.max(1,Math.round((6+Number(stationBonuses?.staminaPerHourBonus??0))*radStamMult));
  const moraleRate=2;
  const radRate=waterStasis?0:0.5+Number(stationBonuses?.radPerHourBonus??0);
+ const maintRate=powerStasis?0:Number(stationBonuses?.maintenancePerHour??0);
  const needsStamina=Number(scav.stamina)<staminaCap;
  const needsHp=Number(scav.hp)<hpCap;
  const needsMorale=Number(scav.morale)<moraleCap;
  const needsRad=Number(scav.radiation)>0&&radRate>0;
  const recovering=isIdleLiving&&(needsStamina||needsHp||needsMorale||needsRad);
- return {active:recovering,stamina_cap:staminaCap,hp_cap:hpCap,morale_cap:moraleCap,hp_cap_penalty_pct:hpCapPenaltyPct,rates:{stamina_per_hour:staminaRate,hp_per_hour:hpRate,morale_per_hour:moraleRate,rad_per_hour:radRate},needs:{stamina:needsStamina,hp:needsHp,morale:needsMorale,radiation:needsRad},slowed_by_stasis:waterStasis||foodStasis};
+ return {active:recovering,stamina_cap:staminaCap,hp_cap:hpCap,morale_cap:moraleCap,hp_cap_penalty_pct:hpCapPenaltyPct,rates:{stamina_per_hour:staminaRate,hp_per_hour:hpRate,morale_per_hour:moraleRate,rad_per_hour:radRate,maintenance_per_hour:maintRate},needs:{stamina:needsStamina,hp:needsHp,morale:needsMorale,radiation:needsRad},slowed_by_stasis:waterStasis||foodStasis};
 }
 export function applyPassiveBaseRecovery(db:GameDatabase,worldId:string,simNow:number):number{
  return db.transaction(()=>{
@@ -317,17 +325,18 @@ export function applyPassiveBaseRecovery(db:GameDatabase,worldId:string,simNow:n
    let nextMaintRem=Math.round(Number(s.maintenance_dur_rem||0));
    let gearRepairedAmt=0;
    if(canAutoMaint){
-    const wornGear=db.db.prepare('SELECT id,name,durability,max_durability FROM gear_items WHERE world_id=? AND is_equipped_by=? AND corpse_beacon_id IS NULL AND durability < max_durability ORDER BY (CAST(durability AS REAL)/MAX(1,max_durability)) ASC').all(worldId,s.id) as any[];
+    const wornGear=db.db.prepare('SELECT id,name,durability,max_durability FROM gear_items WHERE world_id=? AND is_equipped_by=? AND corpse_beacon_id IS NULL AND durability > 0 AND durability < max_durability ORDER BY (CAST(durability AS REAL)/MAX(1,max_durability)) ASC').all(worldId,s.id) as any[];
     const totalMissing=wornGear.reduce((sum,g)=>sum+Math.max(0,Number(g.max_durability)-Number(g.durability)),0);
     if(totalMissing>0){
      const totalUnits=nextMaintRem+elapsedMs*(maintRate*2);
      const readyPts=Math.floor(totalUnits/D);
      const scrapAvail=inventory(db,worldId,'scrap_metal');
-     if((readyPts>=durPerScrap||(readyPts>0&&readyPts>=totalMissing))&&scrapAvail>=1){
-      const maxByScrap=scrapAvail*durPerScrap;
+     const usableScrap=Math.max(0,scrapAvail-5); // Giữ tối thiểu 5 Phế liệu dự trữ cho xây dựng/chế tạo
+     if((readyPts>=durPerScrap||(readyPts>0&&readyPts>=totalMissing))&&usableScrap>=1){
+      const maxByScrap=usableScrap*durPerScrap;
       const toApply=Math.min(readyPts,totalMissing,maxByScrap);
       if(toApply>0){
-       const scrapSpent=Math.min(scrapAvail,Math.max(1,Math.ceil(toApply/durPerScrap)));
+       const scrapSpent=Math.min(usableScrap,Math.max(1,Math.ceil(toApply/durPerScrap)));
        const spent=chargeItemsLogged(db,worldId,{scrap_metal:scrapSpent});
        let remPts=toApply;
        for(const wg of wornGear){
@@ -344,7 +353,7 @@ export function applyPassiveBaseRecovery(db:GameDatabase,worldId:string,simNow:n
        recordSupplyLedger(db,{worldId,simTimestamp:simNow,sourceType:'STATION',sourceId:`auto-maint-${s.id}-${simNow}`,sourceTitle:`Bảo dưỡng tự động · ${s.name}`,spent,note:`+${gearRepairedAmt} độ bền`});
       }
      }else{
-      nextMaintRem=scrapAvail<=0?Math.min(totalUnits,durPerScrap*D):totalUnits;
+      nextMaintRem=usableScrap<=0?Math.min(totalUnits,durPerScrap*D):totalUnits;
      }
     }else{
      nextMaintRem=0;

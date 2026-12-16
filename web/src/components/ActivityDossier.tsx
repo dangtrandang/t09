@@ -459,32 +459,15 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                   )}
                 </>
               )}
-              {s.status !== 'DEAD' && s.status !== 'DISCHARGED' && (
-                <button
-                  type="button"
-                  className={`btn btn-sm repair-priority-btn ${Number(s.repair_priority) > 0 ? 'is-active' : ''}`}
-                  disabled={busyKey === `priority-${s.id}`}
-                  title="Đội Bảo trì & Bàn Chế Tạo sẽ ưu tiên bảo dưỡng trang bị của nhân sự này trước khi ở tại Trạm."
-                  onClick={() =>
-                    onAction(
-                      `priority-${s.id}`,
-                      '/api/actions/station/repair-priority',
-                      { scavengerId: s.id, priority: !Boolean(s.repair_priority) },
-                      `${Number(s.repair_priority) > 0 ? 'Đã tắt' : 'Đã bật'} ưu tiên bảo trì trang bị cho ${s.name}.`
-                    )
-                  }
-                >
-                  {Number(s.repair_priority) > 0 ? '★ Ưu tiên bảo trì' : '☆ Ưu tiên bảo trì'}
-                </button>
-              )}
             </div>
 
             {s.passive_recovery?.active && (
-              <div className="scav-recovery-pill" title="Tự hồi phục chậm theo thời gian khi ở tại Trạm; dùng vật tư hoặc Nghỉ ngơi để hồi tức thì.">
+              <div className="scav-recovery-pill" title="Tự hồi phục chậm theo thời gian khi ở tại Trạm; xưởng cũng tự bảo dưỡng dần đồ còn độ bền (>0) nếu kho dư trên 5 Phế liệu.">
                 <span className="scav-recovery-dot" aria-hidden="true" />
                 <strong>Hồi tự nhiên:</strong>{' '}
                 +{s.passive_recovery.rates.stamina_per_hour} TL/h (trần {s.passive_recovery.stamina_cap}) · +{s.passive_recovery.rates.hp_per_hour} Máu/h · +{s.passive_recovery.rates.morale_per_hour} TT/h
                 {s.passive_recovery.rates.rad_per_hour > 0 ? ' · -1 Xạ/2h' : ' · Tạm dừng giải xạ'}
+                {Number(s.passive_recovery.rates.maintenance_per_hour ?? 0) > 0 && ` · Bảo trì +${s.passive_recovery.rates.maintenance_per_hour}đ/h`}
               </div>
             )}
 
@@ -689,6 +672,39 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                         <span className="meta-note">Ngoài hiện trường</span>
                       ) : (
                         <div className="gear-quick-actions">
+                          {(() => {
+                            const wornEquipped = equippedList
+                              .filter((x: any) => Number(x.durability) < Number(x.max_durability))
+                              .sort(
+                                (a: any, b: any) =>
+                                  Number(a.durability) / Math.max(1, Number(a.max_durability)) -
+                                  Number(b.durability) / Math.max(1, Number(b.max_durability))
+                              );
+                            const repairSetTarget = wornEquipped[0] ?? null;
+                            const repairSetKey = `repair-set-${s.id}`;
+                            return repairSetTarget ? (
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                disabled={repairKitCount < 1 || busyKey === repairSetKey}
+                                title={
+                                  repairKitCount < 1
+                                    ? 'Thiếu Bộ đồ nghề trong kho để sửa nhanh cả bộ.'
+                                    : `Dùng 1 Bộ đồ nghề (+${repairGearGain}đ độ bền) san đều cho toàn bộ ${wornEquipped.length} món đang mặc bị mòn (có ${repairKitCount} bộ).`
+                                }
+                                onClick={() =>
+                                  onAction(
+                                    repairSetKey,
+                                    '/api/actions/station/repair-gear',
+                                    { gearId: repairSetTarget.id },
+                                    `Đã dùng 1 Bộ đồ nghề sửa nhanh cả bộ trang bị của ${s.name}.`
+                                  )
+                                }
+                              >
+                                {busyKey === repairSetKey ? 'Đang sửa...' : `Sửa cả bộ (${repairKitCount})`}
+                              </button>
+                            ) : null;
+                          })()}
                           <button
                             type="button"
                             className="btn btn-primary btn-sm"
@@ -775,6 +791,15 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                                   {affixes.length > 0 && (
                                     <div className="gear-ledger-affixes">{affixes.join(' · ')}</div>
                                   )}
+                                  {needsRepair && !broken && g.direct_repair_cost?.items && (
+                                    <div className="gear-repair-hint">
+                                      Sửa: {formatMaterialCost(g.direct_repair_cost.items)}
+                                      {workbenchDiscountPct > 0 ? ` (-${workbenchDiscountPct}%)` : ''}
+                                    </div>
+                                  )}
+                                  {broken && (
+                                    <div className="gear-repair-hint is-broken">Hỏng hoàn toàn · Cần 1 Bộ đồ nghề để phục hồi</div>
+                                  )}
                                 </>
                               ) : (
                                 <span className="gear-ledger-empty">Chưa trang bị</span>
@@ -784,43 +809,41 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                             <div className="gear-ledger-actions">
                               {g ? (
                                 <>
-                                  {needsRepair && (
-                                    <>
-                                      {!broken && g.direct_repair_cost?.items && (
-                                        <button
-                                          type="button"
-                                          className="btn btn-sm"
-                                          disabled={isAway || !canPayMaterials(g.direct_repair_cost.items) || busyKey === `direct-repair-${g.id}`}
-                                          title={`Sửa trực tiếp tại Bàn Chế Tạo (${workbenchDiscountPct > 0 ? `giảm ${workbenchDiscountPct}%` : 'giá gốc'}): ${formatMaterialCost(g.direct_repair_cost.items)}`}
-                                          onClick={() =>
-                                            onAction(
-                                              `direct-repair-${g.id}`,
-                                              '/api/actions/station/repair-gear-direct',
-                                              { gearId: g.id },
-                                              `Đã bảo dưỡng đầy độ bền ${localizeGearName(g.name)} tại xưởng.`
-                                            )
-                                          }
-                                        >
-                                          Sửa xưởng ({formatMaterialCost(g.direct_repair_cost.items)})
-                                        </button>
-                                      )}
-                                      <button
-                                        type="button"
-                                        className="btn btn-sm"
-                                        disabled={isAway || repairKitCount < 1 || busyKey === repairGearKey}
-                                        title={`Dùng 1 Bộ đồ nghề (+${repairGearGain} điểm độ bền, tự san phần dư sang các món đang mặc bị mòn).`}
-                                        onClick={() =>
-                                          onAction(
-                                            repairGearKey,
-                                            '/api/actions/station/repair-gear',
-                                            { gearId: g.id },
-                                            `Đã dùng Bộ đồ nghề bảo dưỡng ${localizeGearName(g.name)} (+${repairGearGain}đ quỹ sửa).`
-                                          )
-                                        }
-                                      >
-                                        Đồ nghề
-                                      </button>
-                                    </>
+                                  {needsRepair && !broken && g.direct_repair_cost?.items && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm"
+                                      disabled={isAway || !canPayMaterials(g.direct_repair_cost.items) || busyKey === `direct-repair-${g.id}`}
+                                      title={`Sửa đầy ngay bằng nguyên liệu (${workbenchDiscountPct > 0 ? `giảm ${workbenchDiscountPct}%` : 'giá gốc'}): ${formatMaterialCost(g.direct_repair_cost.items)}`}
+                                      onClick={() =>
+                                        onAction(
+                                          `direct-repair-${g.id}`,
+                                          '/api/actions/station/repair-gear-direct',
+                                          { gearId: g.id },
+                                          `Đã sửa đầy độ bền ${localizeGearName(g.name)}.`
+                                        )
+                                      }
+                                    >
+                                      Sửa
+                                    </button>
+                                  )}
+                                  {broken && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm"
+                                      disabled={isAway || repairKitCount < 1 || busyKey === repairGearKey}
+                                      title={`Phục hồi đồ hỏng bằng 1 Bộ đồ nghề (+${repairGearGain}đ, tự san phần dư sang các món đang mặc bị mòn).`}
+                                      onClick={() =>
+                                        onAction(
+                                          repairGearKey,
+                                          '/api/actions/station/repair-gear',
+                                          { gearId: g.id },
+                                          `Đã phục hồi ${localizeGearName(g.name)} bằng Bộ đồ nghề.`
+                                        )
+                                      }
+                                    >
+                                      Phục hồi
+                                    </button>
                                   )}
                                   {matchingInWarehouse > 0 && !isAway && (
                                     <button type="button" className="btn btn-sm" onClick={() => setEquipSlotPicker(isPicking ? null : key)}>
@@ -1622,41 +1645,48 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                                   {affixes.map((a, idx) => <span key={idx} className="affix-chip">{a}</span>)}
                                 </div>
                               )}
+                              {needsRepair && !broken && g.direct_repair_cost?.items && (
+                                <div className="gear-repair-hint">
+                                  Sửa: {formatMaterialCost(g.direct_repair_cost.items)}
+                                  {workbenchDiscountPct > 0 ? ` (-${workbenchDiscountPct}%)` : ''}
+                                </div>
+                              )}
                               <div className="inline-actions warehouse-gear-actions">
                                 {needsRepair && !broken && g.direct_repair_cost?.items && (
                                   <button
                                     type="button"
                                     className={`btn btn-sm ${busyKey === `direct-repair-store-${g.id}` ? 'is-pending' : ''}`.trim()}
                                     disabled={onCorpse || holderAway || !canPayMaterials(g.direct_repair_cost.items) || busyKey === `direct-repair-store-${g.id}`}
-                                    title={`Sửa đầy bằng vật liệu thô (${workbenchDiscountPct > 0 ? `giảm ${workbenchDiscountPct}%` : 'giá gốc'}): ${formatMaterialCost(g.direct_repair_cost.items)}`}
+                                    title={`Sửa đầy bằng nguyên liệu thô (${workbenchDiscountPct > 0 ? `giảm ${workbenchDiscountPct}%` : 'giá gốc'}): ${formatMaterialCost(g.direct_repair_cost.items)}`}
                                     onClick={() =>
                                       onAction(
                                         `direct-repair-store-${g.id}`,
                                         '/api/actions/station/repair-gear-direct',
                                         { gearId: g.id },
-                                        `Đã sửa đầy ${localizeGearName(g.name)} tại Bàn Chế Tạo.`
+                                        `Đã sửa đầy ${localizeGearName(g.name)}.`
                                       )
                                     }
                                   >
-                                    {onCorpse ? 'Cần thu hồi xác' : holderAway ? 'Đang thực địa' : `Sửa xưởng (${formatMaterialCost(g.direct_repair_cost.items)})`}
+                                    {onCorpse ? 'Cần thu hồi xác' : holderAway ? 'Đang thực địa' : 'Sửa'}
                                   </button>
                                 )}
-                                {needsRepair && (
+                                {broken && (
                                   <button
                                     type="button"
                                     className={`btn btn-sm ${busyKey === repairGearKey ? 'is-pending' : ''}`.trim()}
                                     disabled={onCorpse || holderAway || repairKitCount < 1 || busyKey === repairGearKey}
                                     aria-busy={busyKey === repairGearKey}
+                                    title={`Dùng 1 Bộ đồ nghề để phục hồi trang bị đã hỏng (+${repairGearGain}đ).`}
                                     onClick={() =>
                                       onAction(
                                         repairGearKey,
                                         '/api/actions/station/repair-gear',
                                         { gearId: g.id },
-                                        `Đã dùng Bộ đồ nghề sửa ${localizeGearName(g.name)} (+${repairGearGain}đ quỹ sửa).`
+                                        `Đã phục hồi ${localizeGearName(g.name)} bằng Bộ đồ nghề.`
                                       )
                                     }
                                   >
-                                    {onCorpse ? 'Cần thu hồi xác' : holderAway ? 'Đang ngoài thực địa' : `Đồ nghề (+${repairGearGain}đ)`}
+                                    {onCorpse ? 'Cần thu hồi xác' : holderAway ? 'Đang thực địa' : 'Phục hồi'}
                                   </button>
                                 )}
                                 {!holder && !onCorpse && (
@@ -1674,7 +1704,7 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                                       )
                                     }
                                   >
-                                    Tháo rã ({formatMaterialCost(g.salvage_yield)})
+                                    Tháo rã
                                   </button>
                                 )}
                               </div>

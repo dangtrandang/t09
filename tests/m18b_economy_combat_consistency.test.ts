@@ -83,16 +83,29 @@ describe('M18B: Repair/Salvage Economy, Progression Fixes & Consistent Expeditio
     expect(wornProf.gearCombatPower).toBe(Math.max(1, Math.round(12 * 0.75)));
     expect(wornProf.combatPower).toBeLessThan(fullProf.combatPower);
 
-    // Auto-maintenance prioritizes Scavenger with repair_priority = 1
+    // Light wear (missing <= 6) only costs 1 primary material (no overcharge)
+    const lightWearCost = getDirectRepairCost(db, 'station-09', { rarity: 'common', durability: 25, max_durability: 28 });
+    expect(lightWearCost.items).toEqual({ scrap_metal: 1 });
+
+    // Auto-maintenance preserves 5-scrap reserve, skips broken (0 durability) gear, and repairs worn (>0) gear
     db.db.prepare("UPDATE residents SET job_role='MAINTENANCE' WHERE world_id='station-09' AND id IN ('res-1','res-2')").run();
     db.db.prepare("UPDATE gear_items SET durability=10, max_durability=30 WHERE id='gear-coat'").run(); // scav-cautious
+    db.db.prepare("UPDATE gear_items SET durability=0, max_durability=30 WHERE id='gear-hat'").run(); // broken must NOT auto-revive
     setScavengerRepairPriority(db, 'station-09', 'scav-cautious', true, START + 200);
-    db.db.prepare("UPDATE inventory_items SET quantity=4 WHERE world_id='station-09' AND item_id='scrap_metal'").run();
+    db.db.prepare("UPDATE inventory_items SET quantity=5 WHERE world_id='station-09' AND item_id='scrap_metal'").run();
+    db.db.prepare("UPDATE scavengers SET last_recovery_at_utc_ms=? WHERE id IN ('scav-cautious','scav-pragmatic')").run(START);
+    applyPassiveBaseRecovery(db, 'station-09', START + 6 * 3_600_000);
+    expect(Number((db.db.prepare("SELECT durability FROM gear_items WHERE id='gear-coat'").get() as any).durability)).toBe(10); // reserve 5 respected
+    expect(Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id='station-09' AND item_id='scrap_metal'").get() as any).quantity)).toBe(5);
+
+    db.db.prepare("UPDATE inventory_items SET quantity=10 WHERE world_id='station-09' AND item_id='scrap_metal'").run();
     db.db.prepare("UPDATE scavengers SET last_recovery_at_utc_ms=? WHERE id IN ('scav-cautious','scav-pragmatic')").run(START);
     const rec = applyPassiveBaseRecovery(db, 'station-09', START + 6 * 3_600_000);
     expect(rec).toBeGreaterThanOrEqual(1);
     const coatMaint = db.db.prepare("SELECT durability FROM gear_items WHERE id='gear-coat'").get() as any;
     expect(coatMaint.durability).toBeGreaterThan(10);
+    expect(Number((db.db.prepare("SELECT durability FROM gear_items WHERE id='gear-hat'").get() as any).durability)).toBe(0); // broken stays broken
+    expect(Number((db.db.prepare("SELECT quantity FROM inventory_items WHERE world_id='station-09' AND item_id='scrap_metal'").get() as any).quantity)).toBeGreaterThanOrEqual(5);
 
     // Salvage unequipped warehouse gear yields raw materials & destroys item; blocks equipped gear
     const blockedSalvage = await app.inject({
