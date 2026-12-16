@@ -4,7 +4,7 @@ zones:
     tier: 1
     duration_min: 15
     stamina_cost: 15
-    radiation_gain: 2
+    radiation_gain: 1
     encounter_chance: 0.40
     needs_climbing: false
     unlock_requires: { radio_station_level: 1 }
@@ -21,7 +21,7 @@ zones:
     tier: 1
     duration_min: 20
     stamina_cost: 18
-    radiation_gain: 4
+    radiation_gain: 2
     encounter_chance: 0.45
     needs_climbing: false
     unlock_requires: { radio_station_level: 1 }
@@ -38,7 +38,7 @@ zones:
     tier: 2
     duration_min: 30
     stamina_cost: 24
-    radiation_gain: 8
+    radiation_gain: 4
     encounter_chance: 0.55
     needs_climbing: false
     unlock_requires: { radio_station_level: 2 }
@@ -55,7 +55,7 @@ zones:
     tier: 2
     duration_min: 35
     stamina_cost: 28
-    radiation_gain: 7
+    radiation_gain: 4
     encounter_chance: 0.55
     needs_climbing: false
     unlock_requires: { radio_station_level: 2, consume_or_have_item: { item_id: "map_fragment", qty: 1 } }
@@ -71,7 +71,7 @@ zones:
     tier: 3
     duration_min: 45
     stamina_cost: 34
-    radiation_gain: 14
+    radiation_gain: 8
     encounter_chance: 0.70
     needs_climbing: false
     unlock_requires: { radio_station_level: 3, require_item: { item_id: "filter_mask", qty: 1 } }
@@ -88,7 +88,7 @@ zones:
     tier: 3
     duration_min: 55
     stamina_cost: 38
-    radiation_gain: 12
+    radiation_gain: 7
     encounter_chance: 0.70
     needs_climbing: true
     unlock_requires: { radio_station_level: 3, require_item: { item_id: "map_fragment", qty: 2 } }
@@ -105,7 +105,7 @@ zones:
     tier: 4
     duration_min: 75
     stamina_cost: 42
-    radiation_gain: 20
+    radiation_gain: 12
     encounter_chance: 0.85
     needs_climbing: false
     unlock_requires: { radio_station_level: 4, require_item: { item_id: "rad_suit", qty: 1 } }
@@ -122,7 +122,7 @@ zones:
     tier: 4
     duration_min: 90
     stamina_cost: 45
-    radiation_gain: 18
+    radiation_gain: 11
     encounter_chance: 0.90
     needs_climbing: true
     unlock_requires: { radio_station_level: 4, require_item: { item_id: "story_tape", qty: 3 } }

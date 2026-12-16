@@ -194,6 +194,13 @@ try {
     return true;
   })()`);
   await pause(700);
+  const craftBatchChecked = await evalJs(`(() => {
+    const plusBtn = document.querySelector('.craft-qty-stepper button[aria-label="Tăng số lượng"]');
+    if (!plusBtn || plusBtn.disabled) return { hasStepper: Boolean(plusBtn), qtyAfterPlus: null };
+    plusBtn.click();
+    const val = document.querySelector('.craft-qty-val');
+    return { hasStepper: true, qtyAfterPlus: val ? val.textContent : null };
+  })()`);
 
   // Go to Zones -> open dispatch panel and check map boost checkbox
   await evalJs(`(() => {
@@ -228,7 +235,7 @@ try {
       ...rosterStateBefore,
       directClicked,
     },
-    stationSalvage: { salvageClicked },
+    stationSalvage: { salvageClicked, craftBatchChecked },
     dispatchMapBoost: { hasMapBoostToggle },
     apiStatuses: { directPosts, salvagePosts },
     viewports: { desktopOverflowX, mobileOverflowX },
@@ -245,6 +252,7 @@ try {
     summary.rosterM18B.hasRepairSetBtn &&
     directClicked &&
     salvageClicked &&
+    Boolean(craftBatchChecked?.hasStepper) &&
     hasMapBoostToggle &&
     directPosts.includes(200) &&
     salvagePosts.includes(200) &&

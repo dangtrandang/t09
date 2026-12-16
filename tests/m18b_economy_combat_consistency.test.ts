@@ -153,12 +153,15 @@ describe('M18B: Repair/Salvage Economy, Progression Fixes & Consistent Expeditio
     const fmPrev = previewExpedition(db, 'station-09', 'scav-pragmatic', 'flooded_metro');
     expect(fmPrev.unlockRequirements.unlocked).toBe(true);
 
-    // A4: craft_herbal_medkit (power_cost: 0) succeeds in power_stasis, while power_cost > 0 still fails
+    // A4 + Batch Craft: craft_herbal_medkit (power_cost: 0) succeeds in power_stasis with batch count=3, while power_cost > 0 still fails
     db.db.prepare("UPDATE base_resources SET power=0, power_stasis=1 WHERE world_id='station-09'").run();
-    db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','electronic_parts',3),('station-09','clean_water',2),('station-09','scrap_metal',6),('station-09','cloth',6) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=excluded.quantity").run();
+    db.db.prepare("INSERT INTO inventory_items(world_id,item_id,quantity) VALUES('station-09','electronic_parts',3),('station-09','clean_water',4),('station-09','scrap_metal',10),('station-09','cloth',12) ON CONFLICT(world_id,item_id) DO UPDATE SET quantity=excluded.quantity").run();
     expect(() => craftItem(db, 'station-09', 'craft_filter_mask', START + 10)).toThrow(/Power stasis/i);
-    const medJob = craftItem(db, 'station-09', 'craft_herbal_medkit', START + 20);
+    const medJob = craftItem(db, 'station-09', 'craft_herbal_medkit', START + 20, 3);
     expect(medJob.recipeId).toBe('craft_herbal_medkit');
+    expect(medJob.batch_count).toBe(3);
+    expect(medJob.output_qty).toBe(3);
+    expect(medJob.duration_minutes).toBe(60);
 
     // A5: restScavenger blocks in water_stasis
     db.db.prepare("UPDATE base_resources SET water=0, water_stasis=1 WHERE world_id='station-09'").run();

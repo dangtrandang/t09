@@ -32,12 +32,12 @@ recipes:
     power_cost: 1
 
   craft_rad_away_bio:
-    workbench_tier: 2
-    craft_duration_minutes: 25
+    workbench_tier: 1
+    craft_duration_minutes: 15
     output_item: "rad_away"
     output_qty: 1
-    ingredients: { mutant_herb: 2, clean_water: 1 }
-    power_cost: 2
+    ingredients: { mutant_herb: 1, clean_water: 1 }
+    power_cost: 1
 
   craft_filter_mask:
     workbench_tier: 2

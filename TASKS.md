@@ -26,14 +26,15 @@
 
 > *Cập nhật khu vực này mỗi khi bắt đầu, tạm dừng giữa chừng hoặc kết thúc một phiên làm việc để phiên sau tiếp nối không bị đứt mạch.*
 
-- **Ngày cập nhật:** 2026-12-14
-- **Trạng thái hiện tại:** **HOÀN TẤT TOÀN BỘ ROADMAP (`M16` — Vòng đời Sinh/Lão/Bệnh/Tử, Gia đình F2 `Sinh trong Boong-ke`, Modal Hồ sơ Vụ án Lưu trữ & Dọn UX Cư dân):**
+- **Ngày cập nhật:** 2026-12-16
+- **Trạng thái hiện tại:** Roadmap M1–M16 đã hoàn tất; đang nghiệm thu thay đổi cân bằng xạ và chế tạo theo mẻ. `validate:config`, `typecheck`, `npm test` (45 files / 164 tests) và `build` đều PASS. Chrome CDP xác nhận stepper hiện diện, hai viewport không tràn ngang và không có 404/runtime; tuy nhiên script kết thúc mã lỗi do không xóa được thư mục profile tạm trên Windows (`EPERM`), và phép bấm tăng trong fixture hiện báo `×1` nên cần rà lại trước khi coi UI increment đã được chứng minh.
   - Migration `026_m16_lifecycle_family.sql`: mở rộng `age BETWEEN 0 AND 95`, thêm `life_stage` (`INFANT`/`CHILD`/`ADULT`/`ELDER`), `health`, `illness_state` (`NONE`/`SICK`/`CRITICAL`), `illness_days`, `is_pregnant`, `pregnancy_partner_id`, `pregnancy_due_day`, `child_matures_at_day`, `parent_ids_json`, `birth_traits_json`, `last_aged_day`; mở rộng `resident_relationships` thêm `PARTNER`/`PARENT`/`CHILD`.
   - Vòng đời cư dân: lão hóa (+1 tuổi/3 ngày sinh tồn), bệnh tật (`SICK → CRITICAL`) kèm thẻ cảnh báo ở `Khay Việc Cần Ký` & nút `Điều trị` 1 chạm (hoặc tử vong tự nhiên `DEAD` khi bỏ mặc/tuổi cao `>= 80t`), kết đôi `PARTNER` (`affinity >= 35`) → mang thai `3 ngày` → sinh bé F2 `INFANT` (khóa phân công lao động, tiêu hao nước/lương nhẹ `0.4`) → `5 ngày` trưởng thành `ADULT` mang nội tại **`Sinh trong Boong-ke`** (`bunker_born`).
   - UX & Tư pháp: thay 5 nút phân công lặp lại trên thẻ Cư dân thành 1 `<select>` dropdown gọn 1 dòng; bỏ chữ cũ `RealChill` / `Tê liệt` / `(RESTITUTION)`; bấm vào thẻ `Án đã khép` mở **Modal Hồ sơ Vụ án Lưu trữ** xem đầy đủ ảnh hiện trường, nạn nhân, vật chứng, lời khai, phán quyết & hung thủ thực sự; bổ sung Web Push cho bé F2 chào đời / bệnh nguy kịch / qua đời tự nhiên & 4 nút QA `/admin`.
 - **Trạng thái `ASSETS-M15` + `M15B.1`:** **HOÀN TẤT `68` file `.webp` (`< 4.5 MB`)**, `0` lỗi 404.
-- **Mốc / Task ID đang mở:** **HOÀN TẤT 100% ROADMAP (`M1` → `M16`)**.
-- **Test / Build gần nhất (đo thực tế sau `M16.1`):** `validate:config` PASS (19 YAML) · `typecheck` PASS · `npm test` PASS (**38/38 files, 136/136 tests**) · `npm run build` PASS · Chrome CDP (`375px`, `1024px`, `1440px`: Bottom Nav gọn **`49px`** gồm 5 nút + khay nổi `Hồ sơ ☰` mở `Chế tạo`/`Tư pháp`/`Nhật ký Trạm`/`Thế giới & Sổ cái`, 7 tai bìa Desktop gọn 1 hàng ngang, thống nhất tên `Trung Tâm Chỉ Huy`) PASS `0` 404/runtime, `overflowX: false`.
+- **Mốc / Task ID đang mở:** Roadmap `M1` → `M16` hoàn tất; thay đổi hiện tại là polish/balance bổ sung, chưa commit.
+- **Bổ sung 2026-12-16 — Nhiễm xạ & chế tạo theo mẻ:** giảm xạ cấu hình ở 8 zone; tăng hồi xạ thụ động tại Trạm lên `-2/giờ` (dừng khi `water_stasis`); tăng `rad_away` lên `-45` xạ / `+10` HP và nới công thức `craft_rad_away_bio` xuống Workbench cấp 1. API/UI hỗ trợ mẻ `1–20`, cộng dồn nguyên liệu/điện/thời lượng và hiển thị số thành phẩm. Đã cập nhật test; full checks PASS (45 files / 164 tests). CDP có kết quả layout/404/runtime sạch, nhưng chưa xác minh chắc thao tác increment do fixture hiện trả `×1`; script cũng thoát `EPERM` khi cleanup profile tạm. Không push/commit trong lượt này.
+- **Test / Build gần nhất:** `validate:config` PASS (19 YAML) · `typecheck` PASS · `npm test` PASS (**45/45 files, 164/164 tests**) · `npm run build` PASS. CDP xác nhận stepper hiển thị, layout desktop/mobile không tràn ngang, không 404/runtime; kiểm thử increment chưa đáng tin vì fixture trả `×1`, script cuối cùng thoát `EPERM` khi cleanup thư mục profile tạm trên Windows.
 
 ---
 

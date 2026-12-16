@@ -8250,3 +8250,42 @@ button[aria-busy="true"] {
   font-size: 12.5px;
   cursor: pointer;
 }
+
+.recipe-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.craft-qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.craft-qty-btn {
+  min-width: 24px;
+  padding: 2px 6px;
+  font-weight: 700;
+}
+
+.craft-qty-val {
+  min-width: 28px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.craft-qty-max {
+  padding: 2px 6px;
+  font-size: 11px;
+}
+
+.recipe-batch-tag {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--amber);
+}

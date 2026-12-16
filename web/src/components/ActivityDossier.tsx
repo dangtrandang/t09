@@ -157,6 +157,7 @@ export const ActivityDossier = React.memo(function ActivityDossier({
   const [riskError, setRiskError] = useState<string>('');
   const [equipSlotPicker, setEquipSlotPicker] = useState<'weapon' | 'helmet' | 'armor' | 'boots' | 'accessory' | null>(null);
   const [gearFilter, setGearFilter] = useState<'stored' | 'equipped' | 'damaged' | 'all'>('stored');
+  const [craftQtyByRecipe, setCraftQtyByRecipe] = useState<Record<string, number>>({});
   const [rosterView, setRosterView] = useState<'active' | 'residents' | 'recruit' | 'legacy'>('active');
   const [dischargeConfirmId,setDischargeConfirmId]=useState<string>('');
   const [supplyFilter, setSupplyFilter] = useState<'ALL' | 'RSS_SIGNAL' | 'EXPEDITION' | 'CRAFT' | 'NPC_TRADE' | 'STATION_VAULT'>('ALL');
@@ -466,7 +467,7 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                 <span className="scav-recovery-dot" aria-hidden="true" />
                 <strong>Hồi tự nhiên:</strong>{' '}
                 +{s.passive_recovery.rates.stamina_per_hour} TL/h (trần {s.passive_recovery.stamina_cap}) · +{s.passive_recovery.rates.hp_per_hour} Máu/h · +{s.passive_recovery.rates.morale_per_hour} TT/h
-                {s.passive_recovery.rates.rad_per_hour > 0 ? ' · -1 Xạ/2h' : ' · Tạm dừng giải xạ'}
+                {s.passive_recovery.rates.rad_per_hour > 0 ? ` · -${s.passive_recovery.rates.rad_per_hour} Xạ/h` : ' · Tạm dừng giải xạ'}
                 {Number(s.passive_recovery.rates.maintenance_per_hour ?? 0) > 0 && ` · Bảo trì +${s.passive_recovery.rates.maintenance_per_hour}đ/h`}
               </div>
             )}
@@ -1528,7 +1529,7 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                 </p>
               </div>
             </div>
-            {activeCraft&&<div className="station-job-banner"><strong>XƯỞNG ĐANG CHẾ TẠO · {RECIPE_LABELS[activeCraft.target_id]||itemName(activeCraft.meta?.output_item||activeCraft.target_id)}</strong><span><LiveCountdown targetMs={Number(activeCraft.finishes_at_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} prefix="Còn " realMode="dot" /></span><LiveProgress startedMs={Number(activeCraft.started_at_utc_ms)} targetMs={Number(activeCraft.finishes_at_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} /></div>}
+            {activeCraft&&<div className="station-job-banner"><strong>XƯỞNG ĐANG CHẾ TẠO · {RECIPE_LABELS[activeCraft.target_id]||itemName(activeCraft.meta?.output_item||activeCraft.target_id)}{Number(activeCraft.quantity??1)>1?` (×${activeCraft.quantity})`:''}</strong><span><LiveCountdown targetMs={Number(activeCraft.finishes_at_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} prefix="Còn " realMode="dot" /></span><LiveProgress startedMs={Number(activeCraft.started_at_utc_ms)} targetMs={Number(activeCraft.finishes_at_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} /></div>}
             <div className="ledger-section">
               <div className="inventory-head-row">
                 <h3>Kho vật tư tại Trạm</h3>
@@ -1721,14 +1722,33 @@ export const ActivityDossier = React.memo(function ActivityDossier({
               <h3>Xưởng chế tạo (Bàn Chế Tạo cấp {workbenchLevel})</h3>
               <div className="recipe-list">
                 {Object.entries((data.catalogs?.recipes ?? {}) as Record<string, any>).map(([recipeId, recipe]) => {
-                  const lockedByActiveCraft=Boolean(activeCraft);const craftRemaining=activeCraft?formatCountdown(Number(activeCraft.finishes_at_utc_ms),nowMs):'';const craftReal=activeCraft?formatRealRemaining(Number(activeCraft.finishes_at_utc_ms)-nowMs,timeScale):'';const lockedByPower = Boolean(res.power_stasis);
+                  const lockedByActiveCraft = Boolean(activeCraft);
+                  const craftRemaining = activeCraft ? formatCountdown(Number(activeCraft.finishes_at_utc_ms), nowMs) : '';
+                  const unitPower = Number(recipe.power_cost ?? 0);
+                  const lockedByPower = Boolean(res.power_stasis) && unitPower > 0;
                   const lockedByTier = workbenchLevel < Number(recipe.workbench_tier);
+                  let maxByResources = 20;
+                  for (const [id, qty] of Object.entries(recipe.ingredients ?? {})) {
+                    const need = Math.max(1, Number(qty));
+                    maxByResources = Math.min(maxByResources, Math.floor((inventoryMap.get(id) ?? 0) / need));
+                  }
+                  if (unitPower > 0) {
+                    maxByResources = Math.min(maxByResources, Math.floor(Number(res.power ?? 0) / unitPower));
+                  }
+                  const maxAllowed = Math.max(1, Math.min(20, maxByResources));
+                  const batchCount = Math.max(1, Math.min(20, Number(craftQtyByRecipe[recipeId] ?? 1)));
+                  const totalPower = unitPower * batchCount;
+                  const totalMin = Number(recipe.craft_duration_minutes) * batchCount;
+                  const totalOutQty = Number(recipe.output_qty ?? 1) * batchCount;
                   const ingText = Object.entries(recipe.ingredients ?? {})
-                    .map(([id, qty]) => `${itemName(id)} ×${qty} (có ${inventoryMap.get(id) ?? 0})`)
+                    .map(([id, qty]) => `${itemName(id)} ×${Number(qty) * batchCount} (có ${inventoryMap.get(id) ?? 0})`)
                     .join(' · ');
-                  const enough = Object.entries(recipe.ingredients ?? {}).every(
-                    ([id, qty]) => (inventoryMap.get(id) ?? 0) >= Number(qty)
-                  );
+                  const enough =
+                    Object.entries(recipe.ingredients ?? {}).every(
+                      ([id, qty]) => (inventoryMap.get(id) ?? 0) >= Number(qty) * batchCount
+                    ) && (totalPower <= 0 || Number(res.power ?? 0) >= totalPower);
+                  const setQty = (next: number) =>
+                    setCraftQtyByRecipe(prev => ({ ...prev, [recipeId]: Math.max(1, Math.min(20, next)) }));
                   return (
                     <div className="recipe-row" key={recipeId}>
                       <CraftOutputIcon
@@ -1737,27 +1757,76 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                         label={RECIPE_LABELS[recipeId] || itemName(recipe.output_item)}
                       />
                       <div className="recipe-copy">
-                        <strong>{RECIPE_LABELS[recipeId] || itemName(recipe.output_item)}</strong>
+                        <strong>
+                          {RECIPE_LABELS[recipeId] || itemName(recipe.output_item)}
+                          {batchCount > 1 && <span className="recipe-batch-tag"> → ×{totalOutQty}</span>}
+                        </strong>
                         <small className="recipe-meta">
                           {ingText}
-                          {Number(recipe.power_cost) > 0 ? ` · Điện ×${recipe.power_cost}` : ''} · {recipe.craft_duration_minutes} phút{lockedByTier ? ` · Cần Bàn cấp ${recipe.workbench_tier}` : ''}{lockedByActiveCraft?` · Xưởng đang bận (${craftRemaining})`:''}
+                          {totalPower > 0 ? ` · Điện ×${totalPower}` : ''} · {totalMin} phút
+                          {lockedByTier ? ` · Cần Bàn cấp ${recipe.workbench_tier}` : ''}
+                          {lockedByActiveCraft ? ` · Xưởng đang bận (${craftRemaining})` : ''}
                         </small>
                       </div>
-                                                              <button
-                        type="button"
-                        className="btn btn-sm recipe-action"
-                        disabled={lockedByPower || lockedByTier || !enough || lockedByActiveCraft || busyKey === `craft-${recipeId}`}
-                        onClick={() =>
-                          onAction(
-                            `craft-${recipeId}`,
-                            '/api/actions/station/craft',
-                            { recipeId },
-                            `Đã chế tạo thành công ${itemName(recipe.output_item)} ×${recipe.output_qty}.`
-                          )
-                        }
-                      >
-                        {lockedByPower ? 'Khóa (Tê liệt Điện)' : lockedByTier ? `Cần cấp ${recipe.workbench_tier}` : lockedByActiveCraft ? 'Xưởng đang bận' : 'Chế tạo'}
-                      </button>
+                      <div className="recipe-controls">
+                        {!lockedByTier && !lockedByActiveCraft && (
+                          <div className="craft-qty-stepper" aria-label="Số lượng chế tạo">
+                            <button
+                              type="button"
+                              className="btn btn-sm craft-qty-btn"
+                              disabled={batchCount <= 1}
+                              onClick={() => setQty(batchCount - 1)}
+                              aria-label="Giảm số lượng"
+                            >
+                              −
+                            </button>
+                            <span className="craft-qty-val">×{batchCount}</span>
+                            <button
+                              type="button"
+                              className="btn btn-sm craft-qty-btn"
+                              disabled={batchCount >= 20 || (maxByResources > 0 && batchCount >= maxAllowed)}
+                              onClick={() => setQty(batchCount + 1)}
+                              aria-label="Tăng số lượng"
+                            >
+                              +
+                            </button>
+                            {maxByResources > 1 && batchCount !== maxAllowed && (
+                              <button
+                                type="button"
+                                className="btn btn-sm craft-qty-max"
+                                onClick={() => setQty(maxAllowed)}
+                                title={`Chọn tối đa có thể chế (${maxAllowed} lần)`}
+                              >
+                                Max
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-sm recipe-action"
+                          disabled={lockedByPower || lockedByTier || !enough || lockedByActiveCraft || busyKey === `craft-${recipeId}`}
+                          onClick={async () => {
+                            await onAction(
+                              `craft-${recipeId}`,
+                              '/api/actions/station/craft',
+                              { recipeId, count: batchCount },
+                              `Đã khởi chạy chế tạo ${itemName(recipe.output_item)} ×${totalOutQty}.`
+                            );
+                            setQty(1);
+                          }}
+                        >
+                          {lockedByPower
+                            ? 'Khóa (Tê liệt Điện)'
+                            : lockedByTier
+                              ? `Cần cấp ${recipe.workbench_tier}`
+                              : lockedByActiveCraft
+                                ? 'Xưởng đang bận'
+                                : batchCount > 1
+                                  ? `Chế tạo ×${batchCount}`
+                                  : 'Chế tạo'}
+                        </button>
+                      </div>
                     </div>
                   );
                 })}

@@ -132,7 +132,7 @@ describe('M11 UX, WebP assets, HTTP compression/cache, solar_grid defense_max & 
     expect(after4h.stamina).toBe(44); // 20 + 6*4
     expect(after4h.hp).toBe(68);      // 60 + 2*4
     expect(after4h.morale).toBe(68);  // 60 + 2*4
-    expect(after4h.radiation).toBe(8);// 10 - 0.5*4
+    expect(after4h.radiation).toBe(2);// 10 - 2*4
 
     // High morale (90) should not be pulled down to 80; caps obey personal max_hp (92) & max_stamina (112)
     const loyal4h = db.db.prepare("SELECT hp,stamina,morale FROM scavengers WHERE id='scav-loyal'").get() as any;
@@ -151,22 +151,22 @@ describe('M11 UX, WebP assets, HTTP compression/cache, solar_grid defense_max & 
     expect(after16h.stamina).toBe(108); // scav-cautious personal max_stamina = 108
     expect(after16h.hp).toBe(92);       // 68 + 2*12
     expect(after16h.morale).toBe(80);   // capped at 80
-    expect(after16h.radiation).toBe(2); // 8 - 0.5*12
+    expect(after16h.radiation).toBe(0); // 2 - 2*12 clamped to 0
   });
 
   it('caps passive stamina at 70 during food shortage and slows HP / pauses rad clean during water shortage', () => {
     db = new GameDatabase(':memory:');
     db.createWorld('station-09', 'm11-stasis', START);
-    db.db.prepare("INSERT INTO scavengers(id,world_id,name,background_id,traits_json,status,hp,stamina,radiation,morale,created_at_utc_ms,updated_at_utc_ms,last_recovery_at_utc_ms) VALUES('scav-test','station-09','Test','courier','[\"CAUTIOUS\"]','IDLE',50,40,10,60,?,?,?)").run(START, START, START);
+    db.db.prepare("INSERT INTO scavengers(id,world_id,name,background_id,traits_json,status,hp,stamina,radiation,morale,created_at_utc_ms,updated_at_utc_ms,last_recovery_at_utc_ms) VALUES('scav-test','station-09','Test','courier','[\"CAUTIOUS\"]','IDLE',50,40,20,60,?,?,?)").run(START, START, START);
 
-    // Enable food shortage only -> stamina caps at 70, HP +2/h, rad -0.5/h
+    // Enable food shortage only -> stamina caps at 70, HP +2/h, rad -2/h
     db.db.prepare('UPDATE base_resources SET food=0,food_stasis=1,water=50,water_stasis=0,is_hibernating=1 WHERE world_id=?').run('station-09');
     applyPassiveBaseRecovery(db, 'station-09', START + 6 * HOUR);
     const afterFoodStasis = db.db.prepare("SELECT hp,stamina,morale,radiation FROM scavengers WHERE id='scav-test'").get() as any;
     expect(afterFoodStasis.stamina).toBe(70); // capped at 70 (would be 76 without food shortage)
     expect(afterFoodStasis.hp).toBe(62);      // 50 + 2*6
     expect(afterFoodStasis.morale).toBe(72);  // 60 + 2*6
-    expect(afterFoodStasis.radiation).toBe(7);// 10 - 0.5*6
+    expect(afterFoodStasis.radiation).toBe(8);// 20 - 2*6
 
     // Enable BOTH water & food shortage -> HP halves to +1/h, radiation pauses (0/h)
     db.db.prepare('UPDATE base_resources SET water=0,water_stasis=1,food=0,food_stasis=1,is_hibernating=1 WHERE world_id=?').run('station-09');
@@ -175,6 +175,6 @@ describe('M11 UX, WebP assets, HTTP compression/cache, solar_grid defense_max & 
     expect(afterBothStasis.stamina).toBe(70);  // still capped at 70
     expect(afterBothStasis.hp).toBe(66);       // 62 + 1*4
     expect(afterBothStasis.morale).toBe(80);   // 72 + 2*4
-    expect(afterBothStasis.radiation).toBe(7); // paused under water_stasis
+    expect(afterBothStasis.radiation).toBe(8); // paused under water_stasis
   });
 });

@@ -100,8 +100,8 @@ describe('M13: Live Weather Modifiers, RSS/LLM Signals, Story Tapes & Blind Vaul
     const preClaimRad = Number((db.db.prepare("SELECT radiation FROM scavengers WHERE id='scav-pragmatic'").get() as any).radiation);
     claimExpedition(db, d1.expeditionId, START + 900_000);
     const postClaimRad = Number((db.db.prepare("SELECT radiation FROM scavengers WHERE id='scav-pragmatic'").get() as any).radiation);
-    // old_tenement radiation_gain=2 + TOXIC_FOG rad_per_leg_delta=4 = +6
-    expect(postClaimRad - preClaimRad).toBe(6);
+    // old_tenement radiation_gain=1 + TOXIC_FOG rad_per_leg_delta=4 = +5
+    expect(postClaimRad - preClaimRad).toBe(5);
 
     // 4) dailyWorldTick applies threat_bias
     const nextDay = START + 25 * HOUR;

@@ -15,7 +15,7 @@ items:
   rad_away:
     name: "Thuốc giải xạ"
     category: "consumable"
-    effects: { radiation: -35, hp: 5 }
+    effects: { radiation: -45, hp: 10 }
   stim_coffee:
     name: "Cà phê đặc dã chiến"
     category: "consumable"
