@@ -2079,7 +2079,7 @@ pre {
 .vs-side-right .vs-side-media { margin-left:auto; }
 .vs-clash-banner .sketch-frame.vs-clash-art { width:100%; height:100%; max-height:none; min-height:100%; aspect-ratio:auto; margin:0; border:0; border-radius:0; padding:0; background:transparent; }
 .vs-clash-banner .sketch-frame.vs-clash-art .sketch-img { display:block; width:100%; height:100%; object-fit:cover; }
-.vs-side-left .sketch-frame.vs-clash-art .sketch-img { object-position:center 15%; }
+.vs-side-left .sketch-frame.vs-clash-art .sketch-img { object-fit:contain; object-position:center; background:rgba(23,18,14,.12); }
 .vs-side-right .sketch-frame.vs-clash-art .sketch-img { object-position:center 45%; }
 .vs-clash-svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:3; filter:drop-shadow(0 0 6px rgba(243,136,44,.75)); }
 .vs-clash-badge { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); z-index:4; display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:999px; background:radial-gradient(circle at 30% 30%, #59331d, #24130b); border:2px solid #f5c062; color:#ffe7a8; font-family:var(--font-mono); font-size:15px; font-weight:900; letter-spacing:.08em; box-shadow:0 0 0 3px rgba(24,14,9,.72), 0 0 16px rgba(243,136,44,.75); pointer-events:none; }

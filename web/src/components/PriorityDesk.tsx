@@ -1257,7 +1257,9 @@ export const PriorityDesk = React.memo(function PriorityDesk({ data, busyKey, on
         <section className="priority-group">
           <div className="group-title">3. Chờ chỉ thị hiện trường ({waitingOrders.length})</div>
           {waitingOrders.map(e => {
-            const scav = scavMap.get(e.scavenger_id);
+            const scav = scavMap.get(String(e.scavenger_id ?? ''))
+              ?? data.roster.scavengers.find((s: any) => s.name === e.scavenger_name)
+              ?? null;
             const zone = zoneMap.get(e.zone_id);
             const trait = scav?.traits?.[0];
             const remaining = <LiveCountdown targetMs={Number(e.waiting_deadline_utc_ms)} simNowMs={simNowMs} timeScale={timeScale} syncedAtMs={syncedAtMs} prefix="Tự quyết sau: " realMode="priority" />;
@@ -1394,7 +1396,7 @@ export const PriorityDesk = React.memo(function PriorityDesk({ data, busyKey, on
                       <div className="vs-side-media">
                         <SketchFrame
                           category="scavengers"
-                          id={scavengerPortraitKey(scav)}
+                          id={scavengerPortraitKey(scav ?? { id: e.scavenger_id })}
                           fallbackId={scav?.background_id}
                           title={scav?.name || 'Nhân sự'}
                           subtitle={`Hạng ${scavRarity}`}
