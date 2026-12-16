@@ -300,17 +300,26 @@ export function rollInstancedGear(
   }
 
   const rDef = gearCfg.rarities[rarity];
-  const affixKeys = Object.keys(gearCfg.affixes);
+  const slotAffixPools: Record<string, { required: string[]; optional: string[] }> = {
+    weapon: { required: ['combat_power'], optional: ['durability_save', 'evasion', 'speed_boost'] },
+    helmet: { required: ['rad_resist'], optional: ['evasion', 'rare_find', 'durability_save'] },
+    armor: { required: ['rad_resist'], optional: ['evasion', 'durability_save', 'combat_power'] },
+    boots: { required: [rng.pick(['evasion', 'speed_boost'], 'gear-boots-core-affix', seedKey, 5)], optional: ['evasion', 'speed_boost', 'durability_save', 'rad_resist'] },
+    accessory: { required: [rng.pick(['loot_bonus', 'rare_find'], 'gear-accessory-core-affix', seedKey, 5)], optional: ['loot_bonus', 'rare_find', 'speed_boost', 'rad_resist', 'evasion'] },
+  };
+  const pool = slotAffixPools[slot];
   const affixCount = rng.int(rDef.affix_min, rDef.affix_max, 'gear-affix-count', seedKey, 2);
-  const picked: string[] = [];
+  const picked = pool.required.slice(0, affixCount);
+  while (picked.length < affixCount) {
+    const candidates = pool.optional.filter(k => !picked.includes(k));
+    if (!candidates.length) break;
+    picked.push(rng.pick(candidates, 'gear-affix', seedKey, 10 + picked.length));
+  }
   const affixes: Record<string, number> = {};
-  for (let i = 0; i < affixCount; i += 1) {
-    const pool = affixKeys.filter(k => !picked.includes(k));
-    if (!pool.length) break;
-    const k = rng.pick(pool, 'gear-affix', seedKey, 10 + i);
-    picked.push(k);
-    const def = gearCfg.affixes[k];
-    affixes[k] = rng.int(def.min, def.max, 'gear-affix-val', seedKey, 20 + i);
+  for (let i = 0; i < picked.length; i += 1) {
+    const key = picked[i];
+    const def = gearCfg.affixes[key];
+    affixes[key] = rng.int(def.min, def.max, 'gear-affix-val', seedKey, 20 + i);
   }
   const names = GEAR_NAMES[slot]?.[rarity] ?? ['Trang bị thực địa'];
   const name = rng.pick(names, 'gear-name', seedKey, 3);
