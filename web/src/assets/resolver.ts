@@ -131,6 +131,10 @@ export function getPrimarySketchPath(category: SketchCategory, id: string): stri
   return `${category}/${id}.webp`;
 }
 
+export function scavengerPortraitKey(scavenger: { portrait_key?: string | null; id?: string | null } | null | undefined): string {
+  return String(scavenger?.portrait_key || scavenger?.id || 'scav-pragmatic');
+}
+
 export function resolvePortraitUrl(portraitKey: string | null | undefined, fallbackId = 'diverse_01'): string {
   const id = String(portraitKey || fallbackId).trim() || fallbackId;
   if (KNOWN_SKETCHES.npcs.has(id)) {

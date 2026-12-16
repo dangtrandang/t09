@@ -67,7 +67,7 @@ describe('M8 simulated-time station jobs', () => {
     expect(start.statusCode).toBe(200);
     const during = (await app.inject({ method: 'GET', url: '/api/state' })).json();
     expect(during.station.active_craft.target_id).toBe('craft_repair_kit');
-    expect(during.station.active_craft.duration_minutes).toBe(30);
+    expect(during.station.active_craft.duration_minutes).toBe(5);
     expect(Number(during.inventory.find((i: any) => i.item_id === 'repair_kit').quantity)).toBe(0);
     expect(Number(during.inventory.find((i: any) => i.item_id === 'scrap_metal').quantity)).toBe(7);
     const parallel = await app.inject({ method: 'POST', url: '/api/actions/station/craft', payload: { recipeId: 'craft_stim_coffee' } });

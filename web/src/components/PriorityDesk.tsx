@@ -17,7 +17,7 @@ import {
   localizeSignalChoice,
 } from '../lib/i18n';
 import { SketchFrame } from './SketchFrame';
-import { resolvePortraitUrl } from '../assets/resolver';
+import { resolvePortraitUrl, scavengerPortraitKey } from '../assets/resolver';
 import { CraftOutputIcon } from './CraftOutputIcon';
 import { useDeadlineWatcher } from '../hooks/useLiveSimNow';
 import { LiveCountdown, LiveProgress } from './LiveCountdown';
@@ -431,7 +431,7 @@ export const PriorityDesk = React.memo(function PriorityDesk({ data, busyKey, on
         const renderReturnReport = (r: any) => {
           const scav =
             (data.scavengers ?? []).find((s: any) => s.id === r.scavenger_id || s.name === r.scavenger_name) ?? null;
-          const portraitId = scav?.portrait_key || scav?.background_id || 'courier';
+          const portraitId = scavengerPortraitKey(scav);
           const logs: any[] = r.journey_logs ?? [];
           const statChanges = r.stat_changes ?? {};
           return (
@@ -1394,7 +1394,7 @@ export const PriorityDesk = React.memo(function PriorityDesk({ data, busyKey, on
                       <div className="vs-side-media">
                         <SketchFrame
                           category="scavengers"
-                          id={scav?.portrait_key || scav?.id || 'scav-pragmatic'}
+                          id={scavengerPortraitKey(scav)}
                           fallbackId={scav?.background_id}
                           title={scav?.name || 'Nhân sự'}
                           subtitle={`Hạng ${scavRarity}`}

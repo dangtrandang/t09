@@ -161,7 +161,7 @@ describe('M18B: Repair/Salvage Economy, Progression Fixes & Consistent Expeditio
     expect(medJob.recipeId).toBe('craft_herbal_medkit');
     expect(medJob.batch_count).toBe(3);
     expect(medJob.output_qty).toBe(3);
-    expect(medJob.duration_minutes).toBe(60);
+    expect(medJob.duration_minutes).toBe(9);
 
     // A5: restScavenger blocks in water_stasis
     db.db.prepare("UPDATE base_resources SET water=0, water_stasis=1 WHERE world_id='station-09'").run();

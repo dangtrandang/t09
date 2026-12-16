@@ -27,6 +27,7 @@ import {
   formatWeatherEffects,
   localizeGearName,
 } from '../lib/i18n';
+import { scavengerPortraitKey } from '../assets/resolver';
 import { SketchFrame } from './SketchFrame';
 import { CraftOutputIcon, GearSlotIcon } from './CraftOutputIcon';
 import type { DialogueOpenRequest } from './DialogueModal';
@@ -406,7 +407,7 @@ export const ActivityDossier = React.memo(function ActivityDossier({
           <div className="scav-portrait-wrap">
             <SketchFrame
               category="scavengers"
-              id={s.portrait_key || s.id}
+              id={scavengerPortraitKey(s)}
               fallbackId={s.background_id}
               title={s.name}
               subtitle={bgName}
@@ -2440,7 +2441,7 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                 </section>
               );
             })() : <section className="legacy-grid" aria-label="Hồ sơ tưởng niệm">
-              {deceasedScavengers.length===0?<p className="muted">Chưa có nhân sự hy sinh. Mong rằng hồ sơ này sẽ luôn trống.</p>:deceasedScavengers.map((f:any)=><article className="legacy-card dossier-sheet" key={f.id}><SketchFrame category="scavengers" id={f.portrait_key || f.id} fallbackId={f.background_id} title={f.name} subtitle={bgCat[f.background_id]?.name||'Nhân sự'} compact/><div className="legacy-content"><div className="card-head"><h3>{f.name}</h3><span className="stamp stamp-danger">ĐÃ HY SINH</span></div><p><strong>Nghề nghiệp:</strong> {bgCat[f.background_id]?.name||'Nhân sự'}</p><p><strong>Nơi tử nạn:</strong> {f.zone_name||'Chưa xác định'}</p><p><strong>Thời điểm:</strong> {f.died_at_utc_ms?formatDayClock(Number(f.died_at_utc_ms)):'Chưa ghi nhận'}</p><p><strong>Chuyến đi cuối:</strong> {f.cause||f.last_trip||'Chưa rõ nguyên nhân'}</p><p><strong>Nguyên nhân / ghi nhận:</strong> {f.last_trip||'Không có báo cáo chi tiết'}</p><div className="legacy-beacon"><strong>Di vật:</strong> {f.beacon?.recovered?'Đã thu hồi về kho Trạm 09':f.beacon?.active?<>Đang phát tín hiệu tại {f.zone_name}: {(f.gear??[]).map((g:any)=>localizeGearName(g.name)).join(', ')||'không còn trang bị' } — cử người tới để thu hồi.</>:'Không còn tín hiệu di vật.'}</div></div></article>)}
+              {deceasedScavengers.length===0?<p className="muted">Chưa có nhân sự hy sinh. Mong rằng hồ sơ này sẽ luôn trống.</p>:deceasedScavengers.map((f:any)=><article className="legacy-card dossier-sheet" key={f.id}><SketchFrame category="scavengers" id={scavengerPortraitKey(f)} fallbackId={f.background_id} title={f.name} subtitle={bgCat[f.background_id]?.name||'Nhân sự'} compact/><div className="legacy-content"><div className="card-head"><h3>{f.name}</h3><span className="stamp stamp-danger">ĐÃ HY SINH</span></div><p><strong>Nghề nghiệp:</strong> {bgCat[f.background_id]?.name||'Nhân sự'}</p><p><strong>Nơi tử nạn:</strong> {f.zone_name||'Chưa xác định'}</p><p><strong>Thời điểm:</strong> {f.died_at_utc_ms?formatDayClock(Number(f.died_at_utc_ms)):'Chưa ghi nhận'}</p><p><strong>Chuyến đi cuối:</strong> {f.cause||f.last_trip||'Chưa rõ nguyên nhân'}</p><p><strong>Nguyên nhân / ghi nhận:</strong> {f.last_trip||'Không có báo cáo chi tiết'}</p><div className="legacy-beacon"><strong>Di vật:</strong> {f.beacon?.recovered?'Đã thu hồi về kho Trạm 09':f.beacon?.active?<>Đang phát tín hiệu tại {f.zone_name}: {(f.gear??[]).map((g:any)=>localizeGearName(g.name)).join(', ')||'không còn trang bị' } — cử người tới để thu hồi.</>:'Không còn tín hiệu di vật.'}</div></div></article>)}
             </section>}
           </div>
         )}
@@ -2599,7 +2600,7 @@ export const ActivityDossier = React.memo(function ActivityDossier({
                               className={`dispatch-person ${dispatchScavId === s.id ? 'is-picked' : ''}`}
                               onClick={() => setDispatchScavId(s.id)}
                             >
-                              <SketchFrame category="scavengers" id={s.portrait_key || s.id} fallbackId={s.background_id} title={s.name} compact />
+                              <SketchFrame category="scavengers" id={scavengerPortraitKey(s)} fallbackId={s.background_id} title={s.name} compact />
                               <span>
                                 <span className="name-with-rarity">
                                   <span className={`rarity-badge rarity-${rar.toLowerCase()}`}>{rar}</span>
