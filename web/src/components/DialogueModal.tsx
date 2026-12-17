@@ -45,6 +45,7 @@ function displayDialogueText(raw: unknown): string {
     .replace(/\[SUGGEST:\s*[^\]]*\]/gi, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
 
 export function DialogueModal({ request, onClose, onRefresh, onFeedback }: DialogueModalProps) {
   const [session, setSession] = useState<any | null>(null);
