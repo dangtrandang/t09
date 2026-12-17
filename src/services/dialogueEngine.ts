@@ -1244,7 +1244,10 @@ export function parseStreamDeltaMarker(rawText: string): {
   }
   let sentimentDelta: number | null = null;
   let persuasionDelta: number | null = null;
-  const deltaMatch = working.match(/\[DELTA:\s*(-?\d+)\s*,\s*(-?\d+)\s*\]/i);
+  // Accept canonical and labelled variants emitted by some LLMs.
+  const deltaMatch = working.match(
+    /\[DELTA:\s*(?:s\s*[:=]\s*)?(-?\d+)\s*,\s*(?:p\s*[:=]\s*)?(-?\d+)\s*\]/i,
+  );
   if (deltaMatch) {
     sentimentDelta = clamp(Number(deltaMatch[1]), CHAT_STAT_MIN, CHAT_STAT_MAX);
     persuasionDelta = clamp(Number(deltaMatch[2]), -15, 20);

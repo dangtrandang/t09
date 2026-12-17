@@ -2,6 +2,12 @@
 
 Tất cả các thay đổi đáng chú ý qua từng phiên bản / cột mốc của **Trạm 09** được ghi nhận theo trình tự thời gian ngược (mới nhất ở trên cùng).
 
+## [M18.1 — Dialogue Marker Sanitization] — 2026-12-17
+### Sửa lỗi hiển thị
+- **Ẩn marker nội bộ khỏi toàn bộ chatbox gameplay** (`src/services/dialogueEngine.ts`, `web/src/components/DialogueModal.tsx`): parser nhận `[DELTA:s,p]` cùng các biến thể LLM như `[DELTA:-4,p:-12]`, `[DELTA:-4,p=-12]` và `[DELTA:s=-4,p=-12]`; marker không còn lọt vào bong bóng chat khi streaming hoặc khi tải lại lịch sử.
+- Lớp lọc UI dùng chung cho cả 6 loại phòng đối thoại; `[SUGGEST:...]` và thẻ `<think>` cũng được ẩn khỏi nội dung nhập vai.
+- Bổ sung test hồi quy cho các format `DELTA` có nhãn.
+
 ---
 
 ## [M18 — Tactical Maps, Quick-Equip, Contextual Chat & Commander UX] — 2026-12-15

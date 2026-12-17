@@ -37,6 +37,15 @@ const SESSION_TITLE: Record<DialogueSessionType, string> = {
   SCAVENGER_CHAT: 'TRÒ CHUYỆN SCAVENGER',
 };
 
+// Defensive sanitization also hides markers persisted by older turns.
+function displayDialogueText(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/\[DELTA:\s*(?:s\s*[:=]\s*)?-?\d+\s*,\s*(?:p\s*[:=]\s*)?-?\d+\s*\]/gi, '')
+    .replace(/\[SUGGEST:\s*[^\]]*\]/gi, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
 export function DialogueModal({ request, onClose, onRefresh, onFeedback }: DialogueModalProps) {
   const [session, setSession] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
@@ -323,7 +332,7 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
                     {m.sender === 'COMMANDER' ? 'Trạm trưởng' : session?.target_name}
                   </span>
                 )}
-                <p>{m.content}</p>
+                <p>{displayDialogueText(m.content)}</p>
               </div>
             ))
           )}
@@ -337,9 +346,7 @@ export function DialogueModal({ request, onClose, onRefresh, onFeedback }: Dialo
             <div className="dialogue-bubble is-character is-streaming">
               <span className="dialogue-sender">{session?.target_name || 'Đang hồi âm'}</span>
               <p>
-                {streamingReply
-                  .replace(/\[(DELTA|SUGGEST):[\s\S]*$/i, '')
-                  .trim() || 'Đang truyền sóng...'}
+                {displayDialogueText(streamingReply) || 'Đang truyền sóng...'}
               </p>
             </div>
           )}

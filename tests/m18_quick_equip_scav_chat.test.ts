@@ -113,5 +113,9 @@ describe('M18 quick-equip, unequip-all & scavenger chat', () => {
       'Bạn nghĩ khu Cảng còn an toàn không?',
       'Anh em có đủ thuốc giải xạ chưa?',
     ]);
+
+    // Be tolerant of labelled DELTA variants so model formatting never leaks into chat.
+    expect(parseStreamDeltaMarker('Đối chất tiếp.\n[DELTA:-4,p:-12]').cleanReply).toBe('Đối chất tiếp.');
+    expect(parseStreamDeltaMarker('[DELTA:s=-4,p=-12]').persuasionDelta).toBe(-12);
   });
 });

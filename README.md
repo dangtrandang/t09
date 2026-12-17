@@ -2,6 +2,8 @@
 
 **Trạm 09** là game quản lý sinh tồn hậu tận thế chạy trên web. Người chơi điều hành một căn cứ, giữ ổn định các nguồn lực, nâng cấp công trình, trang bị và điều phối đội Scavenger tới những khu vực nguy hiểm để tìm vật tư, giải quyết sự cố và khám phá bí mật. Trạng thái thế giới được lưu bền vững trong SQLite; giao diện web và máy chủ cùng dùng một nguồn dữ liệu.
 
+> **Ghi chú hội thoại:** mọi phòng chat gameplay (thẩm vấn, thương lượng, hòa giải, cư dân và Scavenger) dùng chung `DialogueModal`. Marker nội bộ LLM như `[DELTA:s,p]`, các biến thể có `s:`/`p:` hoặc dấu `=`, cùng `[SUGGEST:...]`, được parse ở backend và ẩn khỏi bong bóng chat; UI cũng lọc phòng thủ các tin nhắn cũ đã lưu.
+
 > **Tình trạng dự án (`M18B` — Simplified Repair/Salvage Economy, Progression Fixes & Consistent Expedition Simulation):** bản hiện tại gồm game server Fastify/TypeScript & React web companion đã đơn giản hóa và hoàn thiện kinh tế bảo dưỡng trang bị tại Trạm (tự bảo dưỡng nền đồ `> 0` độ bền khi ở Trạm, giữ dự trữ tối thiểu `5` Phế liệu và giảm giá thật `workbench.repair_discount_pct` `15%→60%`; mỗi món trang bị có đúng **1 nút `Sửa` gọn** bằng nguyên liệu thô — mòn nhẹ `≤ 6` chỉ tốn `1` nguyên liệu chính — hoặc **`Phục hồi`** bằng `Bộ đồ nghề` khi gãy `0`; nút **`Sửa cả bộ`** dùng 1 `Bộ đồ nghề` quỹ `45`/`56` điểm san đều cho cả bộ đang mặc; **Tháo rã trang bị dư `Salvage`**; phạt `-25%` chỉ số khi độ bền `< 25%`), gỡ mâu thuẫn tiến trình (`decoded_tapes`, `rad_suit`, `map_fragment` dispatch boost, `stim_coffee`, chế đồ `power_cost = 0` khi mất điện), đồng nhất mô phỏng Expedition & Chiến đấu (loot chính roll tại `EXPLORE`, Blind Vault vào balo & có thể tử vong thật, `FIGHT` nhánh `DEFEATED` + điểm yếu Bestiary, `COUNTERMEASURE` không farm Tinh thạch, `RETREAT` quay về thật, `NEGOTIATE` nộp từ balo, xạ chia chặng & tử vong dội lên `Unrest`/`Perception`/Tinh thần), giữ nguyên tối ưu 60 FPS (`M18A`, tách `/api/catalogs`, lệnh 1-trip, khóa P0), SQLite migrations (`001`–`033`), dữ liệu game YAML (`19` file), **`76` ảnh minh họa** (74 `.webp` + 2 bản đồ chiến thuật `.jpg`), Docker image workflow và bộ test (`45` files / `164` tests). Xem chi tiết tại [CHANGELOG.md](CHANGELOG.md).
 
 ## Mục lục
@@ -12,6 +14,7 @@
 - [Đội Scavenger và thám hiểm](#đội-scavenger-và-thám-hiểm)
 - [Đe dọa, thời tiết và NPC](#đe-dọa-thời-tiết-và-npc)
 - [Các tab và giao diện](#các-tab-và-giao-diện)
+- [Hội thoại và thẩm vấn](#hội-thoại-và-thẩm-vấn)
 - [Thời gian mô phỏng và quản trị](#thời-gian-mô-phỏng-và-quản-trị)
 - [Âm nhạc nền](#âm-nhạc-nền)
 - [Ứng dụng PWA và Thông báo đẩy (Web Push)](#ứng-dụng-pwa-và-thông-báo-đẩy-web-push)
@@ -187,6 +190,13 @@ Giao diện chính chia thành:
 - **Quản trị & Mô phỏng (`/admin`, `M14.10`):** **Bảng Tổng quan Vận hành & Tỷ lệ Cân bằng Game** (`GET /api/admin/telemetry` hiển thị chỉ số thế giới live, tỉ lệ chiêu mộ `R/SR/SSR`, tỉ lệ rớt Tinh thạch `T1–T4`, độ khó chiến đấu, hao mòn trang bị & công thức áp lực tài nguyên), điều khiển thời gian/Heartbeat, kịch bản thử (kèm bộ chọn loại án xoay vòng), kiểm thử Thời tiết & Giờ trong ngày, cấu hình RSS/LLM, xem **17 hồ sơ YAML** và **Đặt lại thế giới sạch 100%** (xóa sạch Sổ cái vật tư, điểm Bản sắc, Điện tín cũ, đồng hồ mô phỏng & khởi tạo lại 4 Scavenger `R` chuẩn `50/50/55/25`).
 
 Giao diện có thanh điều hướng mobile và được kiểm tra responsive. Playlist nền có nút bài trước/kế tiếp, phát lặp theo danh sách và báo lỗi rõ khi không thể tải/phát âm thanh.
+
+## Hội thoại và thẩm vấn
+
+- Sáu loại phòng đối thoại dùng chung một modal: thẩm vấn vụ án, tối hậu thư, hòa giải xung đột, thương lượng NPC, chat cư dân và chat Scavenger.
+- LLM có thể trả marker trạng thái nội bộ như `[DELTA:-4,p:-12]` hoặc `[DELTA:s=-4,p=-12]`; marker chỉ dùng để cập nhật cảm xúc/điểm thuyết phục, không hiển thị cho người chơi.
+- Luồng SSE giữ marker lại trước khi render; parser backend chấp nhận dạng chuẩn và các biến thể `:`/`=`. Lớp lọc UI còn che marker trong lịch sử cũ để tránh làm lộ format prompt.
+- Gợi ý câu hỏi tiếp theo `[SUGGEST: ...]` cũng được tách khỏi nội dung nhập vai và hiển thị dưới dạng nút gợi ý.
 
 ## Thời gian mô phỏng và quản trị
 
